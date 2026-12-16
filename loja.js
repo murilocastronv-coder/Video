@@ -7,7 +7,7 @@ const {createHmac,timingSafeEqual}=require('node:crypto');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {Pool}=require('pg');
-const auth=require('./auth');
+const correio=require('./correio');const auth=require('./auth');
 const i18n=require('./i18n');
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,max:3}):null;
 if(pool&&pool.on)pool.on('error',e=>console.error('Loja banco:',e.code||e.name));
@@ -38,8 +38,8 @@ const boa=s=>s&&s.livemode===true&&s.status==='complete'&&s.payment_status==='pa
 const pago=s=>typeof s.payment_intent==='string'?s.payment_intent:s.payment_intent?.id||null;
 async function grava(s){if(!pool||!boa(s))return;const it=carrinho(s.metadata.itens),fis=it.some(([id])=>ITENS[id].g);await schema();await pool.query('INSERT INTO sol_orders(session_id,payment,items,amount,shipping,country,physical,paid_at,user_id) VALUES($1,$2,$3,$4,$5,$6,$7,to_timestamp($8),(SELECT id FROM sol_users WHERE id=$9)) ON CONFLICT DO NOTHING',[s.id,pago(s),s.metadata.itens,s.amount_total,s.total_details?.amount_shipping||0,s.metadata.pais||null,fis,s.created||Math.floor(Date.now()/1000),/^\d{1,18}$/.test(s.metadata.conta||'')?s.metadata.conta:null]);avisa().catch(()=>{})}
 /* e-mail para o dono a cada compra: RESEND_API_KEY e AVISO_EMAIL no Render. Um por compra; se falhar, tenta de novo. */
-const emailOk=()=>/^re_/.test((process.env.RESEND_API_KEY||'').trim())&&/^\S+@\S+\.\S+$/.test((process.env.AVISO_EMAIL||'').trim());
-async function email(assunto,texto,chave){const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY.trim(),'Content-Type':'application/json',...(chave?{'Idempotency-Key':chave}:{})},body:JSON.stringify({from:(process.env.AVISO_DE||'Murilo Arts <onboarding@resend.dev>').trim(),to:[process.env.AVISO_EMAIL.trim()],subject:assunto,text:texto}),signal:AbortSignal.timeout(15000)});if(!r.ok){const j=await r.json().catch(()=>({}));throw Error('e-mail '+r.status+' '+String(j.message||j.name||'').replace(/\S+@\S+/g,'…').slice(0,160))}}
+const emailOk=()=>correio.temChave()&&/^\S+@\S+\.\S+$/.test((process.env.AVISO_EMAIL||'').trim());
+const email=(assunto,texto,unica)=>correio.manda({para:process.env.AVISO_EMAIL.trim(),assunto,texto,unica});
 let avisando=false;async function avisa(){if(!pool||!emailOk()||avisando)return;avisando=true;try{await schema();for(let k=0;k<20;k++){const o=(await pool.query("UPDATE sol_orders SET avisado=now() WHERE session_id=(SELECT session_id FROM sol_orders WHERE avisado IS NULL AND status<>'reembolsado' AND paid_at>now()-interval '3 days' ORDER BY paid_at LIMIT 1) AND avisado IS NULL RETURNING session_id,payment,items,amount,shipping,country,physical")).rows[0];if(!o)break;const v=c=>'R$ '+(c/100).toFixed(2).replace('.',','),it=(carrinho(o.items)||[]).map(([id,n])=>n+'× '+ITENS[id].n);
   try{await email('Nova compra: '+v(o.amount),'Alguém comprou no site!\n\n'+it.map(x=>'• '+x).join('\n')+'\n\nTotal pago: '+v(o.amount)+(o.physical?' (frete: '+v(o.shipping)+')\nTem carta física: precisa imprimir e enviar'+(o.country?' ('+o.country+')':'')+'.\nO endereço está no Stripe.':'\nSó itens digitais: não precisa enviar nada.')+(o.payment?'\n\nVer no Stripe: https://dashboard.stripe.com/payments/'+encodeURIComponent(o.payment):'')+'\nPainel: https://muriloarts.art/admin\n','compra-'+o.session_id)}catch(e){await pool.query('UPDATE sol_orders SET avisado=NULL WHERE session_id=$1',[o.session_id]);console.error('Aviso de compra:',e.message);break}}}finally{avisando=false}}
 /* se o webhook falhar, a conferência com o Stripe acha a compra mesmo assim */
