@@ -34,3 +34,5 @@
 
 .rpg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:0;margin:22px 0;border-radius:14px;overflow:hidden;background:#14203a;color:#fff;text-decoration:none}.rpg img{width:100%;height:100%;min-height:210px;object-fit:cover;display:block}.rpg span{display:grid;gap:8px;padding:22px;justify-items:start}.rpg small{color:#7fe0ff;font-weight:750;font-size:14px}.rpg strong{font-size:clamp(26px,3.4vw,40px);line-height:1.05;letter-spacing:-.02em}.rpg em{font-style:normal;color:#d3dbea;font-size:15px;line-height:1.5}.rpg b{background:#62d8ff;color:#08222c;border-radius:9px;padding:12px 20px;font-size:16px;margin-top:4px}
 @media(max-width:700px){.rpg{grid-template-columns:1fr}.rpg img{min-height:0;aspect-ratio:2/1}.rpg span{padding:16px}.rpg b{width:100%;text-align:center;min-height:48px}}
+
+.lj-po{display:block;font-style:normal;font-size:13px;line-height:1.3;font-weight:700;color:#7fe0ff;margin:4px 0 8px;min-height:34px}
