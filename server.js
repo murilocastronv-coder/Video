@@ -26,9 +26,9 @@ function ep1DubEN(h){
 }
 
 const ep2Slug='/series/cronicas-do-sol-partido/temporada-1/episodio-2';
-const ep2Start=Date.parse('2026-12-16T20:00:00Z');
+const ep2Start=Date.parse('2026-12-16T16:06:00Z');
 const ep2Ready=()=>Date.now()>=ep2Start;
-const ep2={id:'l0Z5Ug5nE-g',title:'Kael desafia o Guardião do Templo',number:2,season:1,duration:'14 min',uploadDate:'2026-12-16',durationISO:'PT14M7S',description:'Kael e Naia chegam ao Templo do Sol Partido. Para dominar a chama, Kael precisa enfrentar a prova do Guardião de Pedra enquanto Sira se aproxima.'};
+const ep2={id:'BbU0QoXssRA',title:'Kael desafia o Guardião do Templo',number:2,season:1,duration:'14 min',uploadDate:'2026-12-16',durationISO:'PT14M7S',description:'Kael e Naia chegam ao Templo do Sol Partido. Para dominar a chama, Kael precisa enfrentar a prova do Guardião de Pedra enquanto Sira se aproxima.'};
 const ep2Entry={...catalog[0],...ep2,slug:ep2Slug,thumbnail:'https://i.ytimg.com/vi/'+ep2.id+'/hqdefault.jpg',embed:'https://www.youtube-nocookie.com/embed/'+ep2.id};
 const ep2Card=en=>'<article class="episode" data-category="series" data-search="crônicas sol partido kael naia guardião templo ação fantasia animação português série"><a class="thumb-button" href="'+ep2Slug+'" aria-label="'+(en?'Watch episode 2 (Portuguese)':'Assistir ao episódio 2')+'"><img src="'+ep2Entry.thumbnail+'" alt="'+(en?'Kael faces the Temple Guardian':'Kael enfrenta o Guardião do Templo')+'" loading="lazy"><span class="episode-no">T01 · E02</span><span class="play-circle"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3l15 9L7 21z"/></svg></span><span class="length">14 min</span></a><div class="ep-info"><span class="eyebrow">'+(en?'Original series · Portuguese':'Série original · Português')+'</span><h3>'+esc(ep2.title)+'</h3><span class="muted">Crônicas do Sol Partido · '+(en?'Episode 2':'Episódio 2')+'</span><p>'+esc(en?'Kael and Naia enter the Temple of the Broken Sun. To master the flame, Kael must face the Stone Guardian.':ep2.description)+'</p><div class="actions"><a class="btn" href="'+ep2Slug+'">'+(en?'▶ Watch in Portuguese':'▶ Assistir')+'</a></div></div></article>';
 
