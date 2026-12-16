@@ -5,7 +5,7 @@ const HEROIS=[0,8,10,3]; // Kael, Doran, Naia, Centelha
 const P=new Map(),SALAS=new Map(),TODAS=new Set(),freio=new Map();
 const T=globalThis.RAID_TEMPOS||{espera:12000,queda:20000,voto:20000,parado:600000,passo:250};
 const rnd=n=>crypto.randomInt(n),lim=(x,a,b)=>Math.min(b,Math.max(a,x));
-let cartasDe=async()=>[];
+let cartasDe=async()=>[],vila=null,contaDe=async()=>null;
 const escreve=(p,d,id)=>{if(p.res)try{p.res.write((id?'id: '+id+'\n':'')+'data: '+JSON.stringify(d)+'\n\n')}catch{}};
 function manda(p,d){if(p.bot)return;p.log.push(d);if(p.log.length>120){p.log.shift();p.base++}escreve(p,d,p.base+p.log.length)}
 const todos=(R,d)=>{for(const p of R.p)manda(p,d)};
@@ -19,7 +19,7 @@ function sai(p){const R=p.R;P.delete(p.t);if(p.res){try{p.res.end()}catch{}p.res
 function comeca(R){if(R.cod)SALAS.delete(R.cod);R.ate=0;const usa=new Set(R.p.map(p=>p.i));for(const i of[...HEROIS.filter(h=>!usa.has(h)),...HEROIS])if(R.p.length<4)R.p.push(robo(i));
  const h=gente(R).length,nv=R.nv;R.fase='luta';R.vm=R.vh=(2500+1650*h)*Math.pow(1.2,nv-1);R.mx=R.hp=1000*(1+R.p.reduce((s,p)=>s+p.v,0)/4);R.t=0;R.bt=3;R.rc=11;R.ru=0;R.buff=0;
  for(const p of R.p){p.n=0;p.cd=p.bot?6+rnd(8):0;p.a=.4+Math.random()*.8;p.tk=8;p.def=false;p.voto=false;p.usou=Date.now()}
- R.p.forEach((p,k)=>manda(p,{e:'inicio',p:R.p.map(q=>({i:q.i,b:q.bot?1:0})),eu:k,nv}));clearInterval(R.rel);R.rel=setInterval(()=>{try{passo(R,T.passo/1000)}catch(e){console.error('Raid:',e.message);acaba(R)}},T.passo)}
+ R.p.forEach((p,k)=>manda(p,{e:'inicio',p:R.p.map(q=>({i:q.i,b:q.bot?1:0,eq:q.eq||[]})),eu:k,nv}));clearInterval(R.rel);R.rel=setInterval(()=>{try{passo(R,T.passo/1000)}catch(e){console.error('Raid:',e.message);acaba(R)}},T.passo)}
 function dano(R,p,x){const d=x*p.d*(R.buff>0?1.5:1);p.n+=d;R.vh=Math.max(0,R.vh-d)}
 function especial(R,k){const p=R.p[k];if(p.cd>0||R.fase!=='luta')return false;p.cd=(p.bot?26:20)*p.c;const f=p.g*(p.bot?.6:1);
  if(p.i===0)dano(R,p,170*f);else if(p.i===8){dano(R,p,120*f);R.bt=Math.max(R.bt,3)}else if(p.i===10){R.buff=8*p.g;dano(R,p,50*f)}else{R.hp=Math.min(R.mx,R.hp+R.mx*.22*p.g);dano(R,p,60*f)}
@@ -31,7 +31,9 @@ function passo(R,dt){if(R.fase!=='luta')return;R.t+=dt;if(R.buff>0)R.buff-=dt;
  else{if((R.rc-=dt)<=0){R.ru=3.2;for(const p of R.p)p.def=false;todos(R,{e:'ruina',ms:3200})}else if((R.bt-=dt)<=0){R.bt=2;R.hp-=15*Math.pow(1.1,R.nv-1);R.soco=(R.soco||0)+1}}
  if(R.hp<=0)return fim(R,false);
  const b={e:'s',v:+(R.vh/R.vm).toFixed(4),h:+(R.hp/R.mx).toFixed(4),t:Math.round(R.t),bf:R.buff>0?1:0,so:R.soco||0,n:R.p.map(p=>Math.round(p.n)),df:R.p.map(p=>p.def?1:0)};for(const p of R.p)if(!p.bot)escreve(p,{...b,cd:Math.ceil(p.cd)})}
-function fim(R,win){R.fase='fim';clearInterval(R.rel);R.rel=null;const tot=R.p.reduce((s,p)=>s+p.n,0)||1;R.ganhou=win;R.lim=Date.now()+T.voto;R.p.forEach(p=>manda(p,{e:'fim',win,nv:R.nv,n:R.p.map(q=>Math.round(q.n/tot*100)),t:Math.round(R.t)}))}
+function fim(R,win){R.fase='fim';clearInterval(R.rel);R.rel=null;const tot=R.p.reduce((s,p)=>s+p.n,0)||1;R.ganhou=win;R.lim=Date.now()+T.voto;R.p.forEach(p=>manda(p,{e:'fim',win,nv:R.nv,n:R.p.map(q=>Math.round(q.n/tot*100)),t:Math.round(R.t)}));
+ /* quem tem conta ganha um item por vitória */
+ if(win&&vila)for(const p of gente(R))if(p.u)vila.premia(p.u).then(r=>{if(r)manda(p,{e:'item',...r})}).catch(e=>console.error('Prêmio:',e.code||e.message))}
 function votos(R){const g=gente(R);todos(R,{e:'votos',sim:g.filter(p=>p.voto).length,de:g.length});if(g.length&&g.every(p=>p.voto))dinovo(R)}
 function dinovo(R){for(const p of gente(R))if(!p.voto)sai(p);if(!gente(R).length)return acaba(R);R.p=R.p.filter(p=>!p.bot);if(R.ganhou)R.nv=Math.min(60,R.nv+1);comeca(R)}
 setInterval(()=>{const t=Date.now();for(const R of[...TODAS]){if(R.fase==='espera'&&R.ate&&t>R.ate&&R.p.length)comeca(R);else if(R.fase==='fim'&&t>R.lim)gente(R).some(p=>p.voto)?dinovo(R):gente(R).forEach(p=>{manda(p,{e:'expirou'});sai(p)});else if(R.fase==='espera'&&!R.ate&&t-R.nasc>T.parado)gente(R).forEach(p=>{manda(p,{e:'expirou'});sai(p)})}},Math.min(500,T.espera)).unref();
@@ -49,10 +51,10 @@ async function handle(req,res,url){const path=url.pathname.slice('/api/raid/'.le
  if(path==='entrar'){const ip=String(req.headers['cf-connecting-ip']||req.socket.remoteAddress),t=Date.now(),f=freio.get(ip)||{n:0,ate:t+600000};if(f.ate<t){f.n=0;f.ate=t+600000}f.n++;freio.set(ip,f);if(f.n>60)return json(res,429,{erro:'Muitas partidas seguidas. Espere alguns minutos.'});if(P.size>600)return json(res,503,{erro:'O online está cheio agora. Tente daqui a pouco.'});
   if(!HEROIS.includes(d.i))return json(res,400,{erro:'Personagem inválido.'});if(!['rapida','criar','sala'].includes(d.modo))return json(res,400,{erro:'Modo inválido.'});
   /* o treino ajuda um pouco (até dobrar); as cartas valem só as compradas na conta */
-  const ct=await cartasDe(req).catch(()=>null)||[],tem=n=>ct.includes(n),tr=1+lim(Math.log10(Math.max(1,Number(d.dano)||1))/12,0,1);
+  const ct=await cartasDe(req).catch(()=>null)||[],u=await contaDe(req).catch(()=>null),fo=u&&vila?await vila.forca(u.id).catch(()=>null):null,tem=n=>ct.includes(n),tr=1+lim(Math.log10(Math.max(1,Number(d.dano)||1))/12,0,1);
   let R=null;if(d.modo==='sala'){R=SALAS.get(String(d.codigo||'').toUpperCase().replace(/[^A-Z0-9]/g,''));if(!R)return json(res,404,{erro:'Não achei essa sala. Confira o código com seu amigo.'});if(R.p.length>=4)return json(res,409,{erro:'Essa sala já está cheia.'})}
   else if(d.modo==='rapida')R=[...TODAS].find(r=>r.pub&&r.fase==='espera'&&r.p.length<4);
-  const p={t:crypto.randomBytes(18).toString('base64url'),i:d.i,d:tr*(tem(0)?1.3:1)*(tem(1)?1.3:1)*(tem(6)?1.1:1)*(tem(7)?1.1:1),v:tem(2)?.3:0,g:tem(4)?1.3:1,c:tem(8)?.8:1,log:[],base:0,res:null,caiu:t};
+  const p={t:crypto.randomBytes(18).toString('base64url'),i:d.i,u:u?String(u.id):null,eq:fo?fo.eq:[],d:(fo?fo.d:1)*tr*(tem(0)?1.3:1)*(tem(1)?1.3:1)*(tem(6)?1.1:1)*(tem(7)?1.1:1),v:(tem(2)?.3:0)+(fo?fo.v:0),g:(tem(4)?1.3:1)*(fo?fo.g:1),c:tem(8)?.8:1,log:[],base:0,res:null,caiu:t};
   if(!R){R={pub:d.modo==='rapida',cod:null,p:[],fase:'espera',nv:1,nasc:t,ate:d.modo==='rapida'?t+T.espera:0};TODAS.add(R);if(!R.pub){const L='ABCDEFGHJKMNPQRSTUVWXYZ23456789';do R.cod=Array.from({length:5},()=>L[rnd(L.length)]).join('');while(SALAS.has(R.cod));SALAS.set(R.cod,R)}}
   P.set(p.t,p);p.R=R;R.p.push(p);lista(R);if(R.pub&&R.p.length===4)R.ate=Math.min(R.ate,t+1500);return json(res,200,{t:p.t})}
  const p=P.get(String(d.t||'')),R=p&&p.R;if(!R)return json(res,404,{erro:'Sala encerrada.'});
@@ -64,4 +66,4 @@ async function handle(req,res,url){const path=url.pathname.slice('/api/raid/'.le
  if(path==='golpe')return json(res,200,{ok:especial(R,R.p.indexOf(p))});
  if(path==='defender'){if(R.ru>0)p.def=true;return json(res,200,{ok:p.def})}
  json(res,404,{erro:'Não encontrado'})}
-module.exports={paths:/^\/api\/raid\//,handle,cartas:f=>{cartasDe=f}};
+module.exports={paths:/^\/api\/raid\//,handle,cartas:f=>{cartasDe=f},itens:(v,f)=>{vila=v;contaDe=f}};
