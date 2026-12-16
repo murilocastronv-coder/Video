@@ -2,6 +2,7 @@
 /* RPG online: até 4 pessoas juntas contra Vorak. O servidor faz a conta da luta; salas só na memória, sem nomes nem conversa. */
 const crypto=require('crypto');
 const HEROIS=[0,8,10,3]; // Kael, Doran, Naia, Centelha
+const ESCOLHE=[...HEROIS,11]; // Sira só entra quando alguém escolhe
 const P=new Map(),SALAS=new Map(),TODAS=new Set(),freio=new Map();
 const T=globalThis.RAID_TEMPOS||{espera:12000,queda:20000,voto:20000,parado:600000,passo:250};
 const rnd=n=>crypto.randomInt(n),lim=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -22,7 +23,7 @@ function comeca(R){if(R.cod)SALAS.delete(R.cod);R.ate=0;const usa=new Set(R.p.ma
  R.p.forEach((p,k)=>manda(p,{e:'inicio',p:R.p.map(q=>({i:q.i,b:q.bot?1:0,eq:q.eq||[]})),eu:k,nv}));clearInterval(R.rel);R.rel=setInterval(()=>{try{passo(R,T.passo/1000)}catch(e){console.error('Raid:',e.message);acaba(R)}},T.passo)}
 function dano(R,p,x){const d=x*p.d*(R.buff>0?1.5:1);p.n+=d;R.vh=Math.max(0,R.vh-d)}
 function especial(R,k){const p=R.p[k];if(p.cd>0||R.fase!=='luta')return false;p.cd=(p.bot?26:20)*p.c;const f=p.g*(p.bot?.6:1);
- if(p.i===0)dano(R,p,170*f);else if(p.i===8){dano(R,p,120*f);R.bt=Math.max(R.bt,3)}else if(p.i===10){R.buff=8*p.g;dano(R,p,50*f)}else{R.hp=Math.min(R.mx,R.hp+R.mx*.22*p.g);dano(R,p,60*f)}
+ if(p.i===0)dano(R,p,170*f);else if(p.i===11)dano(R,p,185*f);else if(p.i===8){dano(R,p,120*f);R.bt=Math.max(R.bt,3)}else if(p.i===10){R.buff=8*p.g;dano(R,p,50*f)}else{R.hp=Math.min(R.mx,R.hp+R.mx*.22*p.g);dano(R,p,60*f)}
  todos(R,{e:'g',k});return true}
 function passo(R,dt){if(R.fase!=='luta')return;R.t+=dt;if(R.buff>0)R.buff-=dt;
  R.p.forEach((p,k)=>{p.cd=Math.max(0,p.cd-dt);p.tk=Math.min(8,(p.tk||0)+8*dt);p.a-=dt;if(p.a<=0){p.a+=1;dano(R,p,p.bot?9:10)}if(p.bot&&p.cd<=0&&(p.i!==3||R.hp<R.mx*.7))especial(R,k);if(p.bot&&R.ru>0&&!p.def&&Math.random()<dt*.45)p.def=true});
@@ -49,7 +50,7 @@ async function handle(req,res,url){const path=url.pathname.slice('/api/raid/'.le
  let o=null;try{o=new URL(req.headers.origin||'').host}catch{}if(o!==req.headers.host)return json(res,403,{erro:'Origem inválida.'});
  let d;try{d=await corpo(req)}catch{return json(res,400,{erro:'Pedido inválido.'})}
  if(path==='entrar'){const ip=String(req.headers['cf-connecting-ip']||req.socket.remoteAddress),t=Date.now(),f=freio.get(ip)||{n:0,ate:t+600000};if(f.ate<t){f.n=0;f.ate=t+600000}f.n++;freio.set(ip,f);if(f.n>60)return json(res,429,{erro:'Muitas partidas seguidas. Espere alguns minutos.'});if(P.size>600)return json(res,503,{erro:'O online está cheio agora. Tente daqui a pouco.'});
-  if(!HEROIS.includes(d.i))return json(res,400,{erro:'Personagem inválido.'});if(!['rapida','criar','sala'].includes(d.modo))return json(res,400,{erro:'Modo inválido.'});
+  if(!ESCOLHE.includes(d.i))return json(res,400,{erro:'Personagem inválido.'});if(!['rapida','criar','sala'].includes(d.modo))return json(res,400,{erro:'Modo inválido.'});
   /* o treino ajuda um pouco (até dobrar); as cartas valem só as compradas na conta */
   const ct=await cartasDe(req).catch(()=>null)||[],u=await contaDe(req).catch(()=>null),fo=u&&vila?await vila.forca(u.id).catch(()=>null):null,tem=n=>ct.includes(n),tr=1+lim(Math.log10(Math.max(1,Number(d.dano)||1))/12,0,1);
   let R=null;if(d.modo==='sala'){R=SALAS.get(String(d.codigo||'').toUpperCase().replace(/[^A-Z0-9]/g,''));if(!R)return json(res,404,{erro:'Não achei essa sala. Confira o código com seu amigo.'});if(R.p.length>=4)return json(res,409,{erro:'Essa sala já está cheia.'})}

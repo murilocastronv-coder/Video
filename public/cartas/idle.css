@@ -64,3 +64,7 @@ a.r-go{text-decoration:none}.r-ini .r-go.c{background:#1d4254;color:#d6f5ff}.r-n
 @media(min-aspect-ratio:1/1){.r-app{grid-template-columns:minmax(0,1fr) clamp(300px,36vw,430px)}.r-app.so,.r-app.cena{grid-template-columns:minmax(0,1fr) 0}}
 .r-on .r-go.h{min-height:46px;background:#1d4254;color:#d6f5ff}
 .r-dois.h button{background:#1d4254;color:#d6f5ff;font-weight:750;min-height:48px;padding:4px 8px}.r-dois.h [aria-pressed=false]{background:#62d8ff;color:#08222c}
+.r-cenas .cap{display:block;border:0;padding:16px 2px 6px;font-weight:800;font-size:16px;color:#ffd47a}.r-novo{margin:0;padding:9px 12px;border-radius:10px;background:#1d4254;font-size:15px}.r-novo b{color:#62d8ff}#rVolta{display:grid;gap:9px}#rVolta[hidden]{display:none}.r-op .r-her,.r-modal .r-her{grid-template-columns:repeat(3,minmax(0,1fr))}
+.r-cab #rCena{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r-cab>div:first-child{min-width:0}#rVolta{margin-bottom:12px}
+.r-cap .r-ey,.r-cap h1,.r-cap .r-sub{text-shadow:0 1px 3px #000,0 0 14px #000c}
+.r-cap p{text-shadow:0 1px 4px #000,0 0 10px #000b}
