@@ -994,3 +994,4 @@ Não deu para verificar agora. Tente de novo em instantes.=>Couldn't check right
 A compra aqui no site abre depois da primeira compra no pump.fun. É ela que coloca a moeda na rede.=>Buying here opens after the first purchase on pump.fun. That purchase puts the coin on the network.
 Continuar neste navegador=>Continue in this browser
 A compra não carregou. Tente de novo ou use o pump.fun.=>The swap didn't load. Try again or use pump.fun.
+O gráfico volta em instantes.=>The chart will be back shortly.
