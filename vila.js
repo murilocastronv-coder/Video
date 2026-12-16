@@ -39,7 +39,7 @@ const CASAS=[[-12,-9,1],[-4.5,-15,1.1],[5,-13.5,1],[13,-9,1.05],[-19,-18,1.2],[2
 const lim=(x,a,b)=>Math.min(b,Math.max(a,x));
 function lugar(x,z){x=lim(Number(x)||0,-14,14);z=lim(Number(z)||0,-20,8);for(const[a,b,e]of CASAS){const dx=x-a,dz=z-b,d=Math.hypot(dx,dz),r=3.5*e;if(d<r){const k=r/(d||1);x=a+dx*k;z=b+dz*k}}return[+x.toFixed(2),+z.toFixed(2)]}
 const manda=(p,d)=>{if(p&&p.res)try{if(p.en&&d.msg)d={...d,msg:i18n.t(d.msg)};p.res.write('data: '+JSON.stringify(d)+'\n\n')}catch{}};
-const pub=p=>({s:p.s,n:p.nome,v:p.u?0:100+p.s%900,ch:p.ch,eq:p.eq,x:p.x,z:p.z,c:p.u?1:0});
+const pub=p=>({s:p.s,n:p.nome,v:p.u?0:100+p.s%900,ch:p.ch,eq:p.eq,tn:p.tn||0,x:p.x,z:p.z,c:p.u?1:0});
 function canal(){for(const C of CAN.values())if(C.p.size<E.canal)return C;let id=1;while(CAN.has(id))id++;const C={id,p:new Map(),f:[]};CAN.set(id,C);return C}
 const todos=(p,d)=>{p.C.f.push({...d,_u:p.u||0})};
 function sai(p){if(!P.delete(p.t))return;if(p.tr)fimTroca(p.tr,'A troca foi cancelada.');todos(p,{e:'sai',s:p.s});p.C.p.delete(p.s);if(p.u&&porConta.get(p.u)===p){porConta.delete(p.u);avisaAmigos(p.u,false)}if(p.res){try{p.res.end()}catch{}p.res=null}if(!p.C.p.size)CAN.delete(p.C.id)}
@@ -81,7 +81,7 @@ async function handle(req,res,url){const path=url.pathname.slice('/api/vila/'.le
  let d;try{d=await corpo(req)}catch{return json(res,400,{erro:'Pedido inválido.'})}
  const p=P.get(String(d.t||''));if(p)p.ativo=Date.now();
  if(path==='mover'){if(!p)return json(res,404,{});if(muito('mv'+p.t,90,15000))return json(res,429,{});[p.x,p.z]=lugar(d.x,d.z);todos(p,{e:'vai',s:p.s,x:p.x,z:p.z});return json(res,200,{})}
- if(path==='gesto'){if(!p||!['oi','danca','forca','senta'].includes(d.k))return json(res,400,{});if(muito('gt'+p.t,8,10000))return json(res,429,{erro:'Espere um pouco.'});todos(p,{e:'gesto',s:p.s,k:d.k});return json(res,200,{})}
+ if(path==='gesto'){if(p&&(d.k==='treina'||d.k==='para')){if(muito('tn'+p.t,12,10000))return json(res,429,{});p.tn=d.k==='treina'?1:0;todos(p,{e:'gesto',s:p.s,k:d.k});return json(res,200,{})}if(!p||!['oi','danca','forca','senta'].includes(d.k))return json(res,400,{});if(muito('gt'+p.t,8,10000))return json(res,429,{erro:'Espere um pouco.'});todos(p,{e:'gesto',s:p.s,k:d.k});return json(res,200,{})}
  if(path==='heroi'){if(!p||![0,8,10].includes(d.ch))return json(res,400,{});if(muito('he'+p.t,10,30000))return json(res,429,{});p.ch=d.ch;todos(p,{e:'muda',p:pub(p)});return json(res,200,{})}
  if(path==='sair'){if(p)sai(p);return json(res,200,{})}
  const ip=String(req.headers['cf-connecting-ip']||req.socket.remoteAddress),u=await auth.quem(req).catch(()=>null),uid=u?String(u.id):null;
