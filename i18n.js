@@ -15,14 +15,14 @@ function t(s){if(D.has(s))return D.get(s);for(const[r,f]of REGRAS)if(r.test(s))r
 const CHAVES=[...D.keys()].sort((a,b)=>b.length-a.length),q=v=>v.replace(/'/g,"\\'");
 /* troca só textos inteiros entre aspas; o resto do código fica igual */
 function js(src){for(const k of CHAVES){const v=D.get(k);for(const a of["'",'"'])if(src.includes(a+k+a))src=src.split(a+k+a).join(a+(a==="'"?q(v):v.replace(/"/g,'\\"'))+a)}return src.replace(/'(R\$ \d+,\d\d)'/g,(m,p)=>"'"+preco(p)+"'").replaceAll("'pt-BR'","'en-US'").replace('/…$|medo|perder|não…/i','/…$|afraid|losing|no…/i')}
-const ROTAS=[['/series/cronicas-do-sol-partido/temporada-1/episodio-1','/en/series/chronicles-of-the-broken-sun/season-1/episode-1'],['/personagens','/en/characters'],['/privacidade','/en/privacy'],['/idle','/en/idle'],['/','/en']];
+const ROTAS=[['/series/cronicas-do-sol-partido/temporada-1/episodio-1','/en/series/chronicles-of-the-broken-sun/season-1/episode-1'],['/personagens','/en/characters'],['/privacidade','/en/privacy'],['/idle','/en/idle'],['/jogo','/en/game'],['/','/en']];
 const rota=u=>{const i=u.search(/[#?]/),p=i<0?u:u.slice(0,i),r=ROTAS.find(x=>x[0]===p);return r?r[1]+(i<0?'':u.slice(i)):u};
 const BASE='https://muriloarts.art';
 function dados(o){if(typeof o==='string')return o.startsWith(BASE+'/')&&!/\.(webp|jpg|svg)$|\/#/.test(o)?BASE+rota(o.slice(BASE.length)):o==='pt-BR'?'en':t(o);if(Array.isArray(o))return o.map(dados);if(o&&typeof o==='object'){const r={};for(const k in o)r[k]=k==='video'?{...dados(o[k]),inLanguage:'pt-BR'}:dados(o[k]);return r}return o}
 function html(h){
  const partes=h.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>)/);
  return partes.map(p=>{if(p.startsWith('<style'))return p;
-  if(p.startsWith('<script')){const m=p.match(/^(<script[^>]*>)([\s\S]*)<\/script>$/);if(/ld\+json/.test(m[1]))return m[1]+JSON.stringify(dados(JSON.parse(m[2]))).replace(/</g,'\\u003c')+'</script>';if(/ src=/.test(m[1]))return m[1].replace(/\/cartas\/(compras|idle)\.js/,'/cartas/$1.en.js')+'</script>';return m[1]+js(m[2])+'</script>'}
+  if(p.startsWith('<script')){const m=p.match(/^(<script[^>]*>)([\s\S]*)<\/script>$/);if(/ld\+json/.test(m[1]))return m[1]+JSON.stringify(dados(JSON.parse(m[2]))).replace(/</g,'\\u003c')+'</script>';if(/ src=/.test(m[1]))return m[1].replace(/\/cartas\/(compras|idle|jogo)\.js/,'/cartas/$1.en.js')+'</script>';return m[1]+js(m[2])+'</script>'}
   return p.replace(/(^|>)([^<>]+)(?=<|$)/g,(m,a,x)=>{const s=x.trim();if(!/[A-Za-zÀ-ú$]/.test(s))return m;const v=t(s);if(v===s)faltas.add(s);return a+x.replace(s,()=>v)})
    .replace(/ (alt|aria-label|placeholder|title|data-t|content)="([^"]+)"/g,(m,a,v)=>' '+a+'="'+t(v).replace(/"/g,'&quot;')+'"')
    .replace(/ href="(\/[^"]*)"/g,(m,u)=>' href="'+rota(u)+'"').replace(/(canonical" href|og:url" content)="https:\/\/muriloarts\.art([^"]*)"/g,(m,a,u)=>a+'="'+BASE+rota(u)+'"')
