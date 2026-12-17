@@ -13,7 +13,7 @@ const MOTOR=(()=>{
  const monstro=(m,nv,k=1)=>{const hp=Math.round((40+12*nv)*AJ.mh*(1+nv/AJ.gh)*k);return{n:m.n,im:m.im,el:m.el,lado:1,mx:hp,hp,at:(6+1.6*nv)*AJ.ma*DF(nv)*(1+nv/AJ.ga)*k,ecl:m.ecl,tp:m.ecl?'A':'',cal:0,par:0,len:0,fr:m.fr}};
  const chefe=(c,nv,qt=1)=>{const P=c[3]==='P'||c[3]==='D',hp=Math.round((40+12*nv)*AJ.ch*(1+nv/AJ.gh)*c[4]);return{n:c[1],im:c[0],el:c[2],lado:1,mx:hp,hp,at:(6+1.6*nv)*1.5*AJ.ca*DF(nv)*(1+nv/AJ.ga)*(P?.85:1)*(qt>1?.7:1),boss:1,gr:c[5]||0,tp:c[3],cal:0,par:0,len:0,carg:0,vez:0,du:P?5:0}};
  class Luta{
-  constructor(o){this.o=o;this.b=o.b;this.nv=o.nv;this.rn=o.rnd||Math.random;this.sc=!!o.sc;this.her=o.her.map(h=>heroi(h,o.nv,o.b));this.ondas=o.ondas;this.w=-1;this.foe=[];this.chama=o.b.chama;this.rod=0;this.salvos=[];this.mortos=[];this.fim=0;this.conf=o.conf||0;this.amigos=o.amigos||0;this.prim=o.b.prim;this.rev=o.b.rev}
+  constructor(o){this.o=o;this.b=o.b;this.nv=o.nv;this.rn=o.rnd||Math.random;this.sc=!!o.sc;/* no grupo online cada herói traz o nível e os bônus de quem joga com ele */this.her=o.her.map(h=>{const u=heroi(h,h._nv||o.nv,h._b||o.b);if(h._b)u.b=h._b;return u});this.ondas=o.ondas;this.w=-1;this.foe=[];this.chama=o.b.chama;this.rod=0;this.salvos=[];this.mortos=[];this.fim=0;this.conf=o.conf||0;this.amigos=o.amigos||0;this.prim=o.b.prim;this.rev=o.b.rev}
   r(a=0,b=1){return a+this.rn()*(b-a)}
   vivos(l){return(l?this.foe:this.her).filter(x=>x.hp>0&&!x.fora)}
   onda(){this.w++;if(this.w>=this.ondas.length){this.fim=1;return null}this.foe=this.ondas[this.w];this.rod=0;const ev=[{t:'onda',w:this.w+1,de:this.ondas.length}];if(this.w&&this.b.onda)for(const h of this.vivos(0))ev.push(this.cura(h,h.mx*this.b.onda));return ev}
@@ -23,10 +23,10 @@ const MOTOR=(()=>{
    if(em.hp<=0){if(em.lado===0&&this.rev>0){this.rev--;em.hp=Math.round(em.mx*.5);ev.push({t:'volta',em});return ev}if(em.lado===0&&em.ult){em.ult=0;em.hp=Math.round(em.mx*.25);ev.push({t:'volta',em});return ev}ev.push({t:'morre',em});if(em.lado)this.mortos.push(em)}return ev}
   opcoes(u){const f=this.vivos(1),r=[['golpe',1]];r.push(['esp',u.en>=2]);const s=u.h.s;if(!this.sc&&s&&this.ep>=s.de)r.push(['sup',this.chama>=100]);if(f.some(x=>x.tp==='A'||x.tp==='D'))r.push(['nome',1]);r.push(['defende',1]);return r}
   get ep(){return this.o.ep}
-  age(u,a,alvo){const ev=[];u.def=0;let f=alvo&&alvo.hp>0&&!alvo.fora?alvo:this.vivos(1)[0];if(!f||u.hp<=0)return ev;const b=this.b,h=u.h;
+  age(u,a,alvo){const ev=[];u.def=0;let f=alvo&&alvo.hp>0&&!alvo.fora?alvo:this.vivos(1)[0];if(!f||u.hp<=0)return ev;const b=u.b||this.b,h=u.h;
    if(a==='defende'){u.def=1;u.en=Math.min(4,u.en+1);ev.push({t:'defende',u});for(const x of this.vivos(1))if(x.tp==='D')x.cal+=8;return this.ver(ev)}
    if(a==='nome'){ev.push({t:'nome',u,em:f});if(f.tp==='A'||f.tp==='D'){f.cal+=f.boss?(f.tp==='D'?10:16)+(h.id==='naia'?5:0):h.id==='naia'?70:50;u.en=Math.min(4,u.en+1);if(f.cal>=100){f.fora=1;if(!f.boss||f.tp==='A')this.salvos.push(f);ev.push({t:'salvo',em:f})}}return this.ver(ev)}
-   let g={m:1};if(a==='esp'&&u.en>=2){g=this.sc&&!['naia','auren','doran','agata'].includes(u.id)?{m:1.7,n:'Juntos'}:h.e;u.en-=2}else if(a==='sup'&&this.chama>=100&&!this.sc){g=(this.o.form||{})[u.id]||h.s;this.chama=0}else{a='golpe';u.en=Math.min(4,u.en+1);g={m:h.gx?.62:1,x:h.gx||1}}
+   let g={m:1};if(a==='esp'&&u.en>=2){g=this.sc&&!['naia','auren','doran','agata'].includes(u.id)?{m:1.7,n:'Juntos'}:h.e;if(!(b.eco&&this.r()<b.eco))u.en-=2}else if(a==='sup'&&this.chama>=100&&!this.sc){g=(this.o.form||{})[u.id]||h.s;this.chama=0}else{a='golpe';u.en=Math.min(4,u.en+1);g={m:h.gx?.62:1,x:h.gx||1}}
    this.chama=Math.min(100,this.chama+(a==='sup'?0:a==='esp'?11:8));ev.push({t:'golpe',u,em:f,a,n:g.n||h.g,g});
    let m=g.m;if(g.sv)m+=Math.min(3,this.amigos*.02);if(a==='esp')m*=1+b.esp+(h.id==='naia'?b.tec:0);if(u.cor>0)m*=1.4;if(this.sc&&u.id!=='naia')m*=.8;if(this.prim){this.prim=0;m*=2}
    if(g.p)for(const x of this.vivos(0)){x.cor=Math.max(x.cor,3);if(g.p>1){x.en=Math.min(4,x.en+1)}}
