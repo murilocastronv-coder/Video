@@ -105,7 +105,7 @@ async function handle(req,res,url){const path=url.pathname.slice('/api/vila/'.le
  if(path==='falar'){if(!p||p.u!==uid)return json(res,404,{erro:'Entre de novo na cidade.'});if(pf.mudo)return json(res,403,{erro:'Sua conversa está pausada por causa de denúncias.'});if(muito('f1'+uid,1,1200)||muito('f2'+uid,15,60000))return json(res,429,{erro:'Devagar! Espere um pouco para falar de novo.'});const f=filtra(d.txt);if(f.erro)return json(res,400,{erro:f.erro});p.falas.push(f.t);p.falas=p.falas.slice(-20);todos(p,{e:'fala',s:p.s,n:p.nome,x:f.t});return json(res,200,{})}
  if(path==='troca'){if(!p||p.u!==uid)return json(res,404,{erro:'Entre de novo na cidade.'});const r=await troca(p,d);return r?json(res,409,{erro:r}):json(res,200,{})}
  /* convite para jogar a história junto */
- if(path==='convite'){if(!p||p.u!==uid)return json(res,404,{erro:'Entre de novo na cidade.'});const cod=String(d.cod||'').slice(0,5),o=p.C.p.get(Number(d.s));if(!grupoExiste(cod))return json(res,404,{erro:'Esse grupo já acabou.'});if(!o||o===p)return json(res,404,{erro:'Essa pessoa saiu da cidade.'});if(o.u&&(o.bloq.has(uid)||p.bloq.has(o.u)))return json(res,409,{erro:'Não dá para chamar essa pessoa.'});if(muito('cv'+uid,12,60000)||muito('cv'+uid+'>'+o.s,2,30000))return json(res,429,{erro:'Espere um pouco para chamar de novo.'});manda(o,{e:'convite',de:pf.n,cod});return json(res,200,{})}
+ if(path==='convite'){if(!p||p.u!==uid)return json(res,404,{erro:'Entre de novo na cidade.'});const cod=String(d.cod||'').slice(0,5),o=p.C.p.get(Number(d.s));const duelo=d.tipo==='pvp';if(!(duelo?pvpExiste:grupoExiste)(cod))return json(res,404,{erro:duelo?'Essa sala já acabou.':'Esse grupo já acabou.'});if(!o||o===p)return json(res,404,{erro:'Essa pessoa saiu da cidade.'});if(o.u&&(o.bloq.has(uid)||p.bloq.has(o.u)))return json(res,409,{erro:'Não dá para chamar essa pessoa.'});if(muito('cv'+uid,12,60000)||muito('cv'+uid+'>'+o.s,2,30000))return json(res,429,{erro:'Espere um pouco para chamar de novo.'});manda(o,{e:'convite',de:pf.n,cod,...(duelo?{pvp:1}:{})});return json(res,200,{})}
  /* daqui em diante, o alvo é outra pessoa, pelo apelido */
  const o=await achaNick(d.com);if(!o||o.u===uid)return json(res,404,{erro:'Não achei essa pessoa.'});const la=porConta.get(o.u);
  if(path==='amigo'){if(d.acao==='remover'){await q('DELETE FROM sol_amigos WHERE (a=$1 AND b=$2) OR (a=$2 AND b=$1) RETURNING a',[uid,o.u]);manda(la,{e:'amigos'});return json(res,200,await resumo(uid))}
@@ -124,6 +124,6 @@ async function resolve(id,acao){const[d]=await q('UPDATE sol_denuncias SET abert
 /* força dos itens equipados, para a luta online */
 const BON={a:.04,b:.08,c:.12,d:.18,e:.25};
 const forca=async u=>{const eq=await vestido(u),b=n=>1+eq.reduce((t,c)=>t+(c[1]==n?BON[c[0]]*(n===3?.5:1):0),0);return{eq,d:b(5)*b(3),v:b(2)-1,g:b(1)}};
-let grupoExiste=()=>false;
+let grupoExiste=()=>false,pvpExiste=()=>false;
 const ficha=async u=>{const p=await perfil(u);return p?{n:p.n,eq:await vestido(u)}:null};
-module.exports={jogou:f=>{jogou=f},compras:f=>{compras=f},ficha,grupos:f=>{grupoExiste=f},forca,paths:/^\/api\/vila\//,handle,premia:(u)=>premia(u,'raid',E.raid),vestido,denuncias,resolve,filtra,nick,online:()=>P.size};
+module.exports={jogou:f=>{jogou=f},compras:f=>{compras=f},ficha,grupos:f=>{grupoExiste=f},salasPvp:f=>{pvpExiste=f},forca,paths:/^\/api\/vila\//,handle,premia:(u)=>premia(u,'raid',E.raid),vestido,denuncias,resolve,filtra,nick,online:()=>P.size};

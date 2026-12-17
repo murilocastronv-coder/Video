@@ -18,9 +18,9 @@ const MOTOR=(()=>{
   vivos(l){return(l?this.foe:this.her).filter(x=>x.hp>0&&!x.fora)}
   onda(){this.w++;if(this.w>=this.ondas.length){this.fim=1;return null}this.foe=this.ondas[this.w];this.rod=0;const ev=[{t:'onda',w:this.w+1,de:this.ondas.length}];if(this.w&&this.b.onda)for(const h of this.vivos(0))ev.push(this.cura(h,h.mx*this.b.onda));return ev}
   cura(u,v){v=Math.round(Math.min(u.mx-u.hp,v*(1+this.b.cura)));u.hp+=v;return{t:'cura',em:u,v}}
-  fere(de,em,v,ex={}){v=Math.max(1,Math.round(v));const ev=[];if(em.lado===0){if(em.esc>0)v=Math.round(v*.35);if(em.def)v=Math.round(v*.4);v=Math.round(v*(1-this.b.def));if(this.b.fogo&&de&&de.el==='Fogo')v=Math.round(v*.5)}
+  fere(de,em,v,ex={}){v=Math.max(1,Math.round(v));const ev=[];if(em.lado===0||em.h){if(em.esc>0)v=Math.round(v*.35);if(em.def)v=Math.round(v*.4);v=Math.round(v*(1-(em.lado?em.b:this.b).def));if(this.b.fogo&&de&&de.el==='Fogo')v=Math.round(v*.5)}
    if(em.tp==='P'||em.tp==='D')v=Math.min(v,Math.max(0,em.hp-Math.round(em.mx*.08)));em.hp=Math.max(0,em.hp-v);ev.push({t:'dano',de,em,v,...ex});
-   if(em.hp<=0){if(em.lado===0&&this.rev>0){this.rev--;em.hp=Math.round(em.mx*.5);ev.push({t:'volta',em});return ev}if(em.lado===0&&em.ult){em.ult=0;em.hp=Math.round(em.mx*.25);ev.push({t:'volta',em});return ev}ev.push({t:'morre',em});if(em.lado)this.mortos.push(em)}return ev}
+   if(em.hp<=0){if(em.lado===0&&this.rev>0){this.rev--;em.hp=Math.round(em.mx*.5);ev.push({t:'volta',em});return ev}if(em.lado===0&&em.ult){em.ult=0;em.hp=Math.round(em.mx*.25);ev.push({t:'volta',em});return ev}ev.push({t:'morre',em});if(em.lado&&!em.h)this.mortos.push(em)}return ev}
   opcoes(u){const f=this.vivos(1),r=[['golpe',1]];r.push(['esp',u.en>=2]);const s=u.h.s;if(!this.sc&&s&&this.ep>=s.de)r.push(['sup',this.chama>=100]);if(f.some(x=>x.tp==='A'||x.tp==='D'))r.push(['nome',1]);r.push(['defende',1]);return r}
   get ep(){return this.o.ep}
   age(u,a,alvo){const ev=[];u.def=0;let f=alvo&&alvo.hp>0&&!alvo.fora?alvo:this.vivos(1)[0];if(!f||u.hp<=0)return ev;const b=u.b||this.b,h=u.h;
