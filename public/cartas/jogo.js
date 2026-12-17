@@ -1,5 +1,5 @@
 /* Crônicas do Sol Partido, o jogo completo: cidade online, 200 fases em 3D, grupo com amigos, itens, cartas e modos. As regras das lutas ficam em jogo-motor.js e os modelos em sol3d.js. */
-(()=>{'use strict';
+(()=>{'use strict';if(window.__jogo)return;window.__jogo=1;
 const $=i=>document.getElementById(i),M=MOTOR,S3=window.Sol3D,U=S3?S3.U:null,tela=$('rTela'),jan=$('rModal'),app=$('rApp'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,ingles=document.documentElement.lang==='en';
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const im=f=>'/cartas/'+f+'.webp?v=1',cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),eo=x=>1-(1-cl(x))**3,rnd=(a,b)=>a+Math.random()*(b-a),num=n=>Math.round(n).toLocaleString('pt-BR');
@@ -34,7 +34,7 @@ fetch('/api/loja/minhas').then(r=>r.ok?r.json():null).then(d=>{if(d){cartas=[...
 const BON={a:.04,b:.08,c:.12,d:.18,e:.25},ITB={1:['esp',1],2:['vida',1],3:['vel',.5],4:['xp',1],5:['dano',1]},CTB=[['dano',.3],['chefe',.3],['vida',.3],['xp',.2],['esp',.3],['xp',.1],['dano',.1],['vel',.1],['eco',.2],['fora',.5]];
 function bon(){const b=M.bonus(s,W?W.it:[]);for(const i of cartas)b[CTB[i][0]]=(b[CTB[i][0]]||0)+CTB[i][1];for(const c of meuEq)b[ITB[c[1]][0]]+=BON[c[0]]*ITB[c[1]][1];return b}
 function salvar(nuvem){s.last=Date.now();try{localStorage.setItem('sol-jogo',JSON.stringify(s,semCt))}catch{}if(nuvem&&logado)fetch('/api/jogo/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s,semCt),keepalive:true}).catch(()=>{})}
-const pega=async(u,o)=>{const r=await fetch('/api/jogo/'+u,o),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.erro||'Não deu para carregar. Veja sua internet e tente de novo.');return j};
+const pega=async(u,o)=>{const ct=new AbortController,tm=setTimeout(()=>ct.abort(),15000),r=await fetch('/api/jogo/'+u,{...o,signal:ct.signal}).catch(()=>{throw Error('Não deu para carregar. Veja sua internet e tente de novo.')}).finally(()=>clearTimeout(tm)),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.erro||'Não deu para carregar. Veja sua internet e tente de novo.');return j};
 const posta=(u,d)=>pega(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
 async function mundo(){W=await pega('mundo?n='+Math.min(200,s.ep+1))}
 const atual=()=>Math.min(200,s.ep+1),H=id=>W.her.find(h=>h.id===id);
@@ -56,7 +56,13 @@ function toca(n){if(!s.som||!ac||document.hidden)return;const t=ac.currentTime;i
 
 /* ---------- cena 3D ---------- */
 const cv=$('rCv');let tem3=false,q=1.6,lento=0,tema='dia',atores=[],fala=null,luta=null,ligado=false,ocupado=false,camK=null,relogio=0;
-if(S3)try{tem3=S3.init(cv)}catch{tem3=false}
+/* modo leve: 0 normal, 1 com menos detalhe, 2 sem 3D. Sobe sozinho quando o navegador fecha o jogo no meio da abertura */
+const guarda1=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}},le1=k=>{try{return localStorage.getItem(k)}catch{return null}},erro1=(m)=>{if(window.solErro)solErro(m)};
+let leve=cl(+le1('sol-leve')||0,0,2);if(Date.now()-(+le1('sol-abre')||0)<9e5&&leve<2){leve++;guarda1('sol-leve',leve);erro1('fechou na abertura; modo leve '+leve)}
+guarda1('sol-abre',Date.now());if(leve)q=1;
+if(S3&&leve<2)try{tem3=S3.init(cv,!leve)}catch(e){tem3=false;erro1('3D: '+e.message)}
+guarda1('sol-abre');
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();erro1('3D perdido');tem3=false;cv.hidden=true;$('rFig').hidden=false;figs2(atores.length?atores.slice(0,4).map(a=>figura(a.i)):['j-h-kael']);if(ligado)dica('O 3D do aparelho parou. O jogo continua sem ele: abra de novo para voltar ao 3D.')});
 if(!tem3){cv.hidden=true;$('rFig').hidden=false}
 const modo=m=>{const so=app.classList.contains('so')&&!m;app.className='r-app'+(m?' '+m:'')+(so?' so':'');camK=null};
 const ator=(i,x,yaw)=>{if(tem3){const a=S3.actor(i,x,yaw);a.c=C3[i];return a}return{i,pos:[x,0,0],yaw,tilt:0,h:{},J:[],sc:1,on:true}};
@@ -614,16 +620,19 @@ function fora(seg){if(seg<120||!W)return;const t=Math.min(seg,8*3600),v=taxa()*t
 let tick=Date.now();setInterval(()=>{const n=Date.now(),d=Math.min(5,(n-tick)/1000);tick=n;if(document.hidden||!W||!ligado)return;s.tot+=d;if(s.tr){const k=ganhaXp(taxa()*d);if(k)subiu()}nuvemT+=d;if(nuvemT>45){nuvemT=0;salvar(true)}else if(Math.random()<.1)salvar()},1000);
 let saiu=0;document.addEventListener('visibilitychange',()=>{if(!ligado)return;if(document.hidden){saiu=Date.now();salvar(true);mus.pause()}else{tick=Date.now();ant=performance.now();musica(musN);if(saiu&&W&&!ocupado&&!raid)fora((Date.now()-saiu)/1000)}});
 addEventListener('pagehide',()=>{if(ligado)salvar(true);const tc=(u,t)=>{try{navigator.sendBeacon('/api/'+u+'/sair',new Blob([JSON.stringify({t})],{type:'application/json'}))}catch{}};if(vila&&vila.t)tc('vila',vila.t);if(raid&&raid.t)tc('raid',raid.t);if(G&&G.t)tc('grupo',G.t)});
-let trouxe=null,pronto=null;
+let trouxe=null,pronto=null,abrindo=false;
 function carrega(){return pronto||(pronto=(async()=>{const n=await pega('save').catch(()=>null);let vi=null;if(n){logado=!!n.conta;const r=limpa(n.save);if(r&&r.tot>s.tot)s=r;vi=n.idle}let lo=null;try{lo=JSON.parse(localStorage.getItem('sol-idle')||'null')}catch{}const m=vi&&(!lo||!(+lo.tot>+vi.tot))?vi:lo;trouxe=trazIdle(m);if(trouxe)salvar(true);await mundo();if(!disp().some(h=>h.id===s.hr))s.hr='kael';capa()})().catch(e=>{pronto=null;throw e}))}
 function capa(){if(s.ep||s.nv>1){$('rCont').hidden=false;$('rCont').textContent='Nível'+' '+s.nv+' · '+'Episódio'+' '+atual()+(W&&W.t[atual()-1]?': '+W.t[atual()-1]:'')}if(conviteG||convite){$('rCont').hidden=false;$('rCont').textContent='Convite para jogar junto'+' '+(conviteG||convite)}}
 carrega().catch(()=>{});
-async function comeca(tc,onde){if(ligado)return;liga();if(tc&&podeCheia)entraCheia();for(const b of['rIr','rIr2','rIr3'])$(b).disabled=true;try{await carrega()}catch(e){for(const b of['rIr','rIr2','rIr3'])$(b).disabled=false;$('rCont').hidden=false;$('rCont').textContent=e.message;return}
- ligado=true;$('rIni').hidden=true;app.hidden=false;const seg=(Date.now()-s.last)/1000;tick=Date.now();icones();if(window.solUso)solUso('jogo');ant=performance.now();if(!teste)requestAnimationFrame(quadro);aba(onde||'cidade');
+async function comeca(tc,onde,bt){if(ligado||abrindo)return;abrindo=true;const bo=$(bt||'rIr'),bs=bo.querySelector('span')||bo,bx=bs.textContent;bs.textContent='Abrindo o jogo…';liga();if(tc&&podeCheia)entraCheia();for(const b of['rIr','rIr2','rIr3'])$(b).disabled=true;guarda1('sol-abre',Date.now());try{await carrega()}catch(e){guarda1('sol-abre');abrindo=false;bs.textContent=bx;erro1('abrir: '+e.message);for(const b of['rIr','rIr2','rIr3'])$(b).disabled=false;$('rCont').hidden=false;$('rCont').textContent=e.message;return}
+ setTimeout(()=>guarda1('sol-abre'),9000);ligado=true;$('rIni').hidden=true;scrollTo(0,0);app.hidden=false;const seg=(Date.now()-s.last)/1000;tick=Date.now();icones();if(window.solUso)solUso('jogo');ant=performance.now();if(!teste)requestAnimationFrame(quadro);aba(onde||'cidade');
  if(convite){aba('online');raidEntra('sala',convite);return}await vilaEntra();if(conviteG){aba('online');grupoEntra('sala',conviteG)}
  if(trouxe&&(trouxe.ep||trouxe.mat>5))janela('<h2>'+esc('Seu progresso veio junto!')+'</h2><p>'+esc('O RPG idle virou o jogo completo. Você entra com:')+'</p><p class="gx">'+esc('Nível')+' '+s.nv+'</p><p>+'+trouxe.mat+' '+esc('materiais')+(trouxe.ep?' · '+esc('Episódios feitos:')+' '+s.ep:'')+'</p><p>'+esc('Seus itens, cartas, amigos e apelido continuam iguais.')+'</p><button type="button" class="go" data-x>'+esc('Continuar')+'</button>');else fora(seg);
  if(onde&&onde!=='cidade')aba(onde)}
-$('rIr').onclick=()=>comeca(true);$('rIr2').onclick=()=>comeca(false);$('rIr3').onclick=()=>comeca(true,'historia');
+addEventListener('pagehide',()=>guarda1('sol-abre'));document.addEventListener('visibilitychange',()=>{if(document.hidden)guarda1('sol-abre')});
+const BOT={rIr:()=>comeca(true,'','rIr'),rIr2:()=>comeca(false,'','rIr2'),rIr3:()=>comeca(true,'historia','rIr3')};for(const k in BOT)$(k).onclick=BOT[k];
+if(leve){const p=$('rLeve');p.hidden=false;p.querySelector('button').onclick=()=>{guarda1('sol-leve');location.reload()}}
+window.__pronto=1;if(window.__quer)BOT[window.__quer]();
 const teste=document.body.dataset.test==='1';
 if(teste)window.__j={get s(){return s},set s(v){s=limpa(v)},joga,mundo,mini,MI,batalha,tudo:()=>W,aba,comeca,pinta,passo,segue,toque,get B(){return B},get G(){return G},get vila(){return vila},get eu(){return eu},get eq(){return meuEq},set eq(v){meuEq=v},get raid(){return raid},get fala(){return fala},get luta(){return luta},get ocupado(){return ocupado},get atores(){return atores},get tem3(){return tem3},set cartas(v){cartas=v},bon,vilaEntra,vilaSai,vaiPara,menu,menuMora,anda,privado,raidEntra,raidSai,grupoEntra,grupoSai,cenario,trazIdle,fora,salaSombra};
 })();
