@@ -102,6 +102,8 @@ let mediaCatalog,gameCatalog,videoCovers;
 const videoRelations=require('./video_relationships').createRelationships({pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,isAdmin:admin.dono});
 const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema,media:()=>mediaCatalog,games:()=>gameCatalog,covers:()=>videoCovers,authorPublicKey:videoRelations.authorPublicKey,authorIdentity:videoRelations.identity});
 const {renderVideoFeed}=require('./studio_video_feed');
+const profileSetup=require('./studio_video_profiles');
+const videoProfiles=profileSetup.createProfiles({pool:auth.pool,currentUser:auth.quem,relations:videoRelations});
 const {region:videoRegion}=require('./video_regions');
 const {catalogVideos,paths:videoPaths}=require('./video_series_data');
 const videoLocaleByPath=new Map(Object.entries(videoPaths).map(([locale,route])=>[route,locale]));
@@ -240,7 +242,8 @@ if(videoLocaleByPath.has(path)){
     if(tab==='profile'&&!profile)res.statusCode=404;
     if(profile){
      const named=visible.find(p=>p.authorKey===profile.id);
-     profile={...profile,name:named?.authorName||null};
+     const details=await videoProfiles.read(profile.id).catch(e=>{console.error('Detalhes de perfil:',e?.code||e?.name);return null;});
+     profile={...profile,...details,name:details?.customName||named?.authorName||null};
      if(profilePosts==='reposts'){
       const links=await videoMetrics.publicReposts(profile.id,new Set(visible.map(p=>p.socialKey)));
       const byKey=new Map(visible.map(p=>[p.socialKey,p]));
@@ -253,6 +256,7 @@ if(videoLocaleByPath.has(path)){
    aperta(renderVideoFeed({locale,mode,posts:ordered,featuredKey:target?.socialKey,profileKey:selectedProfile,tab,profile,profilePosts,signedIn,search,region,incoming,connectionsEnabled:videoRelations.enabled}),req,res);
  }).catch(e=>{console.error('Video feed:',e.code||e.name);if(!res.headersSent)res.statusCode=503;res.end();});
 }
+if(path===profileSetup.API||profileSetup.PHOTO.test(path))return videoProfiles.handle(req,res,url);
 if(path===coverSetup.UPLOAD||coverSetup.ENTRY.test(path))return videoCovers.handle(req,res,url);
 if(path===GAME_UPLOAD||GAME_ENTRY.test(path))return gameCatalog.handle(req,res,url);
 if(path===UPLOAD||path.startsWith('/midia/'))return mediaCatalog.handle(req,res,url);

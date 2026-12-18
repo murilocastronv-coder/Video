@@ -290,7 +290,7 @@ function createRelationships({pool,currentUser,ensureUsersSchema,isAdmin,origin=
   const friendKeys=new Set(edges.rows.filter(r=>r.friends===true&&!blocked.has(r.public_id)).map(r=>r.public_id).filter(publicID));
   const incoming=edges.rows.filter(r=>r.incoming===true&&!blocked.has(r.public_id)).map(r=>face(r.public_id)).filter(Boolean);
   const row=metrics.rows[0];
-  const profile=row&&!blocked.has(row.public_id)?{id:row.public_id,followers:Number(row.followers)||0,following:Number(row.following)||0}:null;
+  const profile=row&&!blocked.has(row.public_id)?{id:row.public_id,isOwner:!!viewer&&authorPublicKey(viewer)===row.public_id,followers:Number(row.followers)||0,following:Number(row.following)||0}:null;
   return {signedIn:!!viewer,me,profile,blocked,followingKeys,friendKeys,incoming};
  }
  async function ownerGate(req){
