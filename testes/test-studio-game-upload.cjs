@@ -7,7 +7,7 @@ const os=require('node:os');
 const path=require('node:path');
 const http=require('node:http');
 const {execFileSync}=require('node:child_process');
-const {createGameUploads,UPLOAD,supportedDesktop,validateOrigin}=require('../studio_game_upload');
+const {buildFingerprint,createGameUploads,UPLOAD,supportedDesktop,validateOrigin}=require('../studio_game_upload');
 const {readGameZip,safeName}=require('../studio_game_zip');
 
 const SITE='https://muriloarts.art';
@@ -215,4 +215,11 @@ test('actual Chromium executes only the offline demo inside the opaque cross-ori
   assert.match(out.stdout,/<iframe[^>]+sandbox="allow-scripts"/);
  }
  assert.deepEqual(proof,[{opaque:'true',isolated:'true',origin:'null'}],JSON.stringify(crossOriginReqs));
+});
+test('identical extracted games have the same fingerprint regardless of ZIP ordering', async()=>{
+ const a=['index.html',html,0o100644],b=['assets/game.js','console.log(1)',0o100644];
+ const fingerprint=async entries=>buildFingerprint((await readGameZip(build(entries))).files);
+ assert.equal(await fingerprint([a,b]),await fingerprint([b,a]));
+ assert.notEqual(await fingerprint([a,b]),await fingerprint([a,[b[0],'console.log(2)',b[2]]]));
+ assert.notEqual(await fingerprint([a,b]),await fingerprint([a,['assets/play.js',b[1],b[2]]]));
 });

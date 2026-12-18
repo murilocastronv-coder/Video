@@ -22,7 +22,7 @@ function fakeDB(){
       if(!row)return {rowCount:0};
       Object.assign(row,{status,review_note:note});return {rowCount:1};
     }
-    if(text.includes("WHERE status='approved'"))return {rows:rows.filter(r=>r.status==='approved').map(project)};
+    if(text.includes("status='approved'"))return {rows:rows.filter(r=>r.status==='approved').map(project)};
     if(text.includes('WHERE owner_id='))return {rows:rows.filter(r=>r.owner_id===values[0])};
     if(text.includes('WHERE w.status=$1'))return {rows:rows.filter(r=>r.status===values[0]).map(r=>({...r,same_work:r.work_key&&rows.some(x=>x.owner_id!==r.owner_id&&x.work_key===r.work_key),same_title:r.title_key&&rows.some(x=>x.owner_id!==r.owner_id&&x.kind===r.kind&&x.title_key===r.title_key)}))};
     throw new Error('Unsupported SQL fixture');

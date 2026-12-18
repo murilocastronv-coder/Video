@@ -237,7 +237,7 @@ function reviewHtml(rows,token,filter,message=''){
       const approval=(isVideo(row.kind)?'<p class="hint">Confirme também que o vídeo está na categoria certa e, no YouTube, permite reprodução incorporada.</p>':'')+'<label><input type="checkbox" name="reviewed" value="yes">Conferi a obra, a declaração de IA e os direitos declarados.</label><button name="action" value="approve">Aprovar e publicar ficha</button>';
       return '<article class="item">'+previewLink+'<span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
         '<h2>'+esc(row.title)+'</h2><p>Criação: '+esc(row.creator_name)+' · Idioma da obra: '+esc(Object.hasOwn(copy.pt.languages,row.work_language)?copy.pt.languages[row.work_language]:copy.pt.unspecified)+'</p><p class="detail">'+esc(row.description)+'</p>'+
-        (row.same_native_video?'<p class="feedback notice"><strong>Arquivo de vídeo idêntico em outra ficha.</strong> Confira a autoria e o contexto antes de decidir.</p>':'')+
+        (row.same_native_media?'<p class="feedback notice"><strong>Arquivo idêntico em outra ficha.</strong> Confira a autoria e o contexto antes de decidir.</p>':'')+
         '<h3>Uso de IA declarado</h3><p class="detail">'+esc(row.ai_description)+'</p>'+assessment+
         (row.same_work||row.same_title?'<p class="feedback notice"><strong>Sinal de possível duplicidade.</strong> '+
           (row.same_work?'Outra conta enviou o mesmo identificador de obra. ':'')+
@@ -345,13 +345,16 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.work_key IS NOT NULL AND d.work_key=w.work_key AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_work,
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.title_key IS NOT NULL AND d.title_key=w.title_key AND d.kind=w.kind AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_title
             FROM ${TABLE} w WHERE w.status=$1 ORDER BY w.id DESC LIMIT 100`,[filter])).rows;
-          const nativeVideos=rows.filter(r=>isVideo(r.kind)).map(r=>r.work_url);
-          if(nativeVideos.length){
-            try{
-              const duplicates=new Set(await media?.()?.duplicatesForReview?.(nativeVideos));
-              for(const row of rows)row.same_native_video=duplicates.has(row.work_url);
-            }catch(error){console.error('Curadoria verificação de arquivo:',error?.code||error?.name||'erro');}
+          const native = await Promise.allSettled([
+            Promise.resolve().then(()=>media?.()?.duplicatesForReview?.(rows.filter(r=>r.kind!=='game').map(r=>r.work_url))),
+            Promise.resolve().then(()=>games?.()?.duplicatesForReview?.(rows.filter(r=>r.kind==='game').map(r=>r.work_url))),
+          ]);
+          const duplicates=new Set();
+          for(const result of native){
+            if(result.status==='fulfilled'){for(const url of result.value||[])duplicates.add(url);}
+            else console.error('Curadoria verificação de arquivo:',result.reason?.code||result.reason?.name||'erro');
           }
+          for(const row of rows)row.same_native_media=duplicates.has(row.work_url);
           return output(res,200,reviewHtml(rows,signed(req),filter,notice),true,head);
         }
         const b=await body(req);

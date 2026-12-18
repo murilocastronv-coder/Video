@@ -291,7 +291,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
   }
   const id=randomBytes(16).toString('hex'), tmp=stored(folder,id,'.part'), final=stored(folder,id);
   await reserve(id,who,kind,mime,length);
-  const fingerprint=kind==='short'||kind==='long'?createHash('sha256'):null;
+  const fingerprint=createHash('sha256');
   let file=null,complete=false,hasTemp=false,hasFinal=false,timeout;
   try{
    file=await fsp.open(tmp,fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_RDWR|fs.constants.O_NOFOLLOW,0o600);
@@ -304,7 +304,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
     seen+=chunk.length;
     if(seen>length){req.resume?.();throw error('size');}
     await file.writeFile(chunk);
-    fingerprint?.update(chunk);
+    fingerprint.update(chunk);
    }
    if(seen!==length)throw error('bad');
    if(!await signature(file,mime,seen))throw error('mime');
@@ -313,7 +313,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
    // link() is atomic and refuses to replace even a path pre-existing by collision.
    await fsp.link(tmp,final);hasFinal=true;
    await fsp.unlink(tmp);hasTemp=false;
-   const ready=await q("UPDATE sol_community_media SET state='ready',video_sha256=$3 WHERE id=$1 AND owner_id=$2 AND state='writing'",[id,who,fingerprint?.digest('hex')??null]);
+   const ready=await q("UPDATE sol_community_media SET state='ready',video_sha256=$3 WHERE id=$1 AND owner_id=$2 AND state='writing'",[id,who,fingerprint.digest('hex')]);
    if(ready.rowCount!==1)throw error('unavailable');
    complete=true;
    return json(res,201,{id,url:receipt(id),previewUrl:canonical+'/midia/previa/'+id,kind,mime,size:seen,state:'private',expiresHours:36});

@@ -3,7 +3,7 @@
 const fs=require('node:fs');
 const fsp=require('node:fs/promises');
 const path=require('node:path');
-const {randomBytes,createHmac,timingSafeEqual}=require('node:crypto');
+const {randomBytes,createHash,createHmac,timingSafeEqual}=require('node:crypto');
 const {pipeline}=require('node:stream/promises');
 const {readGameZip,safeName,mimeOf,ZIP_LIMIT,EXTRACT_LIMIT,zipError}=require('./studio_game_zip');
 
@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS ${GAMES}(
  state text NOT NULL DEFAULT 'writing' CHECK(state IN ('writing','ready')),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+ALTER TABLE ${GAMES} ADD COLUMN IF NOT EXISTS build_sha256 char(64);
+CREATE INDEX IF NOT EXISTS sol_community_game_hash ON ${GAMES}(build_sha256) WHERE build_sha256 IS NOT NULL AND state='ready';
 CREATE INDEX IF NOT EXISTS sol_community_game_owner_index ON ${GAMES}(owner_id);
 CREATE INDEX IF NOT EXISTS sol_community_game_state_index ON ${GAMES}(state,created_at);`;
 const codes={bad:400,archive:400,entry:400,asset:415,quota:429,size:413,auth:401,origin:403,method:405,missing:404,disk:503,unsupported:503};
@@ -98,6 +100,16 @@ function wrapPage(res,req,src,isPreview,gameOrigin,language='pt'){
  '<iframe title="'+escape(title)+'" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="ch-ua-mobile; ch-ua-platform" credentialless src="'+escape(src)+'"></iframe></main></html>');
 }
 
+// Hash the validated contents, independent of archive order, timestamps or compression.
+function buildFingerprint(files){
+ const hash=createHash('sha256').update('murilo-html5-build-v1\0');
+ for(const name of [...files.keys()].sort()){
+  const data=files.get(name), n=Buffer.from(name,'utf8'), header=Buffer.alloc(8);
+  header.writeUInt32BE(n.length);header.writeUInt32BE(data.length,4);
+  hash.update(header).update(n).update(data);
+ }
+ return hash.digest('hex');
+}
 function createGameUploads({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSchema,origin='https://muriloarts.art',
  dir=process.env.COMMUNITY_MEDIA_DIR,gameOrigin=process.env.COMMUNITY_GAME_ORIGIN,auto=true,onError=(code)=>console.error('Jogos da comunidade:',code||'erro')}={}){
  const portal=new URL(origin), canonical=portal.origin;
@@ -168,6 +180,22 @@ function createGameUploads({pool,currentUser,isAdmin,ensureUsersSchema,ensureWor
     return !!entry?.isFile()&&!entry.isSymbolicLink();
    }catch{return false;}
  }
+ async function duplicatesForReview(urls){
+  if(!enabled)return [];
+  const ids=[...new Set(urls.slice(0,100).flatMap(url=>{
+   const id=typeof url==='string'?url.match(/\/jogo-publicado\/([a-f0-9]{32})$/)?.[1]:null;
+   return id&&url===receipt(id)?[id]:[];
+  }))];
+  if(!ids.length)return [];
+  await init();
+  const out=await q(`SELECT a.id FROM ${GAMES} a
+    WHERE a.id=ANY($1::bpchar[]) AND a.state='ready' AND a.build_sha256 IS NOT NULL
+      AND EXISTS(SELECT 1 FROM ${GAMES} b
+        JOIN sol_community_works w ON w.work_url=$2||b.id::text AND w.owner_id=b.owner_id AND w.kind='game'
+        WHERE b.build_sha256=a.build_sha256 AND b.state='ready' AND b.id<>a.id
+          AND w.status IN ('pending','approved','unpublished'))`,[ids,canonical+'/jogo-publicado/']);
+  return out.rows.map(r=>receipt(String(r.id).trim()));
+ }
  function throttle(owner){
   const now=Date.now();
   if(now>=windowStart+10*60*1000){windowStart=now;attempts=0;recent.clear();}
@@ -215,7 +243,7 @@ function createGameUploads({pool,currentUser,isAdmin,ensureUsersSchema,ensureWor
    // The random-ID target lives in a service-owned directory, inaccessible to producer code.
    try{await fsp.lstat(final);throw fail('disk')}catch(e){if(e.code!=='ENOENT')throw e;}
    await fsp.rename(temp,final);createdTmp=false;createdFinal=true;
-   if((await q(`UPDATE ${GAMES} SET state='ready' WHERE id=$1 AND owner_id=$2 AND state='writing'`,[id,owner])).rowCount!==1)throw fail('disk');
+   if((await q(`UPDATE ${GAMES} SET state='ready',build_sha256=$3 WHERE id=$1 AND owner_id=$2 AND state='writing'`,[id,owner,buildFingerprint(files)])).rowCount!==1)throw fail('disk');
    ready=true;
    return json(res,201,{id,url:receipt(id),previewUrl:qurl(id),kind:'game',size:total,state:'private',expiresHours:36});
   }finally{
@@ -340,6 +368,6 @@ function createGameUploads({pool,currentUser,isAdmin,ensureUsersSchema,ensureWor
   }catch(e){onError(e?.code||e?.name);return false;}finally{sweeping=false;}
  }
  if(enabled&&auto){timer=setInterval(sweep,60*60*1000);timer.unref?.();}
- return {enabled,isSandboxHost,routesToSandbox,sandboxRequest,handle,isLocalURL,owns,sweep,stop:()=>clearInterval(timer)};
+ return {enabled,isSandboxHost,routesToSandbox,sandboxRequest,handle,isLocalURL,owns,duplicatesForReview,sweep,stop:()=>clearInterval(timer)};
 }
-module.exports={createGameUploads,UPLOAD,ENTRY,validateOrigin,supportedDesktop,storedAssetsHeaders};
+module.exports={buildFingerprint,createGameUploads,UPLOAD,ENTRY,validateOrigin,supportedDesktop,storedAssetsHeaders};
