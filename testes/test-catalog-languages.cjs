@@ -11,3 +11,20 @@ let h=renderCatalog({locale:'fr',kind:'film',workLanguage:'fr',approved:rows});
 assert.match(h,/<title>Films avec l’IA/);assert.match(h,/Bonjour/);assert.doesNotMatch(h,/Hola/);
 assert.match(h,/href="https:\/\/muriloarts.art\/es\/catalogo\/peliculas"/);assert.match(h,/noindex,follow/);
 console.log('All four languages, four hreflangs, category links and work-language filter OK');
+const films=['pt','en','fr','es'].map(l=>({kind:'film',title:'Fixture-'+l,description:'Fixture only',creatorName:'Test',url:'https://demo.com/'+l,language:l}));
+for(const locale of ['pt','en','fr','es']){
+ const out=renderCatalog({locale,kind:'film',approved:films});
+ for(const l of ['pt','en','fr','es'])assert.equal(out.includes('Fixture-'+l),l===locale);
+}
+for(const locale of ['fr','es']){
+ const out=renderCatalog({locale});
+ assert.doesNotMatch(out,/href="\/en\/series\//);
+ assert.match(out,/class="category" id="inicio"/);
+ assert.match(renderCatalog({locale,kind:'series',workLanguage:'en'}),/The Flame Awakens/);
+}
+const all=renderCatalog({locale:'fr',kind:'series',workLanguage:'all'});
+assert.match(all,/The Flame Awakens/);
+assert.match(all,/Os Generais de Vorak/);
+assert.match(renderCatalog({locale:'pt'}),/Os Generais de Vorak/);
+assert.doesNotMatch(renderCatalog({locale:'en'}),/Os Generais de Vorak/);
+console.log('Automatic film and series filters, no EN fallback, explicit override passed');
