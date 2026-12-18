@@ -53,12 +53,12 @@ let ult=0;async function sincroniza(){if(tipo()!=='real'||!pool||Date.now()-ult<
  * Não grava pedido, não chama Stripe e não muda preços. Remover a variável revoga.
  */
 async function podeRevisarCartas(u){
- if(!pool||!u?.id||!u.email)return false;
+ const id=typeof u==='object'?u?.id:u;
+ if(!pool||!/^\d+$/.test(String(id??'')))return false;
  const match=/^([0-9a-f]{64}):(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/.exec(process.env.PLAY_REVIEW_CARD_GRANT||'');
  if(!match||!Number.isFinite(Date.parse(match[2])))return false;
- const hash=createHash('sha256').update(u.email.trim().toLowerCase()).digest('hex');
- if(hash!==match[1])return false;
- return (await pool.query('SELECT 1 FROM sol_users WHERE id=$1 AND email=$2 AND created_at<=$3::timestamptz',[u.id,u.email,match[2]])).rowCount===1;
+ const row=(await pool.query('SELECT email FROM sol_users WHERE id=$1 AND created_at<=$2::timestamptz',[id,match[2]])).rows[0];
+ return !!row?.email && createHash('sha256').update(row.email.trim().toLowerCase()).digest('hex')===match[1];
 }
 /* cartas digitais pagas (e não reembolsadas) da conta de quem pede; null sem conta */
 async function cartasDe(req){const u=pool?await auth.quem(req).catch(()=>null):null;if(!u)return null;if(await podeRevisarCartas(u))return CARTAS.map((_,i)=>i);await schema();const L=(await pool.query("SELECT items FROM sol_orders WHERE user_id=$1 AND status<>'reembolsado'",[u.id])).rows;return[...new Set(L.flatMap(x=>(carrinho(x.items)||[]).flatMap(([k])=>ITENS[k].d||[])))].map(n=>n-1).sort((a,b)=>a-b)}
