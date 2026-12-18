@@ -3,12 +3,12 @@
 const fs=require('node:fs');
 const fsp=require('node:fs/promises');
 const path=require('node:path');
-const {randomBytes}=require('node:crypto');
+const {createHash,randomBytes}=require('node:crypto');
 const {pipeline}=require('node:stream/promises');
 
 const UNIT=1024**2;
-const LIMITS=Object.freeze({music:20*UNIT,film:100*UNIT,series:100*UNIT});
-const MIME=Object.freeze({music:['audio/mpeg'],film:['video/mp4','video/webm'],series:['video/mp4','video/webm']});
+const LIMITS=Object.freeze({music:20*UNIT,film:100*UNIT,series:100*UNIT,short:100*UNIT,long:100*UNIT});
+const MIME=Object.freeze({music:['audio/mpeg'],film:['video/mp4','video/webm'],series:['video/mp4','video/webm'],short:['video/mp4','video/webm'],long:['video/mp4','video/webm']});
 const GLOBAL_LIMIT=768*UNIT, OWNER_LIMIT=240*UNIT;
 const ID=/^[a-f0-9]{32}$/;
 const USER=/^[1-9][0-9]{0,17}$/;
@@ -21,7 +21,7 @@ const schema=`
  CREATE TABLE IF NOT EXISTS sol_community_media (
   id char(32) PRIMARY KEY,
   owner_id bigint NOT NULL REFERENCES sol_users(id) ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind IN ('music','film','series')),
+  kind text NOT NULL CONSTRAINT sol_community_media_kind_v2_check CHECK (kind IN ('music','film','series','short','long')),
   mime text NOT NULL CHECK (mime IN ('audio/mpeg','video/mp4','video/webm')),
   size integer NOT NULL CHECK (size BETWEEN 1 AND 104857600),
   state text NOT NULL DEFAULT 'writing' CHECK (state IN ('writing','ready')),
@@ -29,6 +29,18 @@ const schema=`
  );
  CREATE INDEX IF NOT EXISTS sol_community_media_owner ON sol_community_media(owner_id);
  CREATE INDEX IF NOT EXISTS sol_community_media_state_time ON sol_community_media(state,created_at);
+DO $community_kind_v2$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='sol_community_media'::regclass AND conname='sol_community_media_kind_v2_check') THEN
+   ALTER TABLE sol_community_media ADD CONSTRAINT sol_community_media_kind_v2_check CHECK (kind IN ('music','film','series','short','long'));
+ END IF;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END;
+$community_kind_v2$;
+ALTER TABLE sol_community_media DROP CONSTRAINT IF EXISTS sol_community_media_kind_check;
+ ALTER TABLE sol_community_media ADD COLUMN IF NOT EXISTS video_sha256 char(64);
+ CREATE INDEX IF NOT EXISTS sol_community_media_video_sha256 ON sol_community_media(video_sha256)
+   WHERE video_sha256 IS NOT NULL AND state='ready';
  CREATE TABLE IF NOT EXISTS sol_community_media_budget (
   owner_id bigint PRIMARY KEY REFERENCES sol_users(id) ON DELETE CASCADE,
   reset_at timestamptz NOT NULL,
@@ -279,6 +291,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
   }
   const id=randomBytes(16).toString('hex'), tmp=stored(folder,id,'.part'), final=stored(folder,id);
   await reserve(id,who,kind,mime,length);
+  const fingerprint=kind==='short'||kind==='long'?createHash('sha256'):null;
   let file=null,complete=false,hasTemp=false,hasFinal=false,timeout;
   try{
    file=await fsp.open(tmp,fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_RDWR|fs.constants.O_NOFOLLOW,0o600);
@@ -291,6 +304,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
     seen+=chunk.length;
     if(seen>length){req.resume?.();throw error('size');}
     await file.writeFile(chunk);
+    fingerprint?.update(chunk);
    }
    if(seen!==length)throw error('bad');
    if(!await signature(file,mime,seen))throw error('mime');
@@ -299,7 +313,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
    // link() is atomic and refuses to replace even a path pre-existing by collision.
    await fsp.link(tmp,final);hasFinal=true;
    await fsp.unlink(tmp);hasTemp=false;
-   const ready=await q("UPDATE sol_community_media SET state='ready' WHERE id=$1 AND owner_id=$2 AND state='writing'",[id,who]);
+   const ready=await q("UPDATE sol_community_media SET state='ready',video_sha256=$3 WHERE id=$1 AND owner_id=$2 AND state='writing'",[id,who,fingerprint?.digest('hex')??null]);
    if(ready.rowCount!==1)throw error('unavailable');
    complete=true;
    return json(res,201,{id,url:receipt(id),previewUrl:canonical+'/midia/previa/'+id,kind,mime,size:seen,state:'private',expiresHours:36});
@@ -366,6 +380,23 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
    return json(res,codes[code]??503,{error:codes[code]?code:'unavailable'});
   }
  }
+ // Private moderator signal only. Return IDs of listed entries, never digests or owners.
+ async function duplicatesForReview(urls){
+  if(!enabled)return [];
+  const ids=[...new Set(urls.slice(0,100).flatMap(url=>{
+   const id=typeof url==='string'?url.match(/\/midia\/([a-f0-9]{32})$/)?.[1]:null;
+   return id&&url===receipt(id)?[id]:[];
+  }))];
+  if(!ids.length)return [];
+  await init();
+  const out=await q(`SELECT a.id FROM sol_community_media a
+    WHERE a.id=ANY($1::bpchar[]) AND a.state='ready' AND a.video_sha256 IS NOT NULL
+      AND EXISTS(SELECT 1 FROM sol_community_media b
+        JOIN sol_community_works w ON w.work_url=$2||b.id::text AND w.owner_id=b.owner_id AND w.kind=b.kind
+        WHERE b.video_sha256=a.video_sha256 AND b.state='ready' AND b.id<>a.id
+          AND w.status IN ('pending','approved','unpublished'))`,[ids,canonical+'/midia/']);
+  return out.rows.map(r=>receipt(String(r.id).trim()));
+ }
  async function sweep(){
   if(!enabled||sweeping)return false;
   sweeping=true;
@@ -396,6 +427,6 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
   finally{sweeping=false;}
  }
  if(enabled&&auto){timer=setInterval(sweep,60*60*1000);timer.unref?.();}
- return {handle,enabled,owns,isLocalURL,sweep,stop:()=>clearInterval(timer)};
+ return {handle,enabled,owns,isLocalURL,duplicatesForReview,sweep,stop:()=>clearInterval(timer)};
 }
 module.exports={createMedia,signature,byteRange,LIMITS,UPLOAD,ENTRY};

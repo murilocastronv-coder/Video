@@ -98,13 +98,20 @@ const shopContent=require('./studio_shop').createShopContent(page);
 const {createMedia,UPLOAD}=require('./studio_media_upload');
 const {createGameUploads,UPLOAD:GAME_UPLOAD,ENTRY:GAME_ENTRY}=require('./studio_game_upload');
 let mediaCatalog,gameCatalog;
-const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema,media:()=>mediaCatalog,games:()=>gameCatalog});
+const videoRelations=require('./video_relationships').createRelationships({pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,isAdmin:admin.dono});
+const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema,media:()=>mediaCatalog,games:()=>gameCatalog,authorPublicKey:videoRelations.authorPublicKey,authorIdentity:videoRelations.identity});
+const {renderVideoFeed}=require('./studio_video_feed');
+const {catalogVideos,paths:videoPaths}=require('./video_series_data');
+const videoLocaleByPath=new Map(Object.entries(videoPaths).map(([locale,route])=>[route,locale]));
+const publicVideos=async(locale)=>catalogVideos(await community.approvedVideos(),locale);
 mediaCatalog=createMedia({pool:auth.pool,currentUser:auth.quem,isAdmin:admin.dono,ensureUsersSchema:auth.schema,ensureWorksSchema:community.init});
 gameCatalog=createGameUploads({pool:auth.pool,currentUser:auth.quem,isAdmin:admin.dono,ensureUsersSchema:auth.schema,ensureWorksSchema:community.init});
 
 const catalogDeps={pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,availableKeys:async()=>renderCatalog({indexOnly:true,approved:await community.approved()})};
+const publicVideoKeys=async()=>new Set((await publicVideos()).map(p=>p.socialKey));
 const savedCatalog=require('./studio_saved').createSaved(catalogDeps);
-const socialCatalog=require('./studio_social').createSocial({...catalogDeps,isAdmin:admin.dono});
+const socialCatalog=require('./studio_social').createSocial({...catalogDeps,isAdmin:admin.dono,availableKeys:async()=>{const keys=await catalogDeps.availableKeys();for(const key of await publicVideoKeys())keys.add(key);return keys;}});
+const videoMetrics=require('./studio_video_metrics').createVideoMetrics({pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,ensureSocialSchema:socialCatalog.init,availableVideoKeys:publicVideoKeys,ensurePublicProfile:videoRelations.identity,ensureRelationshipSchema:videoRelations.enabled?videoRelations.init:null});
 
 /* partes só da versão em português, como o tutorial em vídeo */
 function soPt(h){return h.replace(/<!--pt-->[\s\S]*?<!--\/pt-->/g,'')}
@@ -160,11 +167,68 @@ if(path==='/painel/comentarios'&&(req.method==='GET'||req.method==='HEAD')){
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Content-Security-Policy',"object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
  if(req.method==='HEAD')return res.end();
- return Promise.all([socialCatalog.pendingKeys(req),community.approved()]).then(([rows,approved])=>{
+ return Promise.all([socialCatalog.pendingKeys(req),community.approved(),publicVideos()]).then(([rows,approved,clips])=>{
   const titles=renderCatalog({indexOnly:'map',approved});
+  for(const clip of clips)titles.set(clip.socialKey,clip.title);
   const list=rows.filter(r=>titles.has(r.key)).map(r=>'<li><span>'+esc(titles.get(r.key))+'</span> <button type="button" class="catalog-social-open" data-social-key="'+r.key+'" data-social-title="'+esc(titles.get(r.key))+'">Revisar ('+Number(r.count)+')</button></li>').join('');
   aperta('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moderação de comentários | Murilo Arts</title><link rel="stylesheet" href="/cartas/catalog-social.css?v=1"><style>body{font:16px/1.5 system-ui;background:#17141d;color:white;max-width:720px;margin:25px auto;padding:16px}a{color:#ffbabb}li{padding:9px 0}li span{margin-right:8px}button{cursor:pointer}</style><nav><a href="/painel/curadoria">← Curadoria</a></nav><h1>Moderação de comentários</h1><p>Abra uma obra para aprovar comentários pendentes ou analisar denúncias. Depois recarregue para atualizar a fila.</p>'+(list?'<ul>'+list+'</ul>':'<p>Nenhum comentário pendente ou denunciado.</p>')+'<script src="/cartas/catalog-social.js?v=1" defer></script></html>',req,res);
  }).catch(()=>{res.statusCode=503;res.end('Moderação temporariamente indisponível.');});
+}
+if(path==='/painel/denuncias-videos'){
+ if(!admin.dono(req)){res.writeHead(303,{Location:'/admin','Cache-Control':'private, no-store'});return res.end();}
+ res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Robots-Tag','noindex,nofollow');res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Content-Security-Policy',"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+ if(!['GET','HEAD','POST'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD, POST'});return res.end();}
+ if(req.method==='HEAD')return res.end();
+ if(req.method==='POST'){
+  if(req.headers.origin!=='https://muriloarts.art'||String(req.headers['content-type']||'').split(';')[0]!=='application/x-www-form-urlencoded'){res.writeHead(403);return res.end();}
+  return (async()=>{
+   let form='';for await(const chunk of req){form+=chunk;if(Buffer.byteLength(form)>512){res.writeHead(413);return res.end();}}
+   const author=new URLSearchParams(form).get('author');
+   if(!/^[a-f0-9]{32}$/.test(author||'')){res.writeHead(400);return res.end();}
+   await videoRelations.closeReport(req,author);
+   res.writeHead(303,{Location:'/painel/denuncias-videos'});res.end();
+  })().catch(()=>{if(!res.headersSent)res.writeHead(503);res.end();});
+ }
+ return Promise.all([videoRelations.pendingReports(req),publicVideos()]).then(([rows,posts])=>{
+  const cards=rows.map(row=>{
+   const linked=posts.filter(p=>p.authorKey===row.id).slice(0,20);
+   return '<li><strong>'+esc(row.label)+'</strong><p>Denúncias: '+Number(row.reports)+' · '+esc(row.reasons.join(', '))+'</p>'+linked.map(p=>'<a href="'+esc(p.canonical)+'">'+esc(p.title)+'</a><br>').join('')+
+    '<form method="post"><input type="hidden" name="author" value="'+esc(row.id)+'"><button type="submit">Marcar denúncias como analisadas</button></form></li>';
+  }).join('');
+  res.setHeader('Content-Type','text/html; charset=utf-8');
+  return res.end('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Denúncias de perfis</title><style>body{margin:2rem auto;padding:0 1rem;max-width:760px;background:#131116;color:white;font:16px/1.5 system-ui}a{color:#ffb7bd}li{margin:1rem 0}button{padding:.5rem}</style><nav><a href="/painel/curadoria">Curadoria</a> · <a href="/painel/comentarios">Comentários</a></nav><h1>Denúncias de perfis de vídeo</h1><p>Marcar como analisada não aprova, publica ou bloqueia nada. Para ocultar uma obra, use a curadoria.</p>'+(cards?'<ul>'+cards+'</ul>':'<p>Nenhuma denúncia pendente.</p>')+'</html>');
+ }).catch(()=>{if(!res.headersSent)res.writeHead(503);res.end();});
+}
+if(path==='/api/comunidade/conexoes')return videoRelations.handle(req,res,url);
+if(path==='/api/catalog-video')return videoMetrics.handle(req,res,url);
+if(videoLocaleByPath.has(path)){
+ if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
+ res.setHeader('Content-Type','text/html; charset=utf-8');
+ res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+ res.setHeader('Content-Security-Policy',"object-src 'none'; base-uri 'none'; frame-ancestors 'self'; frame-src https://www.youtube-nocookie.com");
+ if(req.method==='HEAD')return res.end();
+ const locale=videoLocaleByPath.get(path);
+ const mode=url.searchParams.get('modo')==='long'?'long':'short';
+ const selected=url.searchParams.get('v');
+ const requestedProfile=url.searchParams.get('perfil')||'';
+ const profileKey=/^[a-f0-9]{32}$/.test(requestedProfile)?requestedProfile:null;
+ if(profileKey)res.setHeader('X-Robots-Tag','noindex, follow');
+ return Promise.all([publicVideos(locale),videoRelations.blockedAuthorKeys(req)]).then(async ([posts,blocked])=>{
+   let visible=posts.filter(p=>!p.authorKey||!blocked.has(p.authorKey));
+   if(profileKey){
+    if(blocked.has(profileKey)){res.statusCode=404;visible=[];}
+    else {
+     const links=await videoMetrics.publicReposts(profileKey,new Set(visible.map(p=>p.socialKey)));
+     const shared=new Set(links.map(x=>x.key));
+     visible=visible.filter(p=>p.authorKey===profileKey||shared.has(p.socialKey));
+    }
+   }
+   const target=visible.find(p=>(p.id===selected||p.socialKey===selected)&&p.kind===mode);
+   const ordered=target?[target,...visible.filter(p=>p!==target)]:visible;
+   aperta(renderVideoFeed({locale,mode,posts:ordered,featuredKey:target?.socialKey,profileKey,connectionsEnabled:videoRelations.enabled}),req,res);
+ }).catch(e=>{console.error('Video feed:',e.code||e.name);if(!res.headersSent)res.statusCode=503;res.end();});
 }
 if(path===GAME_UPLOAD||GAME_ENTRY.test(path))return gameCatalog.handle(req,res,url);
 if(path===UPLOAD||path.startsWith('/midia/'))return mediaCatalog.handle(req,res,url);

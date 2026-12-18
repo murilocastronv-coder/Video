@@ -3,14 +3,23 @@
 const KEY=/^[a-f0-9]{32}$/;
 const ID=/^[1-9][0-9]{0,17}$/;
 const MAX_BODY_BYTES=2048;
-const REACTIONS=new Set(['like','dislike','smile']);
+const REACTIONS=new Set(['like','dislike','smile','love','laugh','wow','fire','clap']);
 const SQL=`
  CREATE TABLE IF NOT EXISTS sol_catalog_reactions (
   work_key varchar(32) NOT NULL,
   user_id bigint NOT NULL REFERENCES sol_users(id) ON DELETE CASCADE,
-  reaction text NOT NULL CHECK (reaction IN ('like','dislike','smile')),
+  reaction text NOT NULL CHECK (reaction IN ('like','dislike','smile','love','laugh','wow','fire','clap')),
   PRIMARY KEY(work_key,user_id)
  );
+ DO $$ BEGIN
+  PERFORM pg_advisory_xact_lock(613286978);
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='sol_catalog_reactions'::regclass
+    AND conname='sol_catalog_reactions_reaction_check' AND pg_get_constraintdef(oid) LIKE '%clap%') THEN
+   ALTER TABLE sol_catalog_reactions DROP CONSTRAINT IF EXISTS sol_catalog_reactions_reaction_check;
+   ALTER TABLE sol_catalog_reactions ADD CONSTRAINT sol_catalog_reactions_reaction_check
+     CHECK (reaction IN ('like','dislike','smile','love','laugh','wow','fire','clap'));
+  END IF;
+ END $$;
  CREATE TABLE IF NOT EXISTS sol_catalog_comments (
   id bigserial PRIMARY KEY,
   work_key varchar(32) NOT NULL,
@@ -108,7 +117,7 @@ function createSocial({pool,currentUser,ensureUsersSchema,origin='https://murilo
      ORDER BY c.id DESC LIMIT 60)
    ) AS shown ORDER BY id DESC`,[workKey,viewer,moderator])
   ]);
-  const counts={like:0,dislike:0,smile:0};
+  const counts=Object.fromEntries([...REACTIONS].map(reaction=>[reaction,0]));
   let myReaction=null;
   for(const row of reactions.rows)if(REACTIONS.has(row.reaction)){
    counts[row.reaction]=Number(row.count)||0;
@@ -206,7 +215,7 @@ function createSocial({pool,currentUser,ensureUsersSchema,origin='https://murilo
    GROUP BY c.work_key ORDER BY min(c.id) LIMIT 100`,[keys]);
   return result.rows.map(row=>({key:row.key,count:Number(row.count)||0}));
  }
- return {handle,pendingKeys};
+ return {handle,pendingKeys,init};
 }
 
 module.exports={createSocial};

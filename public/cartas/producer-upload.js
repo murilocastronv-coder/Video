@@ -4,12 +4,12 @@
  if(!group)return;
  const category=document.getElementById('kind'), input=document.getElementById('community-file'), link=document.getElementById('work-url'), btn=document.getElementById('community-upload-button'), status=document.getElementById('community-upload-status'), preview=document.getElementById('community-upload-preview');
  const labels={
- pt:['Enviando…','Arquivo guardado em privado. Agora envie a ficha para revisão.','Não deu para enviar. Confira o formato e o tamanho do arquivo.','Apenas MP3 para músicas; MP4 ou WebM para filmes e séries.','Abrir prévia privada'],
- en:['Uploading…','File saved privately. Submit the listing for review.','Upload failed. Check the file format and size.','MP3 for music; MP4 or WebM for films and series.','Open private preview'],
- fr:['Envoi…','Fichier gardé en privé. Envoyez ensuite la fiche pour validation.','Échec. Vérifiez le format et la taille.','MP3 pour la musique ; MP4 ou WebM pour les films et séries.','Ouvrir l’aperçu privé'],
- es:['Subiendo…','Archivo guardado en privado. Envía la ficha para revisión.','Error al subir. Comprueba el formato y el tamaño.','MP3 para música; MP4 o WebM para películas y series.','Abrir vista previa privada']
+ pt:['Enviando…','Arquivo guardado em privado. Agora envie a ficha para revisão.','Não deu para enviar. Confira o formato e o tamanho do arquivo.','Apenas MP3 para músicas; MP4 ou WebM para filmes, séries e vídeos.','Abrir prévia privada'],
+ en:['Uploading…','File saved privately. Submit the listing for review.','Upload failed. Check the file format and size.','MP3 for music; MP4 or WebM for films, series and videos.','Open private preview'],
+ fr:['Envoi…','Fichier gardé en privé. Envoyez ensuite la fiche pour validation.','Échec. Vérifiez le format et la taille.','MP3 pour la musique ; MP4 ou WebM pour les films, les séries et les vidéos.','Ouvrir l’aperçu privé'],
+ es:['Subiendo…','Archivo guardado en privado. Envía la ficha para revisión.','Error al subir. Comprueba el formato y el tamaño.','MP3 para música; MP4 o WebM para películas, series y vídeos.','Abrir vista previa privada']
  }[document.documentElement.lang.split('-')[0]]||[];
- const kinds=group.dataset.media==='1'?{music:['audio/mpeg'],film:['video/mp4','video/webm'],series:['video/mp4','video/webm']}:{};
+ const kinds=group.dataset.media==='1'?{music:['audio/mpeg'],film:['video/mp4','video/webm'],series:['video/mp4','video/webm'],short:['video/mp4','video/webm'],long:['video/mp4','video/webm']}:{};
  if(group.dataset.games==='1')kinds.game=['application/zip','application/x-zip-compressed'];
  let uploadedKind=null, current=null;
  function switchKind(){

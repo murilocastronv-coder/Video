@@ -25,7 +25,10 @@ const close=button('×','catalog-social-close',closeLabel);
 headline.append(eyebrow,title);head.append(headline,close);
 const body=make('div','catalog-social-body'),reactions=make('div','catalog-social-reactions');
 reactions.setAttribute('role','group');reactions.setAttribute('aria-label',reactLabel);
-const labels={like:likeLabel,dislike:dislikeLabel,smile:smileLabel},icons={like:'👍',dislike:'👎',smile:'🙂'};
+const extra={pt:['Amei','Engraçado','Surpresa','Fogo','Aplausos'],en:['Love','Funny','Surprise','Fire','Applause'],fr:['J’adore','Drôle','Surprise','Feu','Applaudissements'],es:['Me encanta','Divertido','Sorpresa','Fuego','Aplausos']};
+const extraKeys=['love','laugh','wow','fire','clap'];
+const labels={like:likeLabel,dislike:dislikeLabel,smile:smileLabel,...Object.fromEntries(extraKeys.map((k,i)=>[k,(extra[locale]||extra.pt)[i]]))};
+const icons={like:'👍',dislike:'👎',smile:'🙂',love:'❤️',laugh:'😂',wow:'😮',fire:'🔥',clap:'👏'};
 const reactButtons={};
 for(const key of Object.keys(labels)){
  const b=button('','catalog-social-reaction',labels[key]),ic=make('span','catalog-social-emoji',icons[key]),count=make('span','catalog-social-count','—');

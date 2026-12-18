@@ -9,11 +9,12 @@ const locales={
 };
 const copy={
   pt:{
-    categories:{game:'Jogo',series:'Série',film:'Filme',music:'Música'},
+    categories:{game:'Jogo',series:'Série',film:'Filme',music:'Música',short:'Vídeo curto (Short)',long:'Vídeo longo'},
     statuses:{pending:'Pendente',approved:'Aprovada',rejected:'Recusada',unpublished:'Oculta'},
     languages:{pt:'Português (Brasil)',en:'Inglês',fr:'Francês',es:'Espanhol'},
     catalog:'← Catálogo', languageNav:'Idioma da página', language:'Idioma da obra', languageHint:'Escolha o idioma principal da obra, não o idioma desta página.', chooseLanguage:'Escolha um idioma', unspecified:'Idioma não informado',
-    community:'Comunidade', submitTitle:'Envie sua obra', submitIntro:'Envie o link de um jogo, série, filme ou música original que você criou com IA. A obra só aparece no catálogo após revisão.',
+    community:'Comunidade', submitTitle:'Envie sua obra', submitIntro:'Envie o link de um jogo, série, filme, vídeo curto, vídeo longo ou música original que você criou com IA. A obra só aparece no catálogo após revisão.',
+    videoURL:'Vídeos curtos ou longos: cole um link de vídeo do YouTube ou envie seu arquivo MP4/WebM.',
     title:'Título', category:'Categoria', chooseCategory:'Escolha uma categoria', creator:'Nome artístico ou estúdio', url:'Link público da obra (HTTPS)', description:'Descrição para o catálogo', ai:'Como a IA participou da criação?',
     aiHint:'Descreva as ferramentas e o que foi gerado ou transformado. Não coloque dados pessoais ou links privados.',
     confirmAI:'Confirmo que usei IA na criação desta obra.', confirmRights:'Aceito as regras da comunidade e confirmo que criei a obra ou tenho autorização para compartilhar e reproduzir seu conteúdo no catálogo.',
@@ -29,11 +30,12 @@ const copy={
     retry:'Temporariamente indisponível. Tente novamente mais tarde.'
   },
   en:{
-    categories:{game:'Game',series:'Series',film:'Film',music:'Music'},
+    categories:{game:'Game',series:'Series',film:'Film',music:'Music',short:'Short video',long:'Long video'},
     statuses:{pending:'Pending',approved:'Approved',rejected:'Declined',unpublished:'Hidden'},
     languages:{pt:'Brazilian Portuguese',en:'English',fr:'French',es:'Spanish'},
     catalog:'← Catalog', languageNav:'Page language',language:'Work language',languageHint:'Choose the main language of the work, not the language of this page.',chooseLanguage:'Choose a language',unspecified:'Language not specified',
-    community:'Community',submitTitle:'Submit your work',submitIntro:'Send a link to an original AI-created game, series, film or track. Submitted work only appears in the catalog after review.',
+    community:'Community',submitTitle:'Submit your work',submitIntro:'Send a link to an original AI-created game, series, film, short video, long video or track. Submitted work only appears in the catalog after review.',
+    videoURL:'Short or long videos: paste a YouTube video link or upload your MP4/WebM file.',
     title:'Title',category:'Category',chooseCategory:'Choose a category',creator:'Creator or studio name',url:'Public HTTPS link to the work',description:'Catalog description',ai:'How did AI contribute to the work?',
     aiHint:'Describe the tools and what they generated or transformed. Do not include personal data or private links.',
     confirmAI:'I confirm I used AI to create this work.',confirmRights:'I accept the community rules and confirm I created the work or have permission to share and play it in the catalog.',
@@ -49,11 +51,12 @@ const copy={
     retry:'Temporarily unavailable. Please try again later.'
   },
   fr:{
-    categories:{game:'Jeu',series:'Série',film:'Film',music:'Musique'},
+    categories:{game:'Jeu',series:'Série',film:'Film',music:'Musique',short:'Vidéo courte',long:'Vidéo longue'},
     statuses:{pending:'En attente',approved:'Approuvée',rejected:'Refusée',unpublished:'Masquée'},
     languages:{pt:'Portugais (Brésil)',en:'Anglais',fr:'Français',es:'Espagnol'},
     catalog:'← Catalogue', languageNav:'Langue de la page',language:'Langue de l’œuvre',languageHint:'Choisissez la langue principale de l’œuvre, et non celle de cette page.',chooseLanguage:'Choisissez une langue',unspecified:'Langue non renseignée',
-    community:'Communauté',submitTitle:'Proposer votre œuvre',submitIntro:'Envoyez un lien vers un jeu, une série, un film ou un morceau original créé avec l’IA. L’œuvre n’apparaît dans le catalogue qu’après validation.',
+    community:'Communauté',submitTitle:'Proposer votre œuvre',submitIntro:'Envoyez un lien vers un jeu, une série, un film, une vidéo courte, une vidéo longue ou un morceau original créé avec l’IA. L’œuvre n’apparaît dans le catalogue qu’après validation.',
+    videoURL:'Vidéos courtes ou longues : collez un lien vidéo YouTube ou envoyez votre fichier MP4/WebM.',
     title:'Titre',category:'Catégorie',chooseCategory:'Choisissez une catégorie',creator:'Nom d’artiste ou de studio',url:'Lien public HTTPS vers l’œuvre',description:'Description pour le catalogue',ai:'Comment l’IA a-t-elle participé à la création ?',
     aiHint:'Précisez les outils utilisés et ce qui a été généré ou transformé. N’incluez ni données personnelles ni liens privés.',
     confirmAI:'Je confirme avoir utilisé l’IA pour créer cette œuvre.',confirmRights:'J’accepte le règlement et confirme avoir créé cette œuvre ou disposer des autorisations nécessaires pour la partager et la diffuser dans le catalogue.',
@@ -69,11 +72,12 @@ const copy={
     retry:'Service temporairement indisponible. Réessayez plus tard.'
   },
   es:{
-    categories:{game:'Juego',series:'Serie',film:'Película',music:'Música'},
+    categories:{game:'Juego',series:'Serie',film:'Película',music:'Música',short:'Vídeo corto',long:'Vídeo largo'},
     statuses:{pending:'Pendiente',approved:'Aprobada',rejected:'Rechazada',unpublished:'Oculta'},
     languages:{pt:'Portugués (Brasil)',en:'Inglés',fr:'Francés',es:'Español'},
     catalog:'← Catálogo', languageNav:'Idioma de la página',language:'Idioma de la obra',languageHint:'Elige el idioma principal de la obra, no el de esta página.',chooseLanguage:'Elige un idioma',unspecified:'Idioma no indicado',
-    community:'Comunidad',submitTitle:'Envía tu obra',submitIntro:'Envía el enlace a un juego, serie, película o canción original que hayas creado con IA. La obra solo aparece en el catálogo después de la revisión.',
+    community:'Comunidad',submitTitle:'Envía tu obra',submitIntro:'Envía el enlace a un juego, serie, película, vídeo corto, vídeo largo o canción original que hayas creado con IA. La obra solo aparece en el catálogo después de la revisión.',
+    videoURL:'Vídeos cortos o largos: pega un enlace de vídeo de YouTube o sube tu archivo MP4/WebM.',
     title:'Título',category:'Categoría',chooseCategory:'Elige una categoría',creator:'Nombre artístico o del estudio',url:'Enlace HTTPS público a la obra',description:'Descripción para el catálogo',ai:'¿Cómo contribuyó la IA a la creación?',
     aiHint:'Indica las herramientas y qué elementos generaron o transformaron. No incluyas datos personales ni enlaces privados.',
     confirmAI:'Confirmo que utilicé IA para crear esta obra.',confirmRights:'Acepto las reglas de la comunidad y confirmo que creé la obra o tengo permiso para compartirla y reproducirla en el catálogo.',
