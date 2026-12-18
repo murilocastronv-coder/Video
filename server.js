@@ -92,6 +92,13 @@ routes[ep3Slug]=['text/html; charset=utf-8',watchPage(ep3Entry)];
 for(const e of catalog)routes[e.slug]=['text/html; charset=utf-8',watchPage(e)];
 /* cada página existe em português e em inglês, ligadas entre si (botão EN/PT e hreflang) */
 for(const[pt,ing]of i18n.ROTAS){const h=routes[pt][1],alt='<link rel="alternate" hreflang="pt-BR" href="'+base+pt+'"><link rel="alternate" hreflang="en" href="'+base+ing+'"><link rel="alternate" hreflang="x-default" href="'+base+pt+'">',bt=(u,l,n,r)=>'<a class="btn alt topo-l" href="'+u+'" hreflang="'+l+'" lang="'+l+'" aria-label="'+r+'" onclick="this.href=this.href.split(\'#\')[0]+location.hash">'+n+'</a>',poe=(x,b)=>x.replace('</head>',()=>alt+'</head>').replace('<!--idioma-->',()=>b);routes[pt]=['text/html; charset=utf-8',poe(h,bt(ing,'en','EN','Read in English'))];routes[ing]=['text/html; charset=utf-8',poe((ing==='/en'||ing===ep1EnPage)?ep1DubEN(i18n.html(soPt(h))):i18n.html(ing==='/en/game'?soPt(h):h),bt(pt,'pt-BR','PT','Ler em português'))]}
+/* Diagnóstico de push: abre no app, sem armazenar tokens no servidor. */
+routes['/teste-notificacao']=['text/html; charset=utf-8',fs.readFileSync(__dirname+'/public/push-test.html','utf8'),'no-store'];
+for(const p of ['/','/en']){
+ const label=p==='/en'?'Notification test':'Teste de notificações';
+ const launcher='<aside id="push-test-link" hidden style="text-align:center;padding:12px"><a href="/teste-notificacao" style="color:#e7bc6c">'+label+'</a></aside><script>(function(){function show(){if(window.WebToApk||(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()===\"android\"))document.getElementById(\"push-test-link\").hidden=false}show();window.addEventListener(\"load\",show,{once:true});setTimeout(show,1000)})();</script>';
+ routes[p][1]=routes[p][1].replace('</body>',()=>launcher+'</body>');
+}
 /* partes só da versão em português, como o tutorial em vídeo */
 function soPt(h){return h.replace(/<!--pt-->[\s\S]*?<!--\/pt-->/g,'')}
 for(const f of fs.readdirSync(__dirname+'/public/cartas')){const t=tipos[f.split('.').pop()];if(t)routes['/cartas/'+f]=[t,fs.readFileSync(__dirname+'/public/cartas/'+f),'public, max-age=86400']}
