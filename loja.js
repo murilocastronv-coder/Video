@@ -67,6 +67,7 @@ async function itensDe(u){if(!pool)return[];await schema();const L=(await pool.q
 const cache=new Map();
 async function verifica(id){if(!id||!SID.test(id))return null;const h=cache.get(id);if(h&&h.ate>Date.now())return h.s;const s=await stripe('checkout/sessions/'+encodeURIComponent(id)+'?expand[]=payment_intent.latest_charge');if(!boa(s)||s.payment_intent?.latest_charge?.refunded)return null;if(cache.size>2000)cache.clear();cache.set(id,{s,ate:Date.now()+600000});return s}
 async function corpo(req,max){const c=[];let n=0;for await(const x of req){n+=x.length;if(n>max)throw Object.assign(Error('size'),{status:413});c.push(x)}return Buffer.concat(c)}
+const androidCatalog=req=>/(?:^|\s)MuriloArtsAndroid\/1(?:\s|$)/.test(String(req.headers['user-agent']||''));
 const paths=/^\/(checkout\/(comprar|sucesso|carta\/(10|[1-9]))|api\/stripe\/(webhook|status)|api\/loja(\/(minhas|guardar))?|cartas\/(baralho-fisico|review))$/;
 async function handle(req,res,url){const path=url.pathname,json=(st,o)=>{if(res.en&&o.erro)o={...o,erro:i18n.t(o.erro)};res.writeHead(st,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(o))};try{
  if(path==='/cartas/baralho-fisico'){res.writeHead(302,{Location:res.en?'/en/shop':'/loja'});return res.end()}
@@ -76,7 +77,7 @@ async function handle(req,res,url){const path=url.pathname,json=(st,o)=>{if(res.
   return shell(res,200,'Review copy: digital cards','<p>Demo access. No charge is made.</p><div class="g">'+CARTAS.map(([nome],i)=>'<a class="b" href="/checkout/carta/'+(i+1)+'?review=1">Download '+esc(nome)+'</a>').join('')+'</div>');
  }
  if(path==='/api/stripe/status')return json(200,{mode:'live',ready:aberta(),motivo:motivo()});
- if(path==='/api/loja'&&req.method==='GET')return json(200,{aberta:aberta(),brl:BRL,itens:res.en?Object.fromEntries(Object.entries(ITENS).map(([k,v])=>[k,{...v,n:i18n.t(v.n)}])):ITENS,frete:FRETE,embalagem:EMBALAGEM});
+ if(path==='/api/loja'&&req.method==='GET'){const itens=Object.fromEntries(Object.entries(ITENS).filter(([,v])=>!androidCatalog(req)||!!v.g).map(([k,v])=>[k,res.en?{...v,n:i18n.t(v.n)}:v]));res.setHeader('Vary','User-Agent');return json(200,{aberta:aberta(),brl:BRL,itens,frete:FRETE,embalagem:EMBALAGEM});}
  /* cartas digitais pagas: ficam ligadas à conta e valem no RPG em qualquer aparelho */
  if(path==='/api/loja/minhas'&&req.method==='GET'){const c=await cartasDe(req);return json(200,{conta:!!c,cartas:c||[]})}
  if(path==='/api/loja/guardar'&&req.method==='POST'){if(req.headers.origin&&!allowed.has(req.headers.origin))return json(403,{erro:'Origem inválida.'});const u=pool?await auth.quem(req).catch(()=>null):null;if(!u)return json(401,{erro:'Entre na sua conta.'});let b={};try{b=JSON.parse((await corpo(req,1024)).toString())}catch{}const s=await verifica(b.session_id);if(!s)return json(400,{erro:'Compra não encontrada.'});await grava(s);const d=(await pool.query('UPDATE sol_orders SET user_id=$1 WHERE session_id=$2 AND (user_id IS NULL OR user_id=$1) RETURNING 1',[u.id,s.id])).rowCount;return d?json(200,{ok:true}):json(409,{erro:'Esta compra já está em outra conta.'})}
@@ -85,6 +86,7 @@ async function handle(req,res,url){const path=url.pathname,json=(st,o)=>{if(res.
   if(!aberta())return say(res,503,'Pagamento ainda fechado','Nenhuma cobrança foi feita. A loja abre assim que o pagamento real for ativado.');
   const conta=pool?await auth.quem(req).catch(()=>null):null,f=new URLSearchParams((await corpo(req,4096)).toString()),it=carrinho(f.get('itens')),pais=f.get('pais')||'';
   if(!it)return say(res,400,'Carrinho inválido','Volte à loja e escolha as cartas de novo.');
+  if(androidCatalog(req)&&it.some(([id])=>!ITENS[id].g))return say(res,403,'Commerce unavailable','Digital purchases are not available in the Android app.');
   if(f.get('aceite')!=='1')return say(res,400,'Falta confirmar','Volte e marque a confirmação antes de pagar.');
   if(!conta&&it.some(([id])=>ITENS[id].it))return say(res,401,'Entre na sua conta primeiro','Os itens do jogo ficam guardados na conta. Entre ou crie a sua no site e abra o carrinho de novo: ele continua cheio.');
   const fis=it.some(([id])=>ITENS[id].g),fr=fis?frete(it,pais):0;if(fr===null)return say(res,400,'Entrega não disponível','Escolha Brasil, Portugal ou França. Para pedidos acima de 500 g, divida em dois.');

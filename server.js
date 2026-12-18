@@ -140,6 +140,10 @@ if(req.method==='GET'||req.method==='HEAD'){
  const to=oldShop.get(path)||((wasStudio||homeByPath.has(path))&&url.searchParams.has('carta')?(res.en?'/en/shop':'/loja'):wasStudio?(res.en?'/en':'/'):null);
  if(to){res.writeHead(308,{Location:to+url.search,'Cache-Control':'no-store'});return res.end();}
 }
+if(path==='/android'&&(req.method==='GET'||req.method==='HEAD')){
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff'});
+ return res.end(req.method==='HEAD'?undefined:fs.readFileSync(__dirname+'/public/cartas/murilo-arts-android.html'));
+}
 if((path==='/excluir-conta'||path==='/en/delete-account')&&(req.method==='GET'||req.method==='HEAD')){
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"object-src 'none'; base-uri 'none'; frame-ancestors 'self'",'X-Content-Type-Options':'nosniff'});
  return res.end(req.method==='HEAD'?undefined:require('./studio_account_deletion').deletionPage(path==='/en/delete-account'));
@@ -183,7 +187,13 @@ if(homeByPath.has(path)||byPath.has(path)||shopByPath.has(path)||dashboardByPath
   if(req.method==='HEAD')return res.end();
   let dashboard=null;
   if(dashLocale){dashboard={user:null,keys:[],unavailable:false};try{dashboard.user=await auth.quem(req);if(dashboard.user)dashboard.keys=await savedCatalog.list(dashboard.user.id);}catch{dashboard.unavailable=true;}}
-  const home=renderCatalog({locale,approved,dashboard,kind:category?.kind,shop:shopLocale?shopContent(shopLocale):null,workLanguage:shopLocale?null:url.searchParams.get('idioma')}).replace('</head>',()=>verif+'</head>');
+  let shop=shopLocale?shopContent(shopLocale):null;
+  if(shop&&/(?:^|\s)MuriloArtsAndroid\/1(?:\s|$)/.test(String(req.headers['user-agent']||''))){
+   // The app may show physical goods, but omits all digital purchase controls.
+   const rows=shop.body.replace(/<button\b[^>]*\bdata-add="([^"]+)"[^>]*>[\s\S]*?<\/button>/g,(button,id)=>loja.ITENS[id]?.g?button:'');
+   shop={...shop,body:rows};
+  }
+  const home=renderCatalog({locale,approved,dashboard,kind:category?.kind,shop,workLanguage:shopLocale?null:url.searchParams.get('idioma')}).replace('</head>',()=>verif+'</head>');
   aperta(home,req,res);
  }).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end(en?'Temporarily unavailable':'Temporariamente indisponível')});
 }
