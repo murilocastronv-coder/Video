@@ -3,7 +3,7 @@
 // Preços em centavos de real (conversão de 16/12/2026: 1 euro = R$ 6,22, mais 2% da conversão da Stripe, arredondado para ,90).
 // Preços do frete abaixo em centavos de euro, convertidos com o mesmo câmbio. Frete: Lettre suivie (La Poste, tarifas de janeiro de 2027, com 6,50 de câmbio para folga).
 // Custo na gráfica (Press Start Cards, 16/12/2026, com frete até a França): 1 carta 4,01 euros; 18 cartas 24,18 euros. Os preços físicos cobrem isso, embalagem, correio, Stripe e encargos. Confira antes de baixar preço: node testes/margem.js
-const {createHmac,timingSafeEqual}=require('node:crypto');
+const {createHash,createHmac,timingSafeEqual}=require('node:crypto');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {Pool}=require('pg');
@@ -49,16 +49,32 @@ let avisando=false;async function avisa(){if(!pool||!emailOk()||avisando)return;
 /* se o webhook falhar, a conferência com o Stripe acha a compra mesmo assim */
 setInterval(()=>{if(emailOk())sincroniza().then(avisa).catch(e=>console.error('Aviso de compra:',e.message))},600000).unref();
 let ult=0;async function sincroniza(){if(tipo()!=='real'||!pool||Date.now()-ult<60000)return;ult=Date.now();const r=await stripe('checkout/sessions?limit=100&status=complete');for(const s of r.data||[])if(boa(s))await grava(s)}
+/* Acesso de revisão opcional, só para a conta existente e autenticada.
+ * Não grava pedido, não chama Stripe e não muda preços. Remover a variável revoga.
+ */
+async function podeRevisarCartas(u){
+ if(!pool||!u?.id||!u.email)return false;
+ const match=/^([0-9a-f]{64}):(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/.exec(process.env.PLAY_REVIEW_CARD_GRANT||'');
+ if(!match||!Number.isFinite(Date.parse(match[2])))return false;
+ const hash=createHash('sha256').update(u.email.trim().toLowerCase()).digest('hex');
+ if(hash!==match[1])return false;
+ return (await pool.query('SELECT 1 FROM sol_users WHERE id=$1 AND email=$2 AND created_at<=$3::timestamptz',[u.id,u.email,match[2]])).rowCount===1;
+}
 /* cartas digitais pagas (e não reembolsadas) da conta de quem pede; null sem conta */
-async function cartasDe(req){const u=pool?await auth.quem(req).catch(()=>null):null;if(!u)return null;await schema();const L=(await pool.query("SELECT items FROM sol_orders WHERE user_id=$1 AND status<>'reembolsado'",[u.id])).rows;return[...new Set(L.flatMap(x=>(carrinho(x.items)||[]).flatMap(([k])=>ITENS[k].d||[])))].map(n=>n-1).sort((a,b)=>a-b)}
+async function cartasDe(req){const u=pool?await auth.quem(req).catch(()=>null):null;if(!u)return null;if(await podeRevisarCartas(u))return CARTAS.map((_,i)=>i);await schema();const L=(await pool.query("SELECT items FROM sol_orders WHERE user_id=$1 AND status<>'reembolsado'",[u.id])).rows;return[...new Set(L.flatMap(x=>(carrinho(x.items)||[]).flatMap(([k])=>ITENS[k].d||[])))].map(n=>n-1).sort((a,b)=>a-b)}
 /* itens comprados (e não reembolsados) de uma conta */
 async function itensDe(u){if(!pool)return[];await schema();const L=(await pool.query("SELECT items FROM sol_orders WHERE user_id=$1 AND status<>'reembolsado'",[u])).rows;return[...new Set(L.flatMap(x=>(carrinho(x.items)||[]).flatMap(([k])=>ITENS[k].it||[])))].sort()}
 const cache=new Map();
 async function verifica(id){if(!id||!SID.test(id))return null;const h=cache.get(id);if(h&&h.ate>Date.now())return h.s;const s=await stripe('checkout/sessions/'+encodeURIComponent(id)+'?expand[]=payment_intent.latest_charge');if(!boa(s)||s.payment_intent?.latest_charge?.refunded)return null;if(cache.size>2000)cache.clear();cache.set(id,{s,ate:Date.now()+600000});return s}
 async function corpo(req,max){const c=[];let n=0;for await(const x of req){n+=x.length;if(n>max)throw Object.assign(Error('size'),{status:413});c.push(x)}return Buffer.concat(c)}
-const paths=/^\/(checkout\/(comprar|sucesso|carta\/(10|[1-9]))|api\/stripe\/(webhook|status)|api\/loja(\/(minhas|guardar))?|cartas\/baralho-fisico)$/;
+const paths=/^\/(checkout\/(comprar|sucesso|carta\/(10|[1-9]))|api\/stripe\/(webhook|status)|api\/loja(\/(minhas|guardar))?|cartas\/(baralho-fisico|review))$/;
 async function handle(req,res,url){const path=url.pathname,json=(st,o)=>{if(res.en&&o.erro)o={...o,erro:i18n.t(o.erro)};res.writeHead(st,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(o))};try{
  if(path==='/cartas/baralho-fisico'){res.writeHead(302,{Location:res.en?'/en/shop':'/loja'});return res.end()}
+ if(path==='/cartas/review'&&req.method==='GET'){
+  const u=pool?await auth.quem(req).catch(()=>null):null;
+  if(!await podeRevisarCartas(u))return say(res,404,'Not found','This page is not available.');
+  return shell(res,200,'Review copy: digital cards','<p>Demo access. No charge is made.</p><div class="g">'+CARTAS.map(([nome],i)=>'<a class="b" href="/checkout/carta/'+(i+1)+'?review=1">Download '+esc(nome)+'</a>').join('')+'</div>');
+ }
  if(path==='/api/stripe/status')return json(200,{mode:'live',ready:aberta(),motivo:motivo()});
  if(path==='/api/loja'&&req.method==='GET')return json(200,{aberta:aberta(),brl:BRL,itens:res.en?Object.fromEntries(Object.entries(ITENS).map(([k,v])=>[k,{...v,n:i18n.t(v.n)}])):ITENS,frete:FRETE,embalagem:EMBALAGEM});
  /* cartas digitais pagas: ficam ligadas à conta e valem no RPG em qualquer aparelho */
@@ -81,7 +97,7 @@ async function handle(req,res,url){const path=url.pathname,json=(st,o)=>{if(res.
  if(path==='/checkout/sucesso'&&req.method==='GET'){const id=url.searchParams.get('session_id'),s=await verifica(id);if(!s)return say(res,400,'Compra não encontrada','Não há um pagamento confirmado aqui. Se você acabou de pagar, abra de novo o link que apareceu depois do pagamento.');
   await grava(s).catch(e=>console.error('Pedido:',e.code||e.message));const it=carrinho(s.metadata.itens),dig=[...new Set(it.flatMap(([k])=>ITENS[k].d||[]))].sort((a,b)=>a-b),fis=it.filter(([k])=>ITENS[k].g),jg=it.filter(([k])=>ITENS[k].it),q='?'+(res.en?'lang=en&':'')+'session_id='+encodeURIComponent(id);
   return shell(res,200,'Pagamento confirmado!',(dig.length?'<h2>Suas cartas digitais</h2><p>Toque em cada carta para baixar em alta resolução. Elas já valem no RPG neste navegador.</p><div class="g">'+dig.map(n=>'<a href="/checkout/carta/'+n+q+'"><img src="/cartas/carta-'+n+'.webp?v=1" alt="Carta '+esc(CARTAS[n-1][0])+'">Baixar '+esc(CARTAS[n-1][0])+'</a>').join('')+'</div>':'')+(jg.length?'<h2>Seus itens do jogo</h2><ul>'+jg.map(([k])=>'<li>'+esc(ITENS[k].n)+'</li>').join('')+'</ul><p>Eles já estão na sua conta. Abra o jogo, toque em Itens e equipe.</p>':'')+(fis.length?'<h2>Seu pedido físico</h2><ul>'+fis.map(([k,n])=>'<li>'+n+' × '+esc(ITENS[k].n)+'</li>').join('')+'</ul><p>As cartas são impressas sob encomenda e postadas em até 45 dias, com rastreio, para o endereço que você informou.</p>':'')+'<p class="n">Guarde o endereço desta página: ele é o comprovante do seu pedido'+(dig.length?' e serve para baixar as cartas de novo':'')+'.</p>'+(dig.length?'<p class="n" id="conta" aria-live="polite">Guardando as cartas na sua conta…</p>':'')+'<p><a class="b" href="/jogo">Jogar o RPG</a></p><script>try{localStorage.removeItem("sol-carrinho");'+(dig.length?'const k="sol-idle-cartas";let v=[];try{v=JSON.parse(localStorage.getItem(k))}catch{}localStorage.setItem(k,JSON.stringify([...new Set([...(Array.isArray(v)?v:[]),'+dig.map(n=>n-1).join(',')+'])]))':'')+'}catch{}const c=document.getElementById("conta");if(c)fetch("/api/loja/guardar'+(res.en?'?lang=en':'')+'",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:new URLSearchParams(location.search).get("session_id")})}).then(async r=>{const j=await r.json().catch(()=>({}));c.textContent=r.ok?"Cartas guardadas na sua conta: elas valem no RPG em qualquer aparelho, também no online.":r.status===401?"Quer usar as cartas no RPG online ou em outro aparelho? Crie ou entre na sua conta no site e depois abra esta página de novo.":j.erro||"Não deu para guardar na conta agora. Abra esta página de novo mais tarde."}).catch(()=>{c.textContent="Não deu para guardar na conta agora. Abra esta página de novo mais tarde."})</script>')}
- const m=path.match(/^\/checkout\/carta\/(\d+)$/);if(m&&req.method==='GET'){const n=Number(m[1]),s=await verifica(url.searchParams.get('session_id'));if(!s||!carrinho(s.metadata.itens).some(([k])=>(ITENS[k].d||[]).includes(n)))return say(res,403,'Download não liberado','Esse link não tem um pagamento confirmado para esta carta.');res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':(res.en?hdEn:hd)[n-1].length,'Content-Disposition':'attachment; filename="'+(res.en?'Broken-Sun-card-':'Sol-Partido-carta-')+n+'.jpg"','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});return res.end((res.en?hdEn:hd)[n-1])}
+ const m=path.match(/^\/checkout\/carta\/(\d+)$/);if(m&&req.method==='GET'){const n=Number(m[1]);const demo=url.searchParams.get('review')==='1'&&pool&&await podeRevisarCartas(await auth.quem(req).catch(()=>null));const s=demo?null:await verifica(url.searchParams.get('session_id'));if(!demo&&(!s||!carrinho(s.metadata.itens).some(([k])=>(ITENS[k].d||[]).includes(n))))return say(res,403,'Download não liberado','Esse link não tem um pagamento confirmado para esta carta.');res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':(res.en?hdEn:hd)[n-1].length,'Content-Disposition':'attachment; filename="'+(res.en?'Broken-Sun-card-':'Sol-Partido-carta-')+n+'.jpg"','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});return res.end((res.en?hdEn:hd)[n-1])}
  if(path==='/api/stripe/webhook'&&req.method==='POST'){const sec=(process.env.STRIPE_WEBHOOK_SECRET||'').trim();if(!webhookOk()){res.writeHead(503);return res.end('not configured')}
   const raw=await corpo(req,262144),f=String(req.headers['stripe-signature']||'').split(','),t=f.find(v=>v.startsWith('t='))?.slice(2),sg=f.filter(v=>v.startsWith('v1=')).map(v=>v.slice(3));if(!t||!/^\d+$/.test(t)||Math.abs(Date.now()/1000-Number(t))>300){res.writeHead(400);return res.end('invalid timestamp')}
   const exp=createHmac('sha256',sec).update(t+'.').update(raw).digest();if(!sg.some(v=>/^[a-f0-9]{64}$/i.test(v)&&timingSafeEqual(Buffer.from(v,'hex'),exp))){res.writeHead(400);return res.end('invalid signature')}
