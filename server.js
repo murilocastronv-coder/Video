@@ -101,6 +101,7 @@ let mediaCatalog,gameCatalog;
 const videoRelations=require('./video_relationships').createRelationships({pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,isAdmin:admin.dono});
 const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema,media:()=>mediaCatalog,games:()=>gameCatalog,authorPublicKey:videoRelations.authorPublicKey,authorIdentity:videoRelations.identity});
 const {renderVideoFeed}=require('./studio_video_feed');
+const {region:videoRegion}=require('./video_regions');
 const {catalogVideos,paths:videoPaths}=require('./video_series_data');
 const videoLocaleByPath=new Map(Object.entries(videoPaths).map(([locale,route])=>[route,locale]));
 const publicVideos=async(locale)=>catalogVideos(await community.approvedVideos(),locale);
@@ -213,21 +214,41 @@ if(videoLocaleByPath.has(path)){
  const mode=url.searchParams.get('modo')==='long'?'long':'short';
  const selected=url.searchParams.get('v');
  const requestedProfile=url.searchParams.get('perfil')||'';
- const profileKey=/^[a-f0-9]{32}$/.test(requestedProfile)?requestedProfile:null;
- if(profileKey)res.setHeader('X-Robots-Tag','noindex, follow');
- return Promise.all([publicVideos(locale),videoRelations.blockedAuthorKeys(req)]).then(async ([posts,blocked])=>{
+ const selectedProfile=/^[a-f0-9]{32}$/.test(requestedProfile)?requestedProfile:null;
+ const tabs=new Map([['perfil','own'],['seguindo','following'],['amigos','friends'],['mensagens','inbox'],['perto','nearby'],['buscar','search']]);
+ const tab=selectedProfile?'profile':tabs.get(url.searchParams.get('aba'))||'discover';
+ const search=tab==='search'?(url.searchParams.get('q')||'').trim().slice(0,80):'';
+ const normalized=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+ const region=tab==='nearby'?videoRegion(url.searchParams.get('pais')):null;
+ const profilePosts=url.searchParams.get('lista')==='republicados'?'reposts':'uploads';
+ if(tab!=='discover')res.setHeader('X-Robots-Tag','noindex, follow');
+ return Promise.all([publicVideos(locale),videoRelations.feedAudience(req,{selected:selectedProfile,own:tab==='own',following:tab==='following',friends:tab==='friends',inbox:tab==='inbox'})]).then(async ([posts,audience])=>{
+   const {blocked,followingKeys,friendKeys,incoming,signedIn}=audience;
    let visible=posts.filter(p=>!p.authorKey||!blocked.has(p.authorKey));
-   if(profileKey){
-    if(blocked.has(profileKey)){res.statusCode=404;visible=[];}
-    else {
-     const links=await videoMetrics.publicReposts(profileKey,new Set(visible.map(p=>p.socialKey)));
-     const shared=new Set(links.map(x=>x.key));
-     visible=visible.filter(p=>p.authorKey===profileKey||shared.has(p.socialKey));
-    }
+   let profile=audience.profile;
+   if(tab==='following')visible=visible.filter(p=>followingKeys.has(p.authorKey));
+   if(tab==='friends')visible=visible.filter(p=>friendKeys.has(p.authorKey));
+   if(tab==='inbox')visible=[];
+   if(tab==='nearby')visible=region?visible.filter(p=>p.region===region):[];
+   if(tab==='search'){
+    const q=normalized(search);
+    visible=q?visible.filter(p=>normalized([p.title,p.authorName,p.description].join(' ')).includes(q)):[];
+   }
+   if(tab==='profile'||tab==='own'){
+    if(tab==='profile'&&!profile)res.statusCode=404;
+    if(profile){
+     const named=visible.find(p=>p.authorKey===profile.id);
+     profile={...profile,name:named?.authorName||null};
+     if(profilePosts==='reposts'){
+      const links=await videoMetrics.publicReposts(profile.id,new Set(visible.map(p=>p.socialKey)));
+      const byKey=new Map(visible.map(p=>[p.socialKey,p]));
+      visible=links.map(x=>byKey.get(x.key)).filter(Boolean);
+     }else visible=visible.filter(p=>p.authorKey===profile.id);
+    }else visible=[];
    }
    const target=visible.find(p=>(p.id===selected||p.socialKey===selected)&&p.kind===mode);
    const ordered=target?[target,...visible.filter(p=>p!==target)]:visible;
-   aperta(renderVideoFeed({locale,mode,posts:ordered,featuredKey:target?.socialKey,profileKey,connectionsEnabled:videoRelations.enabled}),req,res);
+   aperta(renderVideoFeed({locale,mode,posts:ordered,featuredKey:target?.socialKey,profileKey:selectedProfile,tab,profile,profilePosts,signedIn,search,region,incoming,connectionsEnabled:videoRelations.enabled}),req,res);
  }).catch(e=>{console.error('Video feed:',e.code||e.name);if(!res.headersSent)res.statusCode=503;res.end();});
 }
 if(path===GAME_UPLOAD||GAME_ENTRY.test(path))return gameCatalog.handle(req,res,url);

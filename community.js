@@ -5,6 +5,7 @@ const {isIP}=require('node:net');
 const communityAI=require('./community_ai');
 const notify=require('./studio_submission_notify');
 const {codes,locales,copy}=require('./community_locale');
+const {region,regionChoices}=require('./video_regions');
 const paths=/^\/(?:enviar|en\/submit|fr\/proposer|es\/enviar|produtor|en\/producer|fr\/producteur|es\/productor|painel\/curadoria)$/;
 const REVIEW='/painel/curadoria';
 const legacyKinds=['game','series','film','music'];
@@ -44,6 +45,7 @@ ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS owner_id bigint REFERENCES sol_use
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS title_key text;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS work_key text;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS work_language text CHECK (work_language IN ('pt','en','fr','es'));
+ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS video_region char(2) CHECK (video_region IN ('BR','FR','PT','ES','US','GB','CA','BE','CH','DE','IT','MX','AR'));
 CREATE INDEX IF NOT EXISTS sol_community_works_title_key ON ${TABLE} (title_key) WHERE title_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sol_community_works_work_key ON ${TABLE} (work_key) WHERE work_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sol_community_works_owner ON ${TABLE} (owner_id,id DESC);
@@ -117,7 +119,8 @@ function validate(p){
   const kind=p.get('kind'),language=p.get('language'),title=field(p.get('title'),2,100),description=field(p.get('description'),10,500,true),
     creatorName=field(p.get('creatorName'),2,80),url=workURL(p.get('url')),ai=field(p.get('ai'),15,700,true);
   if(!category(kind)||!validLanguage(language)||!title||!description||!creatorName||!url||!ai||p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes'||p.get('website'))return null;
-  return {kind,title,description,creatorName,url,ai,language,aiConsent:p.get('aiReviewConsent')==='yes'};
+  if(p.get('videoRegion')&&!region(p.get('videoRegion')))return null;
+  return {kind,title,description,creatorName,url,ai,language,region:isVideo(kind)?region(p.get('videoRegion')):null,aiConsent:p.get('aiReviewConsent')==='yes'};
 }
 async function body(req){
   if(!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(String(req.headers['content-type']||'')))throw typedError('type');
@@ -163,9 +166,11 @@ function output(res,status,html,privatePage=false,head=false,headers={},nonce=nu
     ...(privatePage?{'X-Robots-Tag':'noindex,nofollow'}:{}),...headers});
   res.end(head?undefined:html);
 }
+const videoRoutes={pt:'/videos',en:'/en/videos',fr:'/fr/videos',es:'/es/videos'};
+const videoLabel={pt:'Vídeos',en:'Videos',fr:'Vidéos',es:'Vídeos'};
 function localizedNav(locale,target){
   const c=copy[locale], loc=locales[locale];
-  return '<nav aria-label="'+esc(c.languageNav)+'"><a href="'+loc.home+'">'+esc(c.catalog)+'</a>'+
+  return '<nav aria-label="'+esc(c.languageNav)+'"><a href="'+loc.home+'">'+esc(c.catalog)+'</a><a href="'+videoRoutes[locale]+'">'+videoLabel[locale]+'</a>'+
     codes.filter(k=>k!==locale).map(k=>'<a href="'+locales[k][target]+'" hreflang="'+locales[k].tag+'" lang="'+locales[k].tag+'">'+esc(locales[k].name)+'</a>').join('')+
     (target==='submit'?'<a href="'+loc.producer+'">'+esc(c.producer)+'</a>':'')+'</nav>';
 }
@@ -173,6 +178,8 @@ function submitHTML(locale,notice='',values,uploadNonce=null,uploadCapabilities=
   const c=copy[locale], loc=locales[locale], E=k=>esc(c[k]), pick=id=>esc(values?.get(id)||'');
   const select=(options,name,choose)=>'<select id="'+name+'" name="'+name+'" required><option value="">'+esc(choose)+'</option>'+
     Object.entries(options).map(([k,label])=>'<option value="'+k+'"'+(values?.get(name)===k?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select>';
+  const regionCopy={pt:['País do vídeo (opcional)','Sem país','Escolha um país para colocar o vídeo no feed Perto. O país é público; não usamos GPS.'],en:['Video country (optional)','No country','Choose a country to place this video in Nearby. This country is public; we do not use GPS.'],fr:['Pays de la vidéo (facultatif)','Aucun pays','Choisissez un pays pour afficher cette vidéo dans le fil Proche. Le pays est public ; nous n’utilisons pas le GPS.'],es:['País del vídeo (opcional)','Sin país','Elige un país para mostrar el vídeo en la sección Cerca. El país es público; no usamos GPS.']}[locale];
+  const regionField='<label for="videoRegion">'+regionCopy[0]+'</label><select name="videoRegion" id="videoRegion"><option value="">'+regionCopy[1]+'</option>'+regionChoices(locale).map(([v,n])=>'<option value="'+v+'"'+(values?.get('videoRegion')===v?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select><p class="hint">'+regionCopy[2]+'</p>';
   const checkbox=(name,text,required=false)=>'<label><input type="checkbox" name="'+name+'" value="yes"'+(required?' required':'')+
     (values?.get(name)==='yes'?' checked':'')+'>'+esc(text)+'</label>';
   const uploadCopy={pt:['Enviar arquivo privado','Enviar para revisão','MP3 até 20 MB. MP4 ou WebM até 100 MB. O arquivo fica privado até a aprovação.'],en:['Upload a private file','Upload for review','MP3 up to 20 MB. MP4 or WebM up to 100 MB. Files stay private until approved.'],fr:['Envoyer un fichier privé','Envoyer pour validation','MP3 jusqu’à 20 Mo. MP4 ou WebM jusqu’à 100 Mo. Les fichiers restent privés avant validation.'],es:['Subir un archivo privado','Subir para revisión','MP3 hasta 20 MB. MP4 o WebM hasta 100 MB. Los archivos son privados hasta su aprobación.']}[locale];
@@ -183,7 +190,7 @@ function submitHTML(locale,notice='',values,uploadNonce=null,uploadCapabilities=
     (notice?'<p class="feedback notice" role="status">'+esc(notice)+'</p>':'')+
     '<form method="post" action="'+loc.submit+'"><label for="work-title">'+E('title')+'</label><input id="work-title" name="title" minlength="2" maxlength="100" required value="'+pick('title')+'">'+
     '<label for="kind">'+E('category')+'</label>'+select(c.categories,'kind',c.chooseCategory)+
-    '<label for="language">'+E('language')+'</label>'+select(c.languages,'language',c.chooseLanguage)+'<p class="hint">'+E('languageHint')+'</p>'+
+    '<label for="language">'+E('language')+'</label>'+select(c.languages,'language',c.chooseLanguage)+'<p class="hint">'+E('languageHint')+'</p>'+regionField+
     '<label for="creator">'+E('creator')+'</label><input id="creator" name="creatorName" minlength="2" maxlength="80" required value="'+pick('creatorName')+'">'+
      '<label for="work-url">'+E('url')+'</label><input id="work-url" name="url" type="url" maxlength="500" required placeholder="https://" value="'+pick('url')+'">'+
     '<p class="hint">'+({pt:'Jogos HTML5: para jogar dentro do Murilo Arts, cole o link de incorporação autorizado do itch.io (https://itch.io/embed-upload/…), não a página comercial.',en:'HTML5 games: use the authorized itch.io embed link (https://itch.io/embed-upload/…) to enable in-site play, not the storefront page.',fr:'Jeux HTML5 : utilisez le lien d’intégration autorisé itch.io (https://itch.io/embed-upload/…), plutôt que la page de vente.',es:'Juegos HTML5: usa el enlace autorizado de inserción de itch.io (https://itch.io/embed-upload/…), no el enlace a la tienda.'})[locale]+'</p>'+
@@ -196,8 +203,8 @@ function submitHTML(locale,notice='',values,uploadNonce=null,uploadCapabilities=
 }
 const statusLabel=copy.pt.statuses;
 const accountId=user=>user?.id!=null&&/^[1-9][0-9]{0,18}$/.test(String(user.id))?String(user.id):null;
-function loginHtml(locale,nonce,returnToSubmit){
-  const c=copy[locale], E=k=>esc(c[k]), loc=locales[locale], route=returnToSubmit?loc.submit:loc.producer;
+function loginHtml(locale,nonce,returnToSubmit,videoKind=null){
+  const c=copy[locale], E=k=>esc(c[k]), loc=locales[locale], route=returnToSubmit?loc.submit+(videoKind?'?tipo='+videoKind:''):loc.producer;
   const api=(p)=>p+(locale==='pt'?'':'?lang=en');
   const legacyApiSupportsLocale=locale==='pt'||locale==='en';
   const hints={fallback:c.loginFail,401:c.credentials,409:c.existingAccount,429:c.rateLimit,503:c.retry};
@@ -295,7 +302,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
     if(!pool)return [];
     try{
       await init();
-      const {rows}=await query(`SELECT id,kind,title,description,work_url,creator_name,work_language,published_at,owner_id FROM ${TABLE}
+      const {rows}=await query(`SELECT id,kind,title,description,work_url,creator_name,work_language,video_region,published_at,owner_id FROM ${TABLE}
         WHERE kind IN ('short','long') AND status='approved' AND ai_confirmed AND rights_confirmed AND published_at IS NOT NULL AND owner_id IS NOT NULL
         ORDER BY published_at DESC,id DESC LIMIT 100`);
       const result=[],keys=new Map();
@@ -320,7 +327,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
         const key=await keyFor(row.owner_id);
         result.push({id,kind:row.kind,title:validated.title,description:validated.description,creatorName:validated.creatorName,
           authorPublicKey:key,
-          language:validated.language,publishedAt:publishedAt.toISOString(),playback});
+          language:validated.language,region:region(row.video_region),publishedAt:publishedAt.toISOString(),playback});
       }
       return result;
     }catch(error){console.error('Curadoria vídeos:',error?.code||error?.name||'erro');return []}
@@ -329,6 +336,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
     const path=url.pathname.replace(/\/$/,'');
     if(!paths.test(path))return output(res,404,page('Não encontrado','<h1>Não encontrado</h1>'));
     const locale=codes.includes(path.split('/')[1])?path.split('/')[1]:'pt', loc=locales[locale], c=copy[locale];
+    const videoKind=isVideo(url.searchParams.get('tipo'))?url.searchParams.get('tipo'):null;
     const method=req.method,head=method==='HEAD',get=method==='GET'||head,priv=path===REVIEW,producer=path===loc.producer;
     if(priv&&!(typeof isAdmin==='function'&&isAdmin(req)))return output(res,403,page('Acesso restrito','<h1>Acesso restrito</h1><p><a href="/admin">Entre no painel</a> e volte para a curadoria.</p>',false,true),true,head);
     if(!get&&(method!=='POST'||producer))return output(res,405,page(c.method,'<h1>'+esc(c.method)+'</h1>',locale,priv),priv,false,{'Allow':producer?'GET, HEAD':'GET, HEAD, POST'});
@@ -371,9 +379,9 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
       }
       const owner=accountId(typeof currentUser==='function'?await currentUser(req):null);
       if(!owner){
-        if(!producer&&get){res.writeHead(303,{'Location':loc.producer+'?enviar=1','Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
+        if(!producer&&get){res.writeHead(303,{'Location':loc.producer+'?enviar=1'+(videoKind?'&tipo='+videoKind:''),'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
         const nonce=randomBytes(18).toString('base64');
-        return output(res,get?200:401,loginHtml(locale,nonce,!producer||url.searchParams.get('enviar')==='1'),true,head,{},nonce);
+        return output(res,get?200:401,loginHtml(locale,nonce,!producer||url.searchParams.get('enviar')==='1',videoKind),true,head,{},nonce);
       }
       if(producer){
         await init();
@@ -385,7 +393,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
         const nonce=(capabilities.media||capabilities.games)?randomBytes(18).toString('base64'):null;
         return output(res,status,submitHTML(locale,notice,values,nonce,capabilities),true,head,headers,nonce);
       };
-      if(get)return showSubmit();
+      if(get)return showSubmit(200,'',videoKind?new URLSearchParams({kind:videoKind,language:locale}):undefined);
       if(limit(req))return showSubmit(429,c.rateLimit,null,{'Retry-After':'900'});
       const b=await body(req), item=validate(b);
       if(!item)return showSubmit(400,c.fields,b);
@@ -401,9 +409,9 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
       if(hostGames?.isLocalURL(item.url)&&!(await hostGames.owns(owner,item.url,item.kind)))return showSubmit(400,c.fields,b);
 
       await notifier.prepare().catch(()=>{});
-      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language)
-        VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
-        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language]);
+      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language,video_region)
+        VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11,$12) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
+        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language,item.region]);
       if(result.rowCount!==1)return showSubmit(409,c.duplicate,b);
       res.writeHead(303,{'Location':loc.producer+'?enviado=1','Cache-Control':'no-store'});return res.end();
     }catch(error){

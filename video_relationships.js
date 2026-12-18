@@ -262,6 +262,37 @@ function createRelationships({pool,currentUser,ensureUsersSchema,isAdmin,origin=
     WHERE (r.lo=$1 OR r.hi=$1) AND (r.lo_blocks OR r.hi_blocks)`,[viewer]);
   return new Set(found.rows.map(row=>publicID(row.public_id)).filter(Boolean));
  }
+ async function feedAudience(req,{selected=null,following=false,friends=false,inbox=false,own=false}={}){
+  const unavailable={signedIn:false,me:null,profile:null,followingKeys:new Set(),friendKeys:new Set(),incoming:[],blocked:new Set()};
+  if(!enabled)return unavailable;
+  const viewer=account((await currentUser(req))?.id);
+  if(!viewer&&!selected)return unavailable;
+  await init();
+  const me=viewer&&own?await identity(viewer):null;
+  const target=publicID(selected)||me?.id;
+  const relations=viewer?query(`SELECT p.public_id,(r.lo_blocks OR r.hi_blocks) AS blocked,
+       CASE WHEN r.lo=$1 THEN r.lo_follows ELSE r.hi_follows END AS following,r.friends,
+       (r.requested_by IS NOT NULL AND r.requested_by<>$1) AS incoming
+    FROM sol_video_relationships r JOIN sol_video_public_profiles p
+     ON p.user_id=CASE WHEN r.lo=$1 THEN r.hi ELSE r.lo END
+    WHERE (r.lo=$1 OR r.hi=$1) AND ((r.lo_blocks OR r.hi_blocks) OR
+       ($2::boolean AND ((r.lo=$1 AND r.lo_follows) OR (r.hi=$1 AND r.hi_follows))) OR
+       ($3::boolean AND r.friends) OR ($4::boolean AND r.requested_by IS NOT NULL AND r.requested_by<>$1))`,[viewer,following,friends,inbox]):Promise.resolve({rows:[]});
+  const metric=target?query(`SELECT p.public_id, (
+    SELECT count(*)::int FROM sol_video_relationships r
+     WHERE (r.lo=p.user_id AND r.hi_follows) OR (r.hi=p.user_id AND r.lo_follows)) AS followers, (
+    SELECT count(*)::int FROM sol_video_relationships r
+     WHERE (r.lo=p.user_id AND r.lo_follows) OR (r.hi=p.user_id AND r.hi_follows)) AS following
+    FROM sol_video_public_profiles p WHERE p.public_id=$1`,[target]):Promise.resolve({rows:[]});
+  const [edges,metrics]=await Promise.all([relations,metric]);
+  const blocked=new Set(edges.rows.filter(r=>r.blocked===true).map(r=>r.public_id).filter(publicID));
+  const followingKeys=new Set(edges.rows.filter(r=>r.following===true&&!blocked.has(r.public_id)).map(r=>r.public_id).filter(publicID));
+  const friendKeys=new Set(edges.rows.filter(r=>r.friends===true&&!blocked.has(r.public_id)).map(r=>r.public_id).filter(publicID));
+  const incoming=edges.rows.filter(r=>r.incoming===true&&!blocked.has(r.public_id)).map(r=>face(r.public_id)).filter(Boolean);
+  const row=metrics.rows[0];
+  const profile=row&&!blocked.has(row.public_id)?{id:row.public_id,followers:Number(row.followers)||0,following:Number(row.following)||0}:null;
+  return {signedIn:!!viewer,me,profile,blocked,followingKeys,friendKeys,incoming};
+ }
  async function ownerGate(req){
   if(typeof isAdmin!=='function'||(await isAdmin(req))!==true)throw fail(403,'forbidden');
   await init();
@@ -281,6 +312,6 @@ function createRelationships({pool,currentUser,ensureUsersSchema,isAdmin,origin=
   return (await query(`UPDATE sol_video_user_reports r SET closed_at=clock_timestamp() FROM sol_video_public_profiles p
     WHERE p.public_id=$1 AND p.user_id=r.reported AND r.closed_at IS NULL`,[id])).rowCount;
  }
- return {handle,paths,init,enabled,authorPublicKey,identity,blockedAuthorKeys,pendingReports,closeReport};
+ return {handle,paths,init,enabled,authorPublicKey,identity,blockedAuthorKeys,feedAudience,pendingReports,closeReport};
 }
 module.exports={createRelationships,ROUTE,paths,transition};

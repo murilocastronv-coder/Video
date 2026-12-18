@@ -1,5 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
+const {region}=require('./video_regions');
 const KEY=/^[a-f0-9]{32}$/;
 const YT=/^[\w-]{11}$/;
 const SITE='https://muriloarts.art';
@@ -21,7 +22,7 @@ function adapt(post,locale){
  const authorKey=KEY.test(String(post.authorPublicKey||''))?post.authorPublicKey:null;
  const videoId=play.source==='youtube'?play.mediaUrl.split('/').pop():null;
  return {id:socialKey,authorKey,authorName:post.creatorName,title:post.title,description:post.description,kind:post.kind,
-  lang:post.language,language:post.language,videoId,socialKey,publishedAt:post.publishedAt,
+  lang:post.language,language:post.language,region:region(post.region),videoId,socialKey,publishedAt:post.publishedAt,
   canonical:SITE+(paths[locale]||paths.pt)+'?modo='+post.kind+'&v='+socialKey,...play};
 }
 function catalogVideos(input,locale='pt'){
