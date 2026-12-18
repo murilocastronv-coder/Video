@@ -85,7 +85,7 @@ const mapa=()=>sitemap().replace(/<url><loc>https:\/\/muriloarts\.art([^<]*)<\/l
 const gv=(process.env.GOOGLE_VERIFICACAO||'').trim(),verif=/^[\w-]{20,100}$/.test(gv)?'<meta name="google-site-verification" content="'+gv+'">':'';
 const HOJE='2026-12-17',extras={...require('./seo')({page,base,hoje:HOJE,verif}),'/jogo':jogo.pagina({base,verif})};
 const routes={'/':['text/html; charset=utf-8',page.replace('</head>',()=>verif+'</head>')],...Object.fromEntries(Object.entries(extras).map(([k,v])=>[k,['text/html; charset=utf-8',v]])),'/privacidade':['text/html; charset=utf-8',privacy],'/icon.svg':['image/svg+xml',icon],'/api/episodios':['application/json; charset=utf-8',JSON.stringify([episode])],'/healthz':['text/plain','ok'],'/sw.js':['application/javascript',"self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('sol-partido-')).map(k=>caches.delete(k)))).then(()=>self.registration.unregister())))"]};
-const tipos={webp:'image/webp',mp3:'audio/mpeg',jpg:'image/jpeg',js:'application/javascript; charset=utf-8',css:'text/css; charset=utf-8',bin:'application/octet-stream'};
+const tipos={svg:'image/svg+xml',webp:'image/webp',mp3:'audio/mpeg',jpg:'image/jpeg',js:'application/javascript; charset=utf-8',css:'text/css; charset=utf-8',bin:'application/octet-stream'};
 routes['/topidle-verification.txt']=['text/plain; charset=utf-8','topidle-6NJUV2me4sK8cnnsr0cvSwdp','no-store'];
 routes[ep3Poster]=['image/jpeg',fs.readFileSync(__dirname+'/public'+ep3Poster),'public, max-age=86400'];
 routes[ep2EnSlug]=['text/html; charset=utf-8',ep2EnglishPage()];
