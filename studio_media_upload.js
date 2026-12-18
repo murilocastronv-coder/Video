@@ -236,11 +236,13 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
    await conn.query(query('BEGIN'));
    const held=(await conn.query(query('SELECT pg_try_advisory_xact_lock($1) AS acquired',[LOCK]))).rows[0]?.acquired===true;
    if(!held)throw error('quota');
+   const sharedGames=(await conn.query(query("SELECT to_regclass('sol_community_game_builds') IS NOT NULL AS present"))).rows[0]?.present===true;
+   const gameSize=sharedGames?Number((await conn.query(query('SELECT coalesce(sum(size),0) AS size FROM sol_community_game_builds'))).rows[0]?.size):0;
    const r=(await conn.query(query(`SELECT coalesce(sum(size),0) AS total,count(*) AS files,
      coalesce(sum(size) FILTER (WHERE owner_id=$1),0) AS own,count(*) FILTER (WHERE owner_id=$1) AS own_files,
      count(*) FILTER (WHERE state='writing') AS live,count(*) FILTER (WHERE owner_id=$1 AND state='writing') AS own_live
      FROM sol_community_media`,[who]))).rows[0];
-   if(!r||Number(r.total)+length>GLOBAL_LIMIT||Number(r.own)+length>OWNER_LIMIT||
+   if(!r||!Number.isFinite(gameSize)||Number(r.total)+gameSize+length>GLOBAL_LIMIT||Number(r.own)+length>OWNER_LIMIT||
       Number(r.files)>=250||Number(r.own_files)>=20||Number(r.live)>=5||Number(r.own_live)>=1)throw error('quota');
    const budget=await conn.query(query(`INSERT INTO sol_community_media_budget(owner_id,reset_at,attempts,bytes)
      VALUES($1,clock_timestamp()+interval '24 hours',1,$2)

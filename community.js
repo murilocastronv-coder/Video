@@ -143,14 +143,15 @@ function localizedNav(locale,target){
     codes.filter(k=>k!==locale).map(k=>'<a href="'+locales[k][target]+'" hreflang="'+locales[k].tag+'" lang="'+locales[k].tag+'">'+esc(locales[k].name)+'</a>').join('')+
     (target==='submit'?'<a href="'+loc.producer+'">'+esc(c.producer)+'</a>':'')+'</nav>';
 }
-function submitHTML(locale,notice='',values,uploadNonce=null){
+function submitHTML(locale,notice='',values,uploadNonce=null,uploadCapabilities={}){
   const c=copy[locale], loc=locales[locale], E=k=>esc(c[k]), pick=id=>esc(values?.get(id)||'');
   const select=(options,name,choose)=>'<select id="'+name+'" name="'+name+'" required><option value="">'+esc(choose)+'</option>'+
     Object.entries(options).map(([k,label])=>'<option value="'+k+'"'+(values?.get(name)===k?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select>';
   const checkbox=(name,text,required=false)=>'<label><input type="checkbox" name="'+name+'" value="yes"'+(required?' required':'')+
     (values?.get(name)==='yes'?' checked':'')+'>'+esc(text)+'</label>';
   const uploadCopy={pt:['Enviar arquivo privado','Enviar para revisão','MP3 até 20 MB. MP4 ou WebM até 100 MB. O arquivo fica privado até a aprovação.'],en:['Upload a private file','Upload for review','MP3 up to 20 MB. MP4 or WebM up to 100 MB. Files stay private until approved.'],fr:['Envoyer un fichier privé','Envoyer pour validation','MP3 jusqu’à 20 Mo. MP4 ou WebM jusqu’à 100 Mo. Les fichiers restent privés avant validation.'],es:['Subir un archivo privado','Subir para revisión','MP3 hasta 20 MB. MP4 o WebM hasta 100 MB. Los archivos son privados hasta su aprobación.']}[locale];
-  const upload=uploadNonce?'<div id="community-upload" hidden><label for="community-file">'+uploadCopy[0]+'</label><input id="community-file" type="file" accept="audio/mpeg,video/mp4,video/webm"><p class="hint">'+uploadCopy[2]+'</p><button id="community-upload-button" class="secondary" type="button">'+uploadCopy[1]+'</button><p id="community-upload-status" role="status"></p><a id="community-upload-preview" target="_blank" rel="noopener" hidden></a></div><script src="/cartas/producer-upload.js?v=1" nonce="'+uploadNonce+'" defer></script>':'';
+  const gameHint={pt:'Jogos: ZIP de até 10 MB com index.html na raiz. Só Chrome/Edge no computador.',en:'Games: ZIP up to 10 MB with index.html at the root. Desktop Chrome/Edge only.',fr:'Jeux : ZIP de 10 Mo max., avec index.html à la racine. Chrome/Edge sur ordinateur.',es:'Juegos: ZIP de hasta 10 MB con index.html en la raíz. Chrome/Edge en ordenador.'}[locale];
+  const upload=uploadNonce?'<div id="community-upload" data-media="'+(uploadCapabilities.media?'1':'0')+'" data-games="'+(uploadCapabilities.games?'1':'0')+'" hidden><label for="community-file">'+uploadCopy[0]+'</label><input id="community-file" type="file" accept="audio/mpeg,video/mp4,video/webm"><p class="hint">'+(uploadCapabilities.media?uploadCopy[2]:'')+(uploadCapabilities.games?' '+gameHint:'')+'</p><button id="community-upload-button" class="secondary" type="button">'+uploadCopy[1]+'</button><p id="community-upload-status" role="status"></p><a id="community-upload-preview" target="_blank" rel="noopener" hidden></a></div><script src="/cartas/producer-upload.js?v=2" nonce="'+uploadNonce+'" defer></script>':'';
   return page(c.submitTitle,'<div class="measure">'+localizedNav(locale,'submit')+
     '<header><span class="over">Murilo Arts · '+E('community')+'</span><h1>'+E('submitTitle')+'</h1><p>'+E('submitIntro')+'</p></header>'+
     (notice?'<p class="feedback notice" role="status">'+esc(notice)+'</p>':'')+
@@ -197,7 +198,7 @@ function reviewHtml(rows,token,filter,message=''){
     '<nav aria-label="Estados">'+Object.keys(statusLabel).map(s=>'<a href="'+loc(s)+'"'+(s===filter?' aria-current="page"':'')+'>'+statusLabel[s]+'</a>').join('')+'</nav>'+
     (message?'<p class="feedback notice" role="status">'+esc(message)+'</p>':'')+
     (rows.length?rows.map(row=>{
-      const url=workURL(row.work_url);const domain=url?new URL(url).hostname:'';const localPreview=url&&/^https:\/\/muriloarts\.art\/midia\/[a-f0-9]{32}$/.test(url)?url.replace('/midia/','/midia/previa/'):null;
+      const url=workURL(row.work_url);const domain=url?new URL(url).hostname:'';const localMedia=url&&/^https:\/\/muriloarts\.art\/(midia|jogo-publicado)\/[a-f0-9]{32}$/.exec(url);const localPreview=localMedia?url.replace('/'+localMedia[1]+'/','/'+localMedia[1]+'/previa/'):null;
       const previewLink=localPreview?'<p><a href="'+esc(localPreview)+'" target="_blank" rel="noopener noreferrer">Abrir prévia privada</a></p>':'';
       const reviewControl=(row.status==='pending'||row.status==='unpublished');
       const current=String(row.status);
@@ -228,7 +229,7 @@ const publicRow=r=>{const url=workURL(r.work_url);return category(r.kind)&&url&&
   {kind:r.kind,title:r.title,description:r.description,url,creatorName:r.creator_name,language:validLanguage(r.work_language)?r.work_language:null}:null;};
 const transitions={approve:['approved','pending','unpublished'],reject:['rejected','pending','unpublished'],unpublish:['unpublished','approved']};
 
-function create({pool,isAdmin,currentUser,ensureUsersSchema,media,origin='https://muriloarts.art',approvedTimeoutMs=1500}={}){
+function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,origin='https://muriloarts.art',approvedTimeoutMs=1500}={}){
   const trustedOrigin=new URL(origin).origin;
   const csrfKey=randomBytes(32);
   const windowSize=15*60*1000;
@@ -309,8 +310,9 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,origin='https:
         return output(res,200,producerHtml(locale,rows,rows.length>0&&url.searchParams.get('enviado')==='1'),true,head);
       }
       const showSubmit=(status=200,notice='',values,headers={})=>{
-        const nonce=media?.()?.enabled?randomBytes(18).toString('base64'):null;
-        return output(res,status,submitHTML(locale,notice,values,nonce),true,head,headers,nonce);
+        const capabilities={media:media?.()?.enabled===true,games:games?.()?.enabled===true};
+        const nonce=(capabilities.media||capabilities.games)?randomBytes(18).toString('base64'):null;
+        return output(res,status,submitHTML(locale,notice,values,nonce,capabilities),true,head,headers,nonce);
       };
       if(get)return showSubmit();
       if(limit(req))return showSubmit(429,c.rateLimit,null,{'Retry-After':'900'});
@@ -319,6 +321,8 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,origin='https:
       await init();
       const hostMedia=media?.();
       if(hostMedia?.isLocalURL(item.url)&&!(await hostMedia.owns(owner,item.url,item.kind)))return showSubmit(400,c.fields,b);
+      const hostGames=games?.();
+      if(hostGames?.isLocalURL(item.url)&&!(await hostGames.owns(owner,item.url,item.kind)))return showSubmit(400,c.fields,b);
 
       await notifier.prepare().catch(()=>{});
       const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language)

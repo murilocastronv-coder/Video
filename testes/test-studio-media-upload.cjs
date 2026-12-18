@@ -48,6 +48,7 @@ async function fixture(t,{enabled=true}={}){
   calls.push({text,a});
   if(/CREATE TABLE|^(BEGIN|ROLLBACK|COMMIT)/.test(text.trim()))return {rows:[],rowCount:0};
   if(text.includes('pg_try_advisory_xact_lock'))return {rows:[{acquired:true}]};
+  if(text.includes("to_regclass('sol_community_game_builds')"))return {rows:[{present:false}]};
   if(text.includes('SELECT coalesce(sum'))return {rows:[{total:0,files:0,own:0,own_files:0,live:0,own_live:0}]};
   if(text.includes('INSERT INTO sol_community_media_budget'))return {rowCount:1};
   if(text.includes('INSERT INTO sol_community_media')){const [id,owner,kind,mime,size]=a;rows.set(id,{id,owner,kind,mime,size,state:'writing'});return {rowCount:1};}
