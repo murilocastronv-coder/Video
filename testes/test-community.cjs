@@ -10,11 +10,11 @@ function fakeDB(){
   const pool={rows, async query(spec){
     if(typeof spec==='string' && spec.includes('CREATE TABLE'))return {rows:[]};
     const {text,values}=spec;
-    const project=r=>({kind:r.kind,title:r.title,description:r.description,work_url:r.work_url,creator_name:r.creator_name});
+    const project=r=>({kind:r.kind,title:r.title,description:r.description,work_url:r.work_url,creator_name:r.creator_name,work_language:r.work_language});
     if(text.includes('INSERT INTO')){
       if(rows.some(r=>r.work_url===values[4]))return {rowCount:0,rows:[]};
-      const [kind,title,description,creator_name,work_url,ai_description,owner_id,title_key,work_key]=values;
-      const row={id:String(++serial),kind,title,description,creator_name,work_url,ai_description,owner_id,title_key,work_key,status:'pending',review_note:'',approved:false};
+      const [kind,title,description,creator_name,work_url,ai_description,owner_id,title_key,work_key,automated_review_consent,work_language]=values;
+      const row={id:String(++serial),kind,title,description,creator_name,work_url,ai_description,owner_id,title_key,work_key,automated_review_consent,work_language,status:'pending',review_note:'',approved:false};
       rows.push(row);return {rowCount:1,rows:[{id:row.id}]};
     }
     if(text.includes('UPDATE ')){
@@ -29,7 +29,7 @@ function fakeDB(){
   }};
   return pool;
 }
-const item={kind:'film',title:'Céu e mar',description:'Animação de curta duração.',creatorName:'Criador',
+const item={kind:'film',language:'pt',title:'Céu e mar',description:'Animação de curta duração.',creatorName:'Criador',
   url:'https://videos.muriloarts.art/ceu',ai:'IA usada para paisagens e animação.',madeWithAI:'yes',rights:'yes'};
 const admin='sol_admin=mockadminsecret'.repeat(1);
 test('submissions, transcript privacy, anti-forgery and publication lifecycle through HTTP', async t=>{
@@ -75,7 +75,7 @@ test('submissions, transcript privacy, anti-forgery and publication lifecycle th
   res=await post('/painel/curadoria',{...approve,reviewed:''},{cookie:admin});assert.equal(res.status,400);
   res=await post('/painel/curadoria',approve,{cookie:admin});assert.equal(res.status,303);
   let [published]=await app.approved();
-  assert.deepEqual(Object.keys(published).sort(),['creatorName','description','kind','title','url']);assert.equal(published.kind,'film');assert.equal(published.url,item.url);
+  assert.deepEqual(Object.keys(published).sort(),['creatorName','description','kind','language','title','url']);assert.equal(published.kind,'film');assert.equal(published.language,'pt');assert.equal(published.url,item.url);
   res=await post('/painel/curadoria',approve,{cookie:admin});assert.equal(res.status,409);
   res=await post('/painel/curadoria',{csrf:token,id:'1',expected:'approved',action:'unpublish'},{cookie:admin});assert.equal(res.status,303);
   assert.deepEqual(await app.approved(),[]);
@@ -88,6 +88,24 @@ test('submissions, transcript privacy, anti-forgery and publication lifecycle th
   assert.equal(pool.rows[1].work_key,pool.rows[2].work_key);
   assert.equal(pool.rows[1].title_key,pool.rows[2].title_key);
   assert.deepEqual(await app.approved(),[]);
+  const langs=[['/fr/proposer','/fr/producteur','fr','Langue de l’œuvre','Espace créateur','Français'],['/es/enviar','/es/productor','es','Idioma de la obra','Panel del creador','Español']];
+  for(const [form,dash,language,label,heading,badge] of langs){
+    let r=await get(form);assert.equal(r.status,303);assert.equal(r.headers.get('location'),dash+'?enviar=1');
+    r=await get(dash+'?enviar=1');assert.equal(r.status,200);let h=await r.text();
+    assert.ok(h.includes(heading));assert.ok(h.includes(JSON.stringify(form)));assert.match(h,/\/api\/login\?lang=en/);
+    const nonce=h.match(/<script nonce="([^"]+)"/)[1];assert.ok(r.headers.get('content-security-policy').includes("'nonce-"+nonce+"'"));
+    r=await get(form,{cookie:'producer=1'});assert.equal(r.status,200);h=await r.text();assert.ok(h.includes(label));
+    assert.ok(h.includes('<html lang="'+language+'">'));assert.match(h,/<select id="language" name="language" required>/);
+    assert.deepEqual([...h.match(/<select id="language"[\s\S]*?<\/select>/)[0].matchAll(/<option value="([a-z]+)"/g)].map(m=>m[1]),['pt','en','fr','es']);
+    r=await post(form,{...item,language:'',url:'https://videos.muriloarts.art/'+language});assert.equal(r.status,400);
+    r=await post(form,{...item,language:'xx',url:'https://videos.muriloarts.art/'+language});assert.equal(r.status,400);
+    r=await post(form,{...item,language,title:'Original '+language,url:'https://videos.muriloarts.art/'+language});assert.equal(r.status,303);assert.equal(r.headers.get('location'),dash+'?enviado=1');
+    r=await get(dash,{cookie:'producer=1'});h=await r.text();assert.ok(h.includes(badge));assert.ok(h.includes('Original '+language));
+    r=await get(dash,{cookie:'producer=2'});assert.doesNotMatch(await r.text(),/Original (fr|es)/);
+  }
+  assert.deepEqual(await app.approved(),[]);
+  pool.rows.push({...pool.rows[0],status:'approved',work_language:null});
+  assert.equal((await app.approved())[0].language,null);
 });
 test('fails closed without database or admin callback',async()=>{
   const app=create();

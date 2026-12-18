@@ -3,13 +3,12 @@
 const {createHmac,randomBytes,timingSafeEqual}=require('node:crypto');
 const {isIP}=require('node:net');
 const communityAI=require('./community_ai');
-const paths=/^\/(?:enviar|en\/submit|produtor|en\/producer|painel\/curadoria)$/;
+const {codes,locales,copy}=require('./community_locale');
+const paths=/^\/(?:enviar|en\/submit|fr\/proposer|es\/enviar|produtor|en\/producer|fr\/producteur|es\/productor|painel\/curadoria)$/;
 const REVIEW='/painel/curadoria';
-const producerPath=en=>en?'/en/producer':'/produtor';
-const formPath=en=>en?'/en/submit':'/enviar';
 const kinds=['game','series','film','music'];
-const labelsPT={game:'Jogo',series:'Série',film:'Filme',music:'Música'};
-const labelsEN={game:'Game',series:'Series',film:'Film',music:'Music'};
+const labelsPT=copy.pt.categories;
+const validLanguage=code=>codes.includes(code);
 const TABLE='sol_community_works';
 const SCHEMA=`
 CREATE TABLE IF NOT EXISTS ${TABLE} (
@@ -32,6 +31,7 @@ CREATE TABLE IF NOT EXISTS ${TABLE} (
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS owner_id bigint REFERENCES sol_users(id) ON DELETE CASCADE;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS title_key text;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS work_key text;
+ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS work_language text CHECK (work_language IN ('pt','en','fr','es'));
 CREATE INDEX IF NOT EXISTS sol_community_works_title_key ON ${TABLE} (title_key) WHERE title_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sol_community_works_work_key ON ${TABLE} (work_key) WHERE work_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sol_community_works_owner ON ${TABLE} (owner_id,id DESC);
@@ -41,8 +41,6 @@ ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_result jsonb;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_at timestamptz;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_attempts integer NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS sol_community_works_status ON ${TABLE} (status, id DESC);` ;
-const rightsCopy='O envio não transfere sua obra. Se aprovada, a ficha só divulga o link informado.';
-const rightsCopyEN='You keep ownership. An approved listing only promotes the link you provide.';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const typedError=(code)=>Object.assign(new Error(code),{communityCode:code});
 const category=k=>kinds.includes(k);
@@ -89,10 +87,10 @@ function field(value,min,max,multiline=false){
   return v;
 }
 function validate(p){
-  const kind=p.get('kind'),title=field(p.get('title'),2,100),description=field(p.get('description'),10,500,true),
+  const kind=p.get('kind'),language=p.get('language'),title=field(p.get('title'),2,100),description=field(p.get('description'),10,500,true),
     creatorName=field(p.get('creatorName'),2,80),url=workURL(p.get('url')),ai=field(p.get('ai'),15,700,true);
-  if(!category(kind)||!title||!description||!creatorName||!url||!ai||p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes'||p.get('website'))return null;
-  return {kind,title,description,creatorName,url,ai,aiConsent:p.get('aiReviewConsent')==='yes'};
+  if(!category(kind)||!validLanguage(language)||!title||!description||!creatorName||!url||!ai||p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes'||p.get('website'))return null;
+  return {kind,title,description,creatorName,url,ai,language,aiConsent:p.get('aiReviewConsent')==='yes'};
 }
 async function body(req){
   if(!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(String(req.headers['content-type']||'')))throw typedError('type');
@@ -127,8 +125,8 @@ button.secondary{color:var(--fg);background:#292934;border:1px solid var(--line)
 .item form{padding:0;border:0;background:transparent}.notice{border-left:3px solid var(--accent)}
 @media(max-width:500px){main{padding-top:1.4rem}button{margin-top:.65rem}}
 `;
-function page(title,content,en=false,privatePage=false){
-  return '<!doctype html><html lang="'+(en?'en':'pt-BR')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
+function page(title,content,locale='pt',privatePage=false){
+  return '<!doctype html><html lang="'+(locales[locale]||locales.pt).tag+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
     (privatePage?'<meta name="robots" content="noindex,nofollow">':'')+'<meta name="theme-color" content="#0d0d13"><title>'+esc(title)+' | Murilo Arts</title><style>'+css+'</style></head><body><main>'+content+'</main></body></html>';
 }
 function output(res,status,html,privatePage=false,head=false,headers={},nonce=null){
@@ -138,62 +136,55 @@ function output(res,status,html,privatePage=false,head=false,headers={},nonce=nu
     ...(privatePage?{'X-Robots-Tag':'noindex,nofollow'}:{}),...headers});
   res.end(head?undefined:html);
 }
-function submitHTML(en,notice='',values){
-  const T=(pt,eng)=>en?eng:pt, title=T('Envie sua obra','Submit your work'), pick=(id)=>esc(values?.get(id)||'');
-  const lang=T('/en/submit','/enviar'), home=T('/','/en'), path=T('/enviar','/en/submit');
-  const labels=en?labelsEN:labelsPT;
-  return page(title,'<div class="measure"><nav><a href="'+home+'">'+T('← Catálogo','← Catalog')+'</a><a href="'+lang+'" hreflang="'+T('en','pt-BR')+'">'+T('English','Português')+'</a><a href="'+producerPath(en)+'">'+T('Painel do produtor','Creator dashboard')+'</a></nav>'+
-    '<header><span class="over">Murilo Arts · '+T('Comunidade','Community')+'</span><h1>'+title+'</h1><p>'+
-    T('Envie o link de um jogo, série, filme ou música original que você criou com IA. A obra só aparece no catálogo após revisão.',
-    'Send a link to an original AI-created game, series, film or track. Submitted work only appears in the catalog after review.')+'</p></header>'+
+function localizedNav(locale,target){
+  const c=copy[locale], loc=locales[locale];
+  return '<nav aria-label="'+esc(c.languageNav)+'"><a href="'+loc.home+'">'+esc(c.catalog)+'</a>'+
+    codes.filter(k=>k!==locale).map(k=>'<a href="'+locales[k][target]+'" hreflang="'+locales[k].tag+'" lang="'+locales[k].tag+'">'+esc(locales[k].name)+'</a>').join('')+
+    (target==='submit'?'<a href="'+loc.producer+'">'+esc(c.producer)+'</a>':'')+'</nav>';
+}
+function submitHTML(locale,notice='',values){
+  const c=copy[locale], loc=locales[locale], E=k=>esc(c[k]), pick=id=>esc(values?.get(id)||'');
+  const select=(options,name,choose)=>'<select id="'+name+'" name="'+name+'" required><option value="">'+esc(choose)+'</option>'+
+    Object.entries(options).map(([k,label])=>'<option value="'+k+'"'+(values?.get(name)===k?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select>';
+  const checkbox=(name,text,required=false)=>'<label><input type="checkbox" name="'+name+'" value="yes"'+(required?' required':'')+
+    (values?.get(name)==='yes'?' checked':'')+'>'+esc(text)+'</label>';
+  return page(c.submitTitle,'<div class="measure">'+localizedNav(locale,'submit')+
+    '<header><span class="over">Murilo Arts · '+E('community')+'</span><h1>'+E('submitTitle')+'</h1><p>'+E('submitIntro')+'</p></header>'+
     (notice?'<p class="feedback notice" role="status">'+esc(notice)+'</p>':'')+
-    (notice===(en?'Submitted. Your work is waiting for review.':'Enviado. Sua obra está aguardando revisão.')?
-      '<p><a href="'+home+'">'+T('Voltar ao catálogo','Back to catalog')+'</a></p>':
-    '<form method="post" action="'+path+'"><label for="work-title">'+T('Título','Title')+'</label><input id="work-title" name="title" minlength="2" maxlength="100" required value="'+pick('title')+'">'+
-    '<label for="kind">'+T('Categoria','Category')+'</label><select id="kind" name="kind" required><option value="">'+T('Escolha uma categoria','Choose a category')+'</option>'+
-    kinds.map(k=>'<option value="'+k+'"'+(values?.get('kind')===k?' selected':'')+'>'+labels[k]+'</option>').join('')+'</select>'+
-    '<label for="creator">'+T('Nome artístico ou estúdio','Creator or studio name')+'</label><input id="creator" name="creatorName" minlength="2" maxlength="80" required value="'+pick('creatorName')+'">'+
-    '<label for="work-url">'+T('Link público da obra (HTTPS)','Public HTTPS link to the work')+'</label><input id="work-url" name="url" type="url" maxlength="500" required placeholder="https://" value="'+pick('url')+'">'+
-    '<label for="description">'+T('Descrição para o catálogo','Catalog description')+'</label><textarea id="description" name="description" minlength="10" maxlength="500" required>'+pick('description')+'</textarea>'+
-    '<label for="ai">'+T('Como a IA participou da criação?','How did AI contribute to the work?')+'</label><textarea id="ai" name="ai" minlength="15" maxlength="700" required>'+pick('ai')+'</textarea>'+
-    '<p class="hint">'+T('Descreva as ferramentas e o que foi gerado ou transformado. Não coloque dados pessoais ou links privados.',
-      'Describe the tools and what they generated or transformed. Do not include personal data or private links.')+'</p>'+
+    '<form method="post" action="'+loc.submit+'"><label for="work-title">'+E('title')+'</label><input id="work-title" name="title" minlength="2" maxlength="100" required value="'+pick('title')+'">'+
+    '<label for="kind">'+E('category')+'</label>'+select(c.categories,'kind',c.chooseCategory)+
+    '<label for="language">'+E('language')+'</label>'+select(c.languages,'language',c.chooseLanguage)+'<p class="hint">'+E('languageHint')+'</p>'+
+    '<label for="creator">'+E('creator')+'</label><input id="creator" name="creatorName" minlength="2" maxlength="80" required value="'+pick('creatorName')+'">'+
+    '<label for="work-url">'+E('url')+'</label><input id="work-url" name="url" type="url" maxlength="500" required placeholder="https://" value="'+pick('url')+'">'+
+    '<label for="description">'+E('description')+'</label><textarea id="description" name="description" minlength="10" maxlength="500" required>'+pick('description')+'</textarea>'+
+    '<label for="ai">'+E('ai')+'</label><textarea id="ai" name="ai" minlength="15" maxlength="700" required>'+pick('ai')+'</textarea><p class="hint">'+E('aiHint')+'</p>'+
     '<div class="hidden-field" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>'+
-    '<label><input type="checkbox" name="madeWithAI" value="yes" required'+(values?.get('madeWithAI')==='yes'?' checked':'')+'>'+T('Confirmo que usei IA na criação desta obra.','I confirm I used AI to create this work.')+'</label>'+
-    '<label><input type="checkbox" name="rights" value="yes" required'+(values?.get('rights')==='yes'?' checked':'')+'>'+T('Criei a obra ou tenho autorização para divulgar todo o conteúdo incluído nela.','I created the work or have permission to share all included material.')+'</label>'+
-    '<label><input type="checkbox" name="aiReviewConsent" value="yes"'+(values?.get('aiReviewConsent')==='yes'?' checked':'')+'>'+T('Aceito a triagem opcional pela OpenAI. Só o título, a categoria, a descrição, o domínio do link e o uso de IA declarado são enviados. A decisão de publicar continua na curadoria.','I agree to optional OpenAI screening. Only the title, category, description, link domain and declared AI use are sent. Editors still decide whether to publish.')+'</label>'+
-    '<p class="hint">'+T(rightsCopy,rightsCopyEN)+'</p><button type="submit">'+T('Enviar para revisão','Submit for review')+'</button></form>')+'</div>',en);
+    checkbox('madeWithAI',c.confirmAI,true)+checkbox('rights',c.confirmRights,true)+checkbox('aiReviewConsent',c.aiConsent)+
+    '<p class="hint">'+E('rights')+'</p><button type="submit">'+E('submit')+'</button></form></div>',locale,true);
 }
-const statusLabel={pending:'Pendente',approved:'Aprovada',rejected:'Recusada',unpublished:'Oculta'};
-const statusEN={pending:'Pending',approved:'Approved',rejected:'Declined',unpublished:'Hidden'};
+const statusLabel=copy.pt.statuses;
 const accountId=user=>user?.id!=null&&/^[1-9][0-9]{0,18}$/.test(String(user.id))?String(user.id):null;
-function producerNav(en){
-  const T=(pt,eng)=>en?eng:pt;
-  return '<nav><a href="'+T('/','/en')+'">'+T('← Catálogo','← Catalog')+'</a><a href="'+producerPath(!en)+'" hreflang="'+T('en','pt-BR')+'">'+T('English','Português')+'</a></nav>';
+function loginHtml(locale,nonce,returnToSubmit){
+  const c=copy[locale], E=k=>esc(c[k]), loc=locales[locale], route=returnToSubmit?loc.submit:loc.producer;
+  const api=(p)=>p+(locale==='pt'?'':'?lang=en');
+  const legacyApiSupportsLocale=locale==='pt'||locale==='en';
+  const hints={fallback:c.loginFail,401:c.credentials,409:c.existingAccount,429:c.rateLimit,503:c.retry};
+  return page(c.producer,'<div class="measure">'+localizedNav(locale,'producer')+'<header><span class="over">Murilo Arts · '+E('producers')+'</span><h1>'+E('producer')+'</h1><p>'+E('accountIntro')+'</p></header>'+
+    '<noscript><p class="feedback">'+E('js')+'</p></noscript>'+
+    '<form id="producer-auth" action="'+loc.producer+'" method="post"><h2 id="prod-auth-title">'+E('login')+'</h2>'+
+    '<div id="prod-auth-name" hidden><label for="producer-name">'+E('name')+'</label><input id="producer-name" maxlength="80" autocomplete="name"></div>'+
+    '<label for="producer-email">'+E('email')+'</label><input id="producer-email" type="email" autocomplete="email" maxlength="254" required>'+
+    '<label for="producer-password">'+E('password')+'</label><input id="producer-password" type="password" maxlength="128" autocomplete="current-password" required>'+
+    '<p role="status" id="prod-auth-status"></p><button id="prod-auth-go">'+E('login')+'</button><button type="button" class="secondary" id="prod-auth-mode">'+E('signup')+'</button></form></div>'+
+    '<script nonce="'+esc(nonce)+'">(()=>{const $=id=>document.getElementById(id);const form=$("producer-auth"),title=$("prod-auth-title"),status=$("prod-auth-status"),mode=$("prod-auth-mode"),go=$("prod-auth-go"),display=$("prod-auth-name"),name=$("producer-name"),email=$("producer-email"),password=$("producer-password");let register=false;const login='+JSON.stringify(c.login)+',signup='+JSON.stringify(c.signup)+',hints='+JSON.stringify(hints)+';mode.addEventListener("click",()=>{register=!register;display.hidden=!register;name.required=register;password.autocomplete=register?"new-password":"current-password";password.minLength=register?8:0;title.textContent=go.textContent=register?signup:login;mode.textContent=register?login:signup;status.textContent=""});form.addEventListener("submit",async e=>{e.preventDefault();if(go.disabled)return;go.disabled=true;mode.disabled=true;status.textContent="";try{const result=await fetch(register?'+JSON.stringify(api('/api/cadastro'))+':'+JSON.stringify(api('/api/login'))+',{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.value,email:email.value,password:password.value})});const data=await result.json();if(!result.ok){status.textContent='+legacyApiSupportsLocale+'&&typeof data.error==="string"?data.error:(hints[result.status]||hints.fallback);return}password.value="";location.assign('+JSON.stringify(route)+')}catch{status.textContent=hints.fallback}finally{go.disabled=false;mode.disabled=false}})})();</script>',locale,true);
 }
-function loginHtml(en,nonce,returnToSubmit){
-  const T=(pt,eng)=>en?eng:pt, title=T('Painel do produtor','Creator dashboard');
-  const route=returnToSubmit?formPath(en):producerPath(en);
-  const api=(p)=>p+(en?'?lang=en':'');
-  const text=T('Não foi possível concluir. Confira seus dados e tente novamente.','Could not continue. Check your details and try again.');
-  return page(title,'<div class="measure">'+producerNav(en)+'<header><span class="over">Murilo Arts · '+T('Produtores','Creators')+'</span><h1>'+title+'</h1><p>'+
-    T('Entre com a mesma conta do site para enviar obras e acompanhar a revisão.','Use your existing site account to submit work and track its review.')+'</p></header>'+
-    '<noscript><p class="feedback">'+T('O login neste painel precisa de JavaScript. Você também pode entrar pela conta no site e voltar.','Sign-in here requires JavaScript. You can also sign in on the site and return.')+'</p></noscript>'+
-    '<form id="producer-auth" action="'+producerPath(en)+'" method="post"><h2 id="prod-auth-title">'+T('Entrar','Sign in')+'</h2>'+
-    '<div id="prod-auth-name" hidden><label for="producer-name">'+T('Seu nome','Your name')+'</label><input id="producer-name" maxlength="80" autocomplete="name"></div>'+
-    '<label for="producer-email">'+T('E-mail','Email')+'</label><input id="producer-email" type="email" autocomplete="email" maxlength="254" required>'+
-    '<label for="producer-password">'+T('Senha','Password')+'</label><input id="producer-password" type="password" maxlength="128" autocomplete="current-password" required>'+
-    '<p role="status" id="prod-auth-status"></p><button id="prod-auth-go">'+T('Entrar','Sign in')+'</button><button type="button" class="secondary" id="prod-auth-mode">'+T('Criar conta','Create an account')+'</button></form></div>'+
-    '<script nonce="'+esc(nonce)+'">(()=>{const $=id=>document.getElementById(id);const form=$("producer-auth"),title=$("prod-auth-title"),status=$("prod-auth-status"),mode=$("prod-auth-mode"),go=$("prod-auth-go"),display=$("prod-auth-name"),name=$("producer-name"),email=$("producer-email"),password=$("producer-password");let register=false;const login='+JSON.stringify(T('Entrar','Sign in'))+',signup='+JSON.stringify(T('Criar conta','Create an account'))+';mode.addEventListener("click",()=>{register=!register;display.hidden=!register;name.required=register;password.autocomplete=register?"new-password":"current-password";password.minLength=register?8:0;title.textContent=go.textContent=register?signup:login;mode.textContent=register?login:signup;status.textContent=""});form.addEventListener("submit",async e=>{e.preventDefault();if(go.disabled)return;go.disabled=true;mode.disabled=true;status.textContent="";const fallback='+JSON.stringify(text)+';try{const result=await fetch(register?'+JSON.stringify(api('/api/cadastro'))+':'+JSON.stringify(api('/api/login'))+',{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.value,email:email.value,password:password.value})});const data=await result.json();if(!result.ok){status.textContent=typeof data.error==="string"?data.error:fallback;return}password.value="";location.assign('+JSON.stringify(route)+')}catch{status.textContent=fallback}finally{go.disabled=false;mode.disabled=false}})})();</script>',en,true);
-}
-function producerHtml(en,rows,sent){
-  const T=(pt,eng)=>en?eng:pt,title=T('Painel do produtor','Creator dashboard'), labels=en?labelsEN:labelsPT,statuses=en?statusEN:statusLabel;
-  return page(title,'<div class="measure">'+producerNav(en)+'<header><span class="over">Murilo Arts · '+T('Área privada','Private area')+'</span><h1>'+title+'</h1><p>'+
-    T('Aqui você acompanha apenas as obras que enviou com esta conta.','Only the works submitted from this account appear here.')+'</p></header>'+
-    '<p><a href="'+formPath(en)+'">'+T('＋ Enviar obra','＋ Submit a work')+'</a></p>'+
-    (sent?'<p class="feedback notice" role="status">'+T('Enviado para revisão.','Submitted for review.')+'</p>':'')+
-    (rows.length?rows.map(r=>'<article class="item"><span class="tag">'+esc(labels[r.kind])+'</span><span class="tag">'+esc(statuses[r.status])+'</span><h2>'+esc(r.title)+'</h2><p class="detail">'+esc(r.description)+'</p></article>').join(''):
-      '<p class="feedback">'+T('Você ainda não enviou nenhuma obra.','You have not submitted any work yet.')+'</p>')+'</div>',en,true);
+function producerHtml(locale,rows,sent){
+  const c=copy[locale], E=k=>esc(c[k]);
+  return page(c.producer,'<div class="measure">'+localizedNav(locale,'producer')+'<header><span class="over">Murilo Arts · '+E('privateArea')+'</span><h1>'+E('producer')+'</h1><p>'+E('ownerIntro')+'</p></header>'+
+    '<p><a href="'+locales[locale].submit+'">'+E('newWork')+'</a></p>'+
+    (sent?'<p class="feedback notice" role="status">'+E('submitted')+'</p>':'')+
+    (rows.length?rows.map(r=>'<article class="item"><span class="tag">'+esc(c.categories[r.kind])+'</span><span class="tag">'+esc(c.statuses[r.status])+'</span><span class="tag">'+esc(Object.hasOwn(c.languages,r.work_language)?c.languages[r.work_language]:c.unspecified)+'</span><h2>'+esc(r.title)+'</h2><p class="detail">'+esc(r.description)+'</p></article>').join(''):
+      '<p class="feedback">'+E('noWorks')+'</p>')+'</div>',locale,true);
 }
 function reviewHtml(rows,token,filter,message=''){
   const loc=f=>REVIEW+'?estado='+encodeURIComponent(f), approvedNote='Antes de aprovar: verifique se o link funciona sem login, a obra é da categoria certa, o uso de IA está descrito, há indicação razoável de direitos e a obra é adequada para publicação. Declaração do criador não é comprovação automática.';
@@ -212,7 +203,7 @@ function reviewHtml(rows,token,filter,message=''){
         '<p class="hint">'+esc(aiStatus)+'</p>';
       const approval='<label><input type="checkbox" name="reviewed" value="yes">Conferi a obra, a declaração de IA e os direitos declarados.</label><button name="action" value="approve">Aprovar e publicar ficha</button>';
       return '<article class="item"><span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
-        '<h2>'+esc(row.title)+'</h2><p>Criação: '+esc(row.creator_name)+'</p><p class="detail">'+esc(row.description)+'</p>'+
+        '<h2>'+esc(row.title)+'</h2><p>Criação: '+esc(row.creator_name)+' · Idioma da obra: '+esc(Object.hasOwn(copy.pt.languages,row.work_language)?copy.pt.languages[row.work_language]:copy.pt.unspecified)+'</p><p class="detail">'+esc(row.description)+'</p>'+
         '<h3>Uso de IA declarado</h3><p class="detail">'+esc(row.ai_description)+'</p>'+assessment+
         (row.same_work||row.same_title?'<p class="feedback notice"><strong>Sinal de possível duplicidade.</strong> '+
           (row.same_work?'Outra conta enviou o mesmo identificador de obra. ':'')+
@@ -228,7 +219,7 @@ function reviewHtml(rows,token,filter,message=''){
     }).join(''):'<p class="feedback">Nenhuma ficha neste estado.</p>'),false,true);
 }
 const publicRow=r=>{const url=workURL(r.work_url);return category(r.kind)&&url&&field(r.title,2,100)&&field(r.description,10,500,true)&&field(r.creator_name,2,80)?
-  {kind:r.kind,title:r.title,description:r.description,url,creatorName:r.creator_name}:null;};
+  {kind:r.kind,title:r.title,description:r.description,url,creatorName:r.creator_name,language:validLanguage(r.work_language)?r.work_language:null}:null;};
 const transitions={approve:['approved','pending','unpublished'],reject:['rejected','pending','unpublished'],unpublish:['unpublished','approved']};
 
 function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muriloarts.art',approvedTimeoutMs=1500}={}){
@@ -256,7 +247,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
   async function approved(){
     if(!pool)return [];
     if(!snapshot)snapshot=(async()=>{
-      try{await init();const out=await query(`SELECT kind,title,description,work_url,creator_name FROM ${TABLE}
+      try{await init();const out=await query(`SELECT kind,title,description,work_url,creator_name,work_language FROM ${TABLE}
         WHERE status='approved' AND ai_confirmed AND rights_confirmed AND published_at IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 100`);
         return out.rows.map(publicRow).filter(Boolean);
       }catch(e){console.error('Curadoria leitura:',e?.code||e?.name||'erro');return []}
@@ -269,19 +260,20 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
   async function handle(req,res,url){
     const path=url.pathname.replace(/\/$/,'');
     if(!paths.test(path))return output(res,404,page('Não encontrado','<h1>Não encontrado</h1>'));
-    const method=req.method,head=method==='HEAD',get=method==='GET'||head,en=path.startsWith('/en/'),priv=path===REVIEW,producer=path===producerPath(en);
+    const locale=codes.includes(path.split('/')[1])?path.split('/')[1]:'pt', loc=locales[locale], c=copy[locale];
+    const method=req.method,head=method==='HEAD',get=method==='GET'||head,priv=path===REVIEW,producer=path===loc.producer;
     if(priv&&!(typeof isAdmin==='function'&&isAdmin(req)))return output(res,403,page('Acesso restrito','<h1>Acesso restrito</h1><p><a href="/admin">Entre no painel</a> e volte para a curadoria.</p>',false,true),true,head);
-    if(!get&&(method!=='POST'||producer))return output(res,405,page('Método não permitido','<h1>Método não permitido</h1>',en,priv),priv,false,{'Allow':producer?'GET, HEAD':'GET, HEAD, POST'});
-    if(method==='POST'&&!same(req))return output(res,403,page('Envio não autorizado','<h1>Envio não autorizado</h1>',en,priv),priv);
+    if(!get&&(method!=='POST'||producer))return output(res,405,page(c.method,'<h1>'+esc(c.method)+'</h1>',locale,priv),priv,false,{'Allow':producer?'GET, HEAD':'GET, HEAD, POST'});
+    if(method==='POST'&&!same(req))return output(res,403,page(c.denied,'<h1>'+esc(c.denied)+'</h1>',locale,priv),priv);
     if(!pool)return output(res,503,priv?page('Indisponível','<h1>Curadoria temporariamente indisponível</h1>',false,true):
-      submitHTML(en,en?'Submissions are temporarily unavailable.':'Envios temporariamente indisponíveis.'),priv,head);
+      submitHTML(locale,c.unavailable),priv,head);
     try{
       if(priv){
         if(get){
           const filter=Object.hasOwn(statusLabel,url.searchParams.get('estado'))?url.searchParams.get('estado'):'pending';
           const notices={approve:'Ficha aprovada e publicada.',reject:'Ficha recusada.',unpublish:'Ficha ocultada do catálogo.'};
           const notice=Object.hasOwn(notices,url.searchParams.get('ok'))?notices[url.searchParams.get('ok')]:'';
-          await init();const rows=(await query(`SELECT w.id,w.kind,w.title,w.description,w.creator_name,w.work_url,w.ai_description,w.review_note,w.status,w.automated_review_consent,w.ai_review_state,w.ai_review_result,
+          await init();const rows=(await query(`SELECT w.id,w.kind,w.title,w.description,w.creator_name,w.work_url,w.ai_description,w.review_note,w.status,w.work_language,w.automated_review_consent,w.ai_review_state,w.ai_review_result,
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.work_key IS NOT NULL AND d.work_key=w.work_key AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_work,
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.title_key IS NOT NULL AND d.title_key=w.title_key AND d.kind=w.kind AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_title
             FROM ${TABLE} w WHERE w.status=$1 ORDER BY w.id DESC LIMIT 100`,[filter])).rows;
@@ -301,32 +293,32 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
       }
       const owner=accountId(typeof currentUser==='function'?await currentUser(req):null);
       if(!owner){
-        if(!producer&&get){res.writeHead(303,{'Location':producerPath(en)+'?enviar=1','Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
+        if(!producer&&get){res.writeHead(303,{'Location':loc.producer+'?enviar=1','Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
         const nonce=randomBytes(18).toString('base64');
-        return output(res,get?200:401,loginHtml(en,nonce,!producer||url.searchParams.get('enviar')==='1'),true,head,{},nonce);
+        return output(res,get?200:401,loginHtml(locale,nonce,!producer||url.searchParams.get('enviar')==='1'),true,head,{},nonce);
       }
       if(producer){
         await init();
-        const rows=(await query(`SELECT kind,title,description,status FROM ${TABLE} WHERE owner_id=$1::bigint ORDER BY id DESC LIMIT 100`,[owner])).rows;
-        return output(res,200,producerHtml(en,rows,rows.length>0&&url.searchParams.get('enviado')==='1'),true,head);
+        const rows=(await query(`SELECT kind,title,description,status,work_language FROM ${TABLE} WHERE owner_id=$1::bigint ORDER BY id DESC LIMIT 100`,[owner])).rows;
+        return output(res,200,producerHtml(locale,rows,rows.length>0&&url.searchParams.get('enviado')==='1'),true,head);
       }
-      if(get)return output(res,200,submitHTML(en),true,head);
-      if(limit(req))return output(res,429,submitHTML(en,en?'Too many attempts. Please try again later.':'Muitas tentativas. Tente de novo mais tarde.'),false,false,{'Retry-After':'900'});
+      if(get)return output(res,200,submitHTML(locale),true,head);
+      if(limit(req))return output(res,429,submitHTML(locale,c.rateLimit),false,false,{'Retry-After':'900'});
       const b=await body(req), item=validate(b);
-      if(!item)return output(res,400,submitHTML(en,en?'Check the required fields, public HTTPS link and declarations.':'Confira os campos obrigatórios, o link HTTPS público e as declarações.',b));
+      if(!item)return output(res,400,submitHTML(locale,c.fields,b));
       await init();
-      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent)
-        VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
-        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent]);
-      if(result.rowCount!==1)return output(res,409,submitHTML(en,en?'This link has already been submitted.':'Esse link já foi enviado.',b));
-      res.writeHead(303,{'Location':producerPath(en)+'?enviado=1','Cache-Control':'no-store'});return res.end();
+      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language)
+        VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
+        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language]);
+      if(result.rowCount!==1)return output(res,409,submitHTML(locale,c.duplicate,b));
+      res.writeHead(303,{'Location':loc.producer+'?enviado=1','Cache-Control':'no-store'});return res.end();
     }catch(error){
       if(error?.communityCode){const status=error.communityCode==='size'?413:error.communityCode==='type'?415:400;
         return output(res,status,priv?page('Envio inválido','<h1>Envio inválido</h1><a href="'+REVIEW+'">Voltar</a>',false,true):
-          submitHTML(en,en?'Could not read the form. Check the fields and try again.':'Não foi possível ler o formulário. Confira os campos e tente de novo.'),priv,head);}
+          submitHTML(locale,c.formError),priv,head);}
       console.error('Curadoria:',error?.code||error?.name||'erro');
       return output(res,503,priv?page('Indisponível','<h1>Curadoria temporariamente indisponível</h1>',false,true):
-        submitHTML(en,en?'Temporarily unavailable. Please try again later.':'Temporariamente indisponível. Tente novamente mais tarde.'),priv,head);
+        submitHTML(locale,c.retry),priv,head);
     }
   }
   communityAI.start({pool,init});

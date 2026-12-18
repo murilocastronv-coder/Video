@@ -14,5 +14,5 @@ assert.match(film,/href="https:\/\/muriloarts.art\/en\/catalog\/films"/);
 assert.match(film,/hreflang="pt-BR" href="https:\/\/muriloarts.art\/catalogo\/filmes"/);
 assert.match(film,/Films Made with AI/);
 assert.doesNotMatch(film,/id="musicas"/);
-assert.equal(byPath.size,8);
+assert.equal(byPath.size,16);
 console.log('Catalog PT/EN, entries, escaping, category isolation and SEO passed');
