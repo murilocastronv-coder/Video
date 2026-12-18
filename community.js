@@ -2,6 +2,7 @@
 
 const {createHmac,randomBytes,timingSafeEqual}=require('node:crypto');
 const {isIP}=require('node:net');
+const communityAI=require('./community_ai');
 const paths=/^\/(?:enviar|en\/submit|produtor|en\/producer|painel\/curadoria)$/;
 const REVIEW='/painel/curadoria';
 const producerPath=en=>en?'/en/producer':'/produtor';
@@ -34,7 +35,12 @@ ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS work_key text;
 CREATE INDEX IF NOT EXISTS sol_community_works_title_key ON ${TABLE} (title_key) WHERE title_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sol_community_works_work_key ON ${TABLE} (work_key) WHERE work_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sol_community_works_owner ON ${TABLE} (owner_id,id DESC);
-CREATE INDEX IF NOT EXISTS sol_community_works_status ON ${TABLE} (status, id DESC);`;
+ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS automated_review_consent boolean NOT NULL DEFAULT false;
+ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_state text NOT NULL DEFAULT 'queued';
+ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_result jsonb;
+ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_at timestamptz;
+ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_attempts integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS sol_community_works_status ON ${TABLE} (status, id DESC);` ;
 const rightsCopy='O envio não transfere sua obra. Se aprovada, a ficha só divulga o link informado.';
 const rightsCopyEN='You keep ownership. An approved listing only promotes the link you provide.';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -86,7 +92,7 @@ function validate(p){
   const kind=p.get('kind'),title=field(p.get('title'),2,100),description=field(p.get('description'),10,500,true),
     creatorName=field(p.get('creatorName'),2,80),url=workURL(p.get('url')),ai=field(p.get('ai'),15,700,true);
   if(!category(kind)||!title||!description||!creatorName||!url||!ai||p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes'||p.get('website'))return null;
-  return {kind,title,description,creatorName,url,ai};
+  return {kind,title,description,creatorName,url,ai,aiConsent:p.get('aiReviewConsent')==='yes'};
 }
 async function body(req){
   if(!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(String(req.headers['content-type']||'')))throw typedError('type');
@@ -155,6 +161,7 @@ function submitHTML(en,notice='',values){
     '<div class="hidden-field" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>'+
     '<label><input type="checkbox" name="madeWithAI" value="yes" required'+(values?.get('madeWithAI')==='yes'?' checked':'')+'>'+T('Confirmo que usei IA na criação desta obra.','I confirm I used AI to create this work.')+'</label>'+
     '<label><input type="checkbox" name="rights" value="yes" required'+(values?.get('rights')==='yes'?' checked':'')+'>'+T('Criei a obra ou tenho autorização para divulgar todo o conteúdo incluído nela.','I created the work or have permission to share all included material.')+'</label>'+
+    '<label><input type="checkbox" name="aiReviewConsent" value="yes"'+(values?.get('aiReviewConsent')==='yes'?' checked':'')+'>'+T('Aceito a triagem opcional pela OpenAI. Só o título, a categoria, a descrição, o domínio do link e o uso de IA declarado são enviados. A decisão de publicar continua na curadoria.','I agree to optional OpenAI screening. Only the title, category, description, link domain and declared AI use are sent. Editors still decide whether to publish.')+'</label>'+
     '<p class="hint">'+T(rightsCopy,rightsCopyEN)+'</p><button type="submit">'+T('Enviar para revisão','Submit for review')+'</button></form>')+'</div>',en);
 }
 const statusLabel={pending:'Pendente',approved:'Aprovada',rejected:'Recusada',unpublished:'Oculta'};
@@ -197,10 +204,16 @@ function reviewHtml(rows,token,filter,message=''){
       const url=workURL(row.work_url);const domain=url?new URL(url).hostname:'';
       const reviewControl=(row.status==='pending'||row.status==='unpublished');
       const current=String(row.status);
+      const ai=row.ai_review_result;
+      const aiLevels={sem_sinal_claro:'Sem sinal claro nos textos',revisao_necessaria:'Revisão necessária',risco_alto:'Sinais fortes de risco'};
+      const aiStatus=!row.automated_review_consent?'Sem autorização para análise automática.':!process.env.OPENAI_API_KEY||process.env.COMMUNITY_AI_ENABLED!=='true'?'Triagem de IA ainda não ativada.':row.ai_review_state==='error'?'A análise automática não terminou; faça a revisão manual.':'Aguardando triagem automática.';
+      const assessment=ai&&Object.hasOwn(aiLevels,ai.level)?
+        '<aside class="feedback notice"><strong>Triagem IA: '+esc(aiLevels[ai.level])+'</strong><p>'+esc(ai.summary)+'</p><p>O que conferir: '+esc(ai.check)+'</p><small>Avaliação de texto, não é prova de autoria nem aprovação.</small></aside>':
+        '<p class="hint">'+esc(aiStatus)+'</p>';
       const approval='<label><input type="checkbox" name="reviewed" value="yes">Conferi a obra, a declaração de IA e os direitos declarados.</label><button name="action" value="approve">Aprovar e publicar ficha</button>';
       return '<article class="item"><span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
         '<h2>'+esc(row.title)+'</h2><p>Criação: '+esc(row.creator_name)+'</p><p class="detail">'+esc(row.description)+'</p>'+
-        '<h3>Uso de IA declarado</h3><p class="detail">'+esc(row.ai_description)+'</p>'+
+        '<h3>Uso de IA declarado</h3><p class="detail">'+esc(row.ai_description)+'</p>'+assessment+
         (row.same_work||row.same_title?'<p class="feedback notice"><strong>Sinal de possível duplicidade.</strong> '+
           (row.same_work?'Outra conta enviou o mesmo identificador de obra. ':'')+
           (row.same_title?'Outra conta enviou um título equivalente nesta categoria. ':'')+
@@ -268,7 +281,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
           const filter=Object.hasOwn(statusLabel,url.searchParams.get('estado'))?url.searchParams.get('estado'):'pending';
           const notices={approve:'Ficha aprovada e publicada.',reject:'Ficha recusada.',unpublish:'Ficha ocultada do catálogo.'};
           const notice=Object.hasOwn(notices,url.searchParams.get('ok'))?notices[url.searchParams.get('ok')]:'';
-          await init();const rows=(await query(`SELECT w.id,w.kind,w.title,w.description,w.creator_name,w.work_url,w.ai_description,w.review_note,w.status,
+          await init();const rows=(await query(`SELECT w.id,w.kind,w.title,w.description,w.creator_name,w.work_url,w.ai_description,w.review_note,w.status,w.automated_review_consent,w.ai_review_state,w.ai_review_result,
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.work_key IS NOT NULL AND d.work_key=w.work_key AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_work,
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.title_key IS NOT NULL AND d.title_key=w.title_key AND d.kind=w.kind AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_title
             FROM ${TABLE} w WHERE w.status=$1 ORDER BY w.id DESC LIMIT 100`,[filter])).rows;
@@ -302,9 +315,9 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
       const b=await body(req), item=validate(b);
       if(!item)return output(res,400,submitHTML(en,en?'Check the required fields, public HTTPS link and declarations.':'Confira os campos obrigatórios, o link HTTPS público e as declarações.',b));
       await init();
-      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key)
-        VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
-        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url)]);
+      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent)
+        VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
+        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent]);
       if(result.rowCount!==1)return output(res,409,submitHTML(en,en?'This link has already been submitted.':'Esse link já foi enviado.',b));
       res.writeHead(303,{'Location':producerPath(en)+'?enviado=1','Cache-Control':'no-store'});return res.end();
     }catch(error){
@@ -316,6 +329,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
         submitHTML(en,en?'Temporarily unavailable. Please try again later.':'Temporariamente indisponível. Tente novamente mais tarde.'),priv,head);
     }
   }
+  communityAI.start({pool,init});
   return {paths,handle,approved};
 }
 module.exports=create;
