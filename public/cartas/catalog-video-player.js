@@ -8,7 +8,7 @@
  const buttons=()=>[...document.querySelectorAll('button[data-kind=series][data-player=video]')];
  function openPlayer(button,fresh){
   const p=button.dataset;
-  if(p.player!=='video'&&p.player!=='widget'&&p.player!=='audio')return;
+  if(p.player!=='video'&&p.player!=='widget'&&p.player!=='audio'&&p.player!=='game')return;
   document.dispatchEvent(new Event('catalog:video-opening'));
   if(fresh){
    trigger=button;
@@ -29,6 +29,7 @@
   }else{
    el=document.createElement('iframe');el.title=p.title;el.referrerPolicy='strict-origin-when-cross-origin';el.allow='encrypted-media; picture-in-picture; fullscreen';el.allowFullscreen=true;
    if(p.player==='widget')el.className='music-widget';
+   if(p.player==='game'){el.className='game-frame';el.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock');el.allow='fullscreen';}
   }
   el.src=p.source;frame.replaceChildren(el);
   if(!dialog.open)dialog.showModal();

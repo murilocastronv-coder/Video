@@ -41,17 +41,17 @@ function makeExperience({t,esc,label,loc,submit,game,displayed,workLanguage,loca
   };
   return `<section class="experience ${kind} ${art?'has-art':''}"><div class="experience-art" aria-hidden="true">${art?`<img src="${esc(art)}" alt="" width="1280" height="720" fetchpriority="high">`:`<div class="experience-icon"><span>${icons[kind]}</span></div>`}</div><div class="experience-copy"><p class="label">${label(kind)} <span> / </span> MURILO ARTS</p><h1>${esc(h)}</h1><p>${esc(descriptions[kind])}</p><div class="actions">${button(a,kind)}${items.length?`<a href="#${({game:'jogo',series:'series',film:'filmes',music:'musicas'})[kind]}" class="cta secondary">${t('Explorar','Explore','Explorer','Explorar')} ↓</a>`:`<a href="${submit}" class="cta secondary">${t('Enviar uma obra','Submit a work','Proposer une œuvre','Enviar una obra')} →</a>`}</div></div></section>`;
  };
- const musicRows=(items,card)=>{
+ const musicRows=(items,card,saveControl,dashboard)=>{
   const groups=[
    [t('Faixas do MNC Forja','MNC Forja tracks','Titres de MNC Forja','Pistas de MNC Forja'),tracks.filter(a=>a.creator==='MNC Forja')],
    [t('Trilha de Crônicas do Sol Partido','Chronicles of the Broken Sun soundtrack','Bande originale des Chroniques du Soleil Brisé','Banda sonora de Crónicas del Sol Partido'),tracks.filter(a=>a.creator!=='MNC Forja')]
   ];
   const other=items.filter(a=>a.player?.type!=='audio');
-  const groupHTML=groups.filter(([,a])=>a.length).map(([name,group],g)=>`<div class="track-group"><h3>${name}</h3><ol>${group.map((a,i)=>`<li id="${a.id}"><button type="button" class="track-row" aria-label="${esc(t('Ouvir','Listen','Écouter','Escuchar')+' · '+a.title)}" ${titleMeta(a)} data-artist="${esc(a.creator)}"><span class="track-number">${String(i+1).padStart(2,'0')}</span><span class="track-art type-${(i+g*3)%8}" aria-hidden="true">${g?'✦':'♫'}</span><span class="track-details"><strong>${esc(a.title)}</strong><small>${esc(a.creator)}</small></span><span class="track-play" aria-hidden="true">▶︎</span></button></li>`).join('')}</ol></div>`).join('');
+  const groupHTML=groups.filter(([,a])=>a.length).map(([name,group],g)=>`<div class="track-group"><h3>${name}</h3><ol>${group.map((a,i)=>`<li id="${a.id}"${dashboard?` data-library-entry="${a.key}"`:''}><button type="button" class="track-row" aria-label="${esc(t('Ouvir','Listen','Écouter','Escuchar')+' · '+a.title)}" ${titleMeta(a)} data-artist="${esc(a.creator)}"><span class="track-number">${String(i+1).padStart(2,'0')}</span><span class="track-art type-${(i+g*3)%8}" aria-hidden="true">${g?'✦':'♫'}</span><span class="track-details"><strong>${esc(a.title)}</strong><small>${esc(a.creator)}</small></span><span class="track-play" aria-hidden="true">▶︎</span></button>${saveControl(a)}</li>`).join('')}</ol></div>`).join('');
   return groupHTML+(other.length?`<div class="track-group"><h3>${t('Da comunidade','From the community','De la communauté','De la comunidad')}</h3><div class="gallery">${other.map(a=>card(a,'music')).join('')}</div></div>`:'');
  };
- const groups=(kind,items,card)=>{
-  if(kind==='music')return musicRows(items,card);
+ const groups=(kind,items,card,saveControl,dashboard)=>{
+  if(kind==='music')return musicRows(items,card,saveControl,dashboard);
   const regular=items.filter(native), community=items.filter(a=>a.community);
   if(kind!=='series')return `<div class="gallery ${kind}">${items.map(a=>card(a,kind)).join('')}</div>`;
   let own='';

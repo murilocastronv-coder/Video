@@ -3,6 +3,7 @@
 const {createHmac,randomBytes,timingSafeEqual}=require('node:crypto');
 const {isIP}=require('node:net');
 const communityAI=require('./community_ai');
+const notify=require('./studio_submission_notify');
 const {codes,locales,copy}=require('./community_locale');
 const paths=/^\/(?:enviar|en\/submit|fr\/proposer|es\/enviar|produtor|en\/producer|fr\/producteur|es\/productor|painel\/curadoria)$/;
 const REVIEW='/painel/curadoria';
@@ -155,11 +156,13 @@ function submitHTML(locale,notice='',values){
     '<label for="kind">'+E('category')+'</label>'+select(c.categories,'kind',c.chooseCategory)+
     '<label for="language">'+E('language')+'</label>'+select(c.languages,'language',c.chooseLanguage)+'<p class="hint">'+E('languageHint')+'</p>'+
     '<label for="creator">'+E('creator')+'</label><input id="creator" name="creatorName" minlength="2" maxlength="80" required value="'+pick('creatorName')+'">'+
-    '<label for="work-url">'+E('url')+'</label><input id="work-url" name="url" type="url" maxlength="500" required placeholder="https://" value="'+pick('url')+'">'+
+     '<label for="work-url">'+E('url')+'</label><input id="work-url" name="url" type="url" maxlength="500" required placeholder="https://" value="'+pick('url')+'">'+
+    '<p class="hint">'+({pt:'Jogos HTML5: para jogar dentro do Murilo Arts, cole o link de incorporação autorizado do itch.io (https://itch.io/embed-upload/…), não a página comercial.',en:'HTML5 games: use the authorized itch.io embed link (https://itch.io/embed-upload/…) to enable in-site play, not the storefront page.',fr:'Jeux HTML5 : utilisez le lien d’intégration autorisé itch.io (https://itch.io/embed-upload/…), plutôt que la page de vente.',es:'Juegos HTML5: usa el enlace autorizado de inserción de itch.io (https://itch.io/embed-upload/…), no el enlace a la tienda.'})[locale]+'</p>'+
     '<label for="description">'+E('description')+'</label><textarea id="description" name="description" minlength="10" maxlength="500" required>'+pick('description')+'</textarea>'+
     '<label for="ai">'+E('ai')+'</label><textarea id="ai" name="ai" minlength="15" maxlength="700" required>'+pick('ai')+'</textarea><p class="hint">'+E('aiHint')+'</p>'+
     '<div class="hidden-field" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>'+
-    checkbox('madeWithAI',c.confirmAI,true)+checkbox('rights',c.confirmRights,true)+checkbox('aiReviewConsent',c.aiConsent)+
+    checkbox('madeWithAI',c.confirmAI,true)+checkbox('rights',c.confirmRights,true)+
+    '<p class="hint"><a href="/regras-da-comunidade?lang='+locale+'">'+(locale==='pt'?'Ler regras da comunidade':locale==='fr'?'Lire le règlement':locale==='es'?'Leer las reglas de la comunidad':'Read community rules')+'</a></p>'+checkbox('aiReviewConsent',c.aiConsent)+
     '<p class="hint">'+E('rights')+'</p><button type="submit">'+E('submit')+'</button></form></div>',locale,true);
 }
 const statusLabel=copy.pt.statuses;
@@ -188,7 +191,7 @@ function producerHtml(locale,rows,sent){
 }
 function reviewHtml(rows,token,filter,message=''){
   const loc=f=>REVIEW+'?estado='+encodeURIComponent(f), approvedNote='Antes de aprovar: verifique se o link funciona sem login, a obra é da categoria certa, o uso de IA está descrito, há indicação razoável de direitos e a obra é adequada para publicação. Declaração do criador não é comprovação automática.';
-  return page('Curadoria IA','<nav><a href="/admin">← Painel</a><a href="/">Catálogo</a></nav><header><span class="over">Murilo Arts · Privado</span><h1>Curadoria IA</h1><p class="measure">'+approvedNote+'</p></header>'+
+  return page('Curadoria IA','<nav><a href="/admin">← Painel</a><a href="/">Catálogo</a><a href="/painel/comentarios">Comentários e denúncias</a></nav><header><span class="over">Murilo Arts · Privado</span><h1>Curadoria IA</h1><p class="measure">'+approvedNote+'</p></header>'+
     '<nav aria-label="Estados">'+Object.keys(statusLabel).map(s=>'<a href="'+loc(s)+'"'+(s===filter?' aria-current="page"':'')+'>'+statusLabel[s]+'</a>').join('')+'</nav>'+
     (message?'<p class="feedback notice" role="status">'+esc(message)+'</p>':'')+
     (rows.length?rows.map(row=>{
@@ -307,6 +310,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
       const b=await body(req), item=validate(b);
       if(!item)return output(res,400,submitHTML(locale,c.fields,b));
       await init();
+      await notifier.prepare().catch(()=>{});
       const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language)
         VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
         [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language]);
@@ -321,6 +325,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
         submitHTML(locale,c.retry),priv,head);
     }
   }
+  const notifier=notify.start({pool,init,mail:require('./correio')});
   communityAI.start({pool,init});
   return {paths,handle,approved};
 }
