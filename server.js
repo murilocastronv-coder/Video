@@ -94,7 +94,11 @@ for(const e of catalog)routes[e.slug]=['text/html; charset=utf-8',watchPage(e)];
 for(const[pt,ing]of i18n.ROTAS){const h=routes[pt][1],alt='<link rel="alternate" hreflang="pt-BR" href="'+base+pt+'"><link rel="alternate" hreflang="en" href="'+base+ing+'"><link rel="alternate" hreflang="x-default" href="'+base+pt+'">',bt=(u,l,n,r)=>'<a class="btn alt topo-l" href="'+u+'" hreflang="'+l+'" lang="'+l+'" aria-label="'+r+'" onclick="this.href=this.href.split(\'#\')[0]+location.hash">'+n+'</a>',poe=(x,b)=>x.replace('</head>',()=>alt+'</head>').replace('<!--idioma-->',()=>b);routes[pt]=['text/html; charset=utf-8',poe(h,bt(ing,'en','EN','Read in English'))];routes[ing]=['text/html; charset=utf-8',poe((ing==='/en'||ing===ep1EnPage)?ep1DubEN(i18n.html(soPt(h))):i18n.html(ing==='/en/game'?soPt(h):h),bt(pt,'pt-BR','PT','Ler em português'))]}
 const {renderCatalog,byPath,homeByPath,shopByPath,dashboardByPath}=require('./studio_catalog');
 const shopContent=require('./studio_shop').createShopContent(page);
-const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema});
+const {createMedia,UPLOAD}=require('./studio_media_upload');
+let mediaCatalog;
+const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema,media:()=>mediaCatalog});
+mediaCatalog=createMedia({pool:auth.pool,currentUser:auth.quem,isAdmin:admin.dono,ensureUsersSchema:auth.schema,ensureWorksSchema:community.init});
+
 const catalogDeps={pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,availableKeys:async()=>renderCatalog({indexOnly:true,approved:await community.approved()})};
 const savedCatalog=require('./studio_saved').createSaved(catalogDeps);
 const socialCatalog=require('./studio_social').createSocial({...catalogDeps,isAdmin:admin.dono});
@@ -133,6 +137,10 @@ if(req.method==='GET'||req.method==='HEAD'){
  const to=oldShop.get(path)||((wasStudio||homeByPath.has(path))&&url.searchParams.has('carta')?(res.en?'/en/shop':'/loja'):wasStudio?(res.en?'/en':'/'):null);
  if(to){res.writeHead(308,{Location:to+url.search,'Cache-Control':'no-store'});return res.end();}
 }
+if((path==='/excluir-conta'||path==='/en/delete-account')&&(req.method==='GET'||req.method==='HEAD')){
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"object-src 'none'; base-uri 'none'; frame-ancestors 'self'",'X-Content-Type-Options':'nosniff'});
+ return res.end(req.method==='HEAD'?undefined:require('./studio_account_deletion').deletionPage(path==='/en/delete-account'));
+}
 if(path==='/regras-da-comunidade'&&(req.method==='GET'||req.method==='HEAD')){
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"object-src 'none'; base-uri 'none'; frame-ancestors 'self'",'X-Content-Type-Options':'nosniff'});
  return res.end(req.method==='HEAD'?undefined:require('./studio_rules').rules(url.searchParams.get('lang')));
@@ -151,6 +159,7 @@ if(path==='/painel/comentarios'&&(req.method==='GET'||req.method==='HEAD')){
   aperta('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moderação de comentários | Murilo Arts</title><link rel="stylesheet" href="/cartas/catalog-social.css?v=1"><style>body{font:16px/1.5 system-ui;background:#17141d;color:white;max-width:720px;margin:25px auto;padding:16px}a{color:#ffbabb}li{padding:9px 0}li span{margin-right:8px}button{cursor:pointer}</style><nav><a href="/painel/curadoria">← Curadoria</a></nav><h1>Moderação de comentários</h1><p>Abra uma obra para aprovar comentários pendentes ou analisar denúncias. Depois recarregue para atualizar a fila.</p>'+(list?'<ul>'+list+'</ul>':'<p>Nenhum comentário pendente ou denunciado.</p>')+'<script src="/cartas/catalog-social.js?v=1" defer></script></html>',req,res);
  }).catch(()=>{res.statusCode=503;res.end('Moderação temporariamente indisponível.');});
 }
+if(path===UPLOAD||path.startsWith('/midia/'))return mediaCatalog.handle(req,res,url);
 if(path==='/api/catalogo/lista')return savedCatalog.handle(req,res);
 if(path==='/api/catalogo/social')return socialCatalog.handle(req,res,url);
 if(homeByPath.has(path)||byPath.has(path)||shopByPath.has(path)||dashboardByPath.has(path)){
@@ -176,7 +185,7 @@ if(homeByPath.has(path)||byPath.has(path)||shopByPath.has(path)||dashboardByPath
 }
 if((path==='/privacidade'||path==='/en/privacy')&&(req.method==='GET'||req.method==='HEAD')){
  const lang=path==='/en/privacy';
- const more=lang?'<h2>Personal library and community</h2><p>Saved works, account details and blocks are private. Public discussions show approved comment text without publishing your name or email. Reaction totals are public. Use the discussion to report or block and the account controls to sign out or delete your account.</p><p><a href="/regras-da-comunidade?lang=en">Community rules</a> · <a href="/en/shop#conta">Account controls</a></p>':'<h2>Biblioteca pessoal e comunidade</h2><p>As obras salvas, os dados da conta e os bloqueios são privados. As discussões públicas mostram o texto dos comentários aprovados, sem publicar nome ou e-mail. Os totais de reações são públicos. Use a discussão para denunciar ou bloquear e a área da conta para sair ou excluir o cadastro.</p><p><a href="/regras-da-comunidade">Regras da comunidade</a> · <a href="/loja#conta">Gerenciar conta</a></p>';
+ const more=lang?'<h2>Personal library and community</h2><p>Saved works, account details and blocks are private. Public discussions show approved comment text without publishing your name or email. Reaction totals are public. Use the discussion to report or block and the account controls to sign out or delete your account.</p><p><a href="/regras-da-comunidade?lang=en">Community rules</a> · <a href="/en/delete-account">Delete account</a></p>':'<h2>Biblioteca pessoal e comunidade</h2><p>As obras salvas, os dados da conta e os bloqueios são privados. As discussões públicas mostram o texto dos comentários aprovados, sem publicar nome ou e-mail. Os totais de reações são públicos. Use a discussão para denunciar ou bloquear e a área da conta para sair ou excluir o cadastro.</p><p><a href="/regras-da-comunidade">Regras da comunidade</a> · <a href="/excluir-conta">Excluir conta</a></p>';
  res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
  return req.method==='HEAD'?res.end():aperta(routes[path][1].replace('</body>',more+'</body>'),req,res);
 }

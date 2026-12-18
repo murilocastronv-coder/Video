@@ -24,7 +24,7 @@
  const selector='button[data-player="audio"]';
  function track(button){
   const {source,title,artist}=button.dataset;
-  if(!/^\/cartas\/[a-z\d][a-z\d-]*\.mp3$/i.test(source||'')||!title)return null;
+  if(!/^(?:\/cartas\/[a-z\d][a-z\d-]*\.mp3|\/midia\/[a-f0-9]{32})$/i.test(source||'')||!title)return null;
   return {source,title,artist:artist||''};
  }
  function queue(){

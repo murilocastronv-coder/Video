@@ -143,12 +143,14 @@ function localizedNav(locale,target){
     codes.filter(k=>k!==locale).map(k=>'<a href="'+locales[k][target]+'" hreflang="'+locales[k].tag+'" lang="'+locales[k].tag+'">'+esc(locales[k].name)+'</a>').join('')+
     (target==='submit'?'<a href="'+loc.producer+'">'+esc(c.producer)+'</a>':'')+'</nav>';
 }
-function submitHTML(locale,notice='',values){
+function submitHTML(locale,notice='',values,uploadNonce=null){
   const c=copy[locale], loc=locales[locale], E=k=>esc(c[k]), pick=id=>esc(values?.get(id)||'');
   const select=(options,name,choose)=>'<select id="'+name+'" name="'+name+'" required><option value="">'+esc(choose)+'</option>'+
     Object.entries(options).map(([k,label])=>'<option value="'+k+'"'+(values?.get(name)===k?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select>';
   const checkbox=(name,text,required=false)=>'<label><input type="checkbox" name="'+name+'" value="yes"'+(required?' required':'')+
     (values?.get(name)==='yes'?' checked':'')+'>'+esc(text)+'</label>';
+  const uploadCopy={pt:['Enviar arquivo privado','Enviar para revisão','MP3 até 20 MB. MP4 ou WebM até 100 MB. O arquivo fica privado até a aprovação.'],en:['Upload a private file','Upload for review','MP3 up to 20 MB. MP4 or WebM up to 100 MB. Files stay private until approved.'],fr:['Envoyer un fichier privé','Envoyer pour validation','MP3 jusqu’à 20 Mo. MP4 ou WebM jusqu’à 100 Mo. Les fichiers restent privés avant validation.'],es:['Subir un archivo privado','Subir para revisión','MP3 hasta 20 MB. MP4 o WebM hasta 100 MB. Los archivos son privados hasta su aprobación.']}[locale];
+  const upload=uploadNonce?'<div id="community-upload" hidden><label for="community-file">'+uploadCopy[0]+'</label><input id="community-file" type="file" accept="audio/mpeg,video/mp4,video/webm"><p class="hint">'+uploadCopy[2]+'</p><button id="community-upload-button" class="secondary" type="button">'+uploadCopy[1]+'</button><p id="community-upload-status" role="status"></p><a id="community-upload-preview" target="_blank" rel="noopener" hidden></a></div><script src="/cartas/producer-upload.js?v=1" nonce="'+uploadNonce+'" defer></script>':'';
   return page(c.submitTitle,'<div class="measure">'+localizedNav(locale,'submit')+
     '<header><span class="over">Murilo Arts · '+E('community')+'</span><h1>'+E('submitTitle')+'</h1><p>'+E('submitIntro')+'</p></header>'+
     (notice?'<p class="feedback notice" role="status">'+esc(notice)+'</p>':'')+
@@ -158,7 +160,7 @@ function submitHTML(locale,notice='',values){
     '<label for="creator">'+E('creator')+'</label><input id="creator" name="creatorName" minlength="2" maxlength="80" required value="'+pick('creatorName')+'">'+
      '<label for="work-url">'+E('url')+'</label><input id="work-url" name="url" type="url" maxlength="500" required placeholder="https://" value="'+pick('url')+'">'+
     '<p class="hint">'+({pt:'Jogos HTML5: para jogar dentro do Murilo Arts, cole o link de incorporação autorizado do itch.io (https://itch.io/embed-upload/…), não a página comercial.',en:'HTML5 games: use the authorized itch.io embed link (https://itch.io/embed-upload/…) to enable in-site play, not the storefront page.',fr:'Jeux HTML5 : utilisez le lien d’intégration autorisé itch.io (https://itch.io/embed-upload/…), plutôt que la page de vente.',es:'Juegos HTML5: usa el enlace autorizado de inserción de itch.io (https://itch.io/embed-upload/…), no el enlace a la tienda.'})[locale]+'</p>'+
-    '<label for="description">'+E('description')+'</label><textarea id="description" name="description" minlength="10" maxlength="500" required>'+pick('description')+'</textarea>'+
+    upload+'<label for="description">'+E('description')+'</label><textarea id="description" name="description" minlength="10" maxlength="500" required>'+pick('description')+'</textarea>'+
     '<label for="ai">'+E('ai')+'</label><textarea id="ai" name="ai" minlength="15" maxlength="700" required>'+pick('ai')+'</textarea><p class="hint">'+E('aiHint')+'</p>'+
     '<div class="hidden-field" aria-hidden="true"><label>Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>'+
     checkbox('madeWithAI',c.confirmAI,true)+checkbox('rights',c.confirmRights,true)+
@@ -195,7 +197,8 @@ function reviewHtml(rows,token,filter,message=''){
     '<nav aria-label="Estados">'+Object.keys(statusLabel).map(s=>'<a href="'+loc(s)+'"'+(s===filter?' aria-current="page"':'')+'>'+statusLabel[s]+'</a>').join('')+'</nav>'+
     (message?'<p class="feedback notice" role="status">'+esc(message)+'</p>':'')+
     (rows.length?rows.map(row=>{
-      const url=workURL(row.work_url);const domain=url?new URL(url).hostname:'';
+      const url=workURL(row.work_url);const domain=url?new URL(url).hostname:'';const localPreview=url&&/^https:\/\/muriloarts\.art\/midia\/[a-f0-9]{32}$/.test(url)?url.replace('/midia/','/midia/previa/'):null;
+      const previewLink=localPreview?'<p><a href="'+esc(localPreview)+'" target="_blank" rel="noopener noreferrer">Abrir prévia privada</a></p>':'';
       const reviewControl=(row.status==='pending'||row.status==='unpublished');
       const current=String(row.status);
       const ai=row.ai_review_result;
@@ -205,7 +208,7 @@ function reviewHtml(rows,token,filter,message=''){
         '<aside class="feedback notice"><strong>Triagem IA: '+esc(aiLevels[ai.level])+'</strong><p>'+esc(ai.summary)+'</p><p>O que conferir: '+esc(ai.check)+'</p><small>Avaliação de texto, não é prova de autoria nem aprovação.</small></aside>':
         '<p class="hint">'+esc(aiStatus)+'</p>';
       const approval='<label><input type="checkbox" name="reviewed" value="yes">Conferi a obra, a declaração de IA e os direitos declarados.</label><button name="action" value="approve">Aprovar e publicar ficha</button>';
-      return '<article class="item"><span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
+      return '<article class="item">'+previewLink+'<span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
         '<h2>'+esc(row.title)+'</h2><p>Criação: '+esc(row.creator_name)+' · Idioma da obra: '+esc(Object.hasOwn(copy.pt.languages,row.work_language)?copy.pt.languages[row.work_language]:copy.pt.unspecified)+'</p><p class="detail">'+esc(row.description)+'</p>'+
         '<h3>Uso de IA declarado</h3><p class="detail">'+esc(row.ai_description)+'</p>'+assessment+
         (row.same_work||row.same_title?'<p class="feedback notice"><strong>Sinal de possível duplicidade.</strong> '+
@@ -225,7 +228,7 @@ const publicRow=r=>{const url=workURL(r.work_url);return category(r.kind)&&url&&
   {kind:r.kind,title:r.title,description:r.description,url,creatorName:r.creator_name,language:validLanguage(r.work_language)?r.work_language:null}:null;};
 const transitions={approve:['approved','pending','unpublished'],reject:['rejected','pending','unpublished'],unpublish:['unpublished','approved']};
 
-function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muriloarts.art',approvedTimeoutMs=1500}={}){
+function create({pool,isAdmin,currentUser,ensureUsersSchema,media,origin='https://muriloarts.art',approvedTimeoutMs=1500}={}){
   const trustedOrigin=new URL(origin).origin;
   const csrfKey=randomBytes(32);
   const windowSize=15*60*1000;
@@ -305,16 +308,23 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
         const rows=(await query(`SELECT kind,title,description,status,work_language FROM ${TABLE} WHERE owner_id=$1::bigint ORDER BY id DESC LIMIT 100`,[owner])).rows;
         return output(res,200,producerHtml(locale,rows,rows.length>0&&url.searchParams.get('enviado')==='1'),true,head);
       }
-      if(get)return output(res,200,submitHTML(locale),true,head);
-      if(limit(req))return output(res,429,submitHTML(locale,c.rateLimit),false,false,{'Retry-After':'900'});
+      const showSubmit=(status=200,notice='',values,headers={})=>{
+        const nonce=media?.()?.enabled?randomBytes(18).toString('base64'):null;
+        return output(res,status,submitHTML(locale,notice,values,nonce),true,head,headers,nonce);
+      };
+      if(get)return showSubmit();
+      if(limit(req))return showSubmit(429,c.rateLimit,null,{'Retry-After':'900'});
       const b=await body(req), item=validate(b);
-      if(!item)return output(res,400,submitHTML(locale,c.fields,b));
+      if(!item)return showSubmit(400,c.fields,b);
       await init();
+      const hostMedia=media?.();
+      if(hostMedia?.isLocalURL(item.url)&&!(await hostMedia.owns(owner,item.url,item.kind)))return showSubmit(400,c.fields,b);
+
       await notifier.prepare().catch(()=>{});
       const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language)
         VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
         [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language]);
-      if(result.rowCount!==1)return output(res,409,submitHTML(locale,c.duplicate,b));
+      if(result.rowCount!==1)return showSubmit(409,c.duplicate,b);
       res.writeHead(303,{'Location':loc.producer+'?enviado=1','Cache-Control':'no-store'});return res.end();
     }catch(error){
       if(error?.communityCode){const status=error.communityCode==='size'?413:error.communityCode==='type'?415:400;
@@ -327,6 +337,6 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,origin='https://muri
   }
   const notifier=notify.start({pool,init,mail:require('./correio')});
   communityAI.start({pool,init});
-  return {paths,handle,approved};
+  return {paths,handle,approved,init};
 }
 module.exports=create;

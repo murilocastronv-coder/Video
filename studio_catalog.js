@@ -30,6 +30,10 @@ function embeddedPlayer(value,kind){
  try{
   const u=new URL(String(value));
   if(u.protocol!=='https:'||u.port||u.username||u.password)return null;
+  if(u.origin===base&&/^\/midia\/[a-f0-9]{32}$/.test(u.pathname)&&!u.search&&!u.hash){
+   if(kind==='music')return {type:'audio',src:u.pathname};
+   if(kind==='series'||kind==='film')return {type:'native-video',src:u.pathname};
+  }
   if(kind==='game')return u.hostname==='itch.io'&&/^\/embed-upload\/\d{1,15}\/?$/.test(u.pathname)?{type:'game',src:'https://itch.io'+u.pathname}:null;
   if(!['series','film','music'].includes(kind))return null;
   let id;
