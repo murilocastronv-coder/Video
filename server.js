@@ -97,15 +97,17 @@ const {renderCatalog,byPath,homeByPath,shopByPath,dashboardByPath}=require('./st
 const shopContent=require('./studio_shop').createShopContent(page);
 const {createMedia,UPLOAD}=require('./studio_media_upload');
 const {createGameUploads,UPLOAD:GAME_UPLOAD,ENTRY:GAME_ENTRY}=require('./studio_game_upload');
-let mediaCatalog,gameCatalog;
+const coverSetup=require('./studio_video_covers');
+let mediaCatalog,gameCatalog,videoCovers;
 const videoRelations=require('./video_relationships').createRelationships({pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,isAdmin:admin.dono});
-const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema,media:()=>mediaCatalog,games:()=>gameCatalog,authorPublicKey:videoRelations.authorPublicKey,authorIdentity:videoRelations.identity});
+const community=require('./community')({pool:require('./loja').pool,isAdmin:admin.dono,currentUser:auth.quem,ensureUsersSchema:auth.schema,media:()=>mediaCatalog,games:()=>gameCatalog,covers:()=>videoCovers,authorPublicKey:videoRelations.authorPublicKey,authorIdentity:videoRelations.identity});
 const {renderVideoFeed}=require('./studio_video_feed');
 const {region:videoRegion}=require('./video_regions');
 const {catalogVideos,paths:videoPaths}=require('./video_series_data');
 const videoLocaleByPath=new Map(Object.entries(videoPaths).map(([locale,route])=>[route,locale]));
 const publicVideos=async(locale)=>catalogVideos(await community.approvedVideos(),locale);
 mediaCatalog=createMedia({pool:auth.pool,currentUser:auth.quem,isAdmin:admin.dono,ensureUsersSchema:auth.schema,ensureWorksSchema:community.init});
+videoCovers=coverSetup.create({pool:auth.pool,currentUser:auth.quem,isAdmin:admin.dono,ensureWorksSchema:community.init});
 gameCatalog=createGameUploads({pool:auth.pool,currentUser:auth.quem,isAdmin:admin.dono,ensureUsersSchema:auth.schema,ensureWorksSchema:community.init});
 
 const catalogDeps={pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,availableKeys:async()=>renderCatalog({indexOnly:true,approved:await community.approved()})};
@@ -251,6 +253,7 @@ if(videoLocaleByPath.has(path)){
    aperta(renderVideoFeed({locale,mode,posts:ordered,featuredKey:target?.socialKey,profileKey:selectedProfile,tab,profile,profilePosts,signedIn,search,region,incoming,connectionsEnabled:videoRelations.enabled}),req,res);
  }).catch(e=>{console.error('Video feed:',e.code||e.name);if(!res.headersSent)res.statusCode=503;res.end();});
 }
+if(path===coverSetup.UPLOAD||coverSetup.ENTRY.test(path))return videoCovers.handle(req,res,url);
 if(path===GAME_UPLOAD||GAME_ENTRY.test(path))return gameCatalog.handle(req,res,url);
 if(path===UPLOAD||path.startsWith('/midia/'))return mediaCatalog.handle(req,res,url);
 if(path==='/api/catalogo/lista')return savedCatalog.handle(req,res);

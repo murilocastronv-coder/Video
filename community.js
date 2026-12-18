@@ -6,6 +6,8 @@ const communityAI=require('./community_ai');
 const notify=require('./studio_submission_notify');
 const {codes,locales,copy}=require('./community_locale');
 const {region,regionChoices}=require('./video_regions');
+const {quickSubmit}=require('./studio_video_submit');
+const coverSetup=require('./studio_video_covers');
 const paths=/^\/(?:enviar|en\/submit|fr\/proposer|es\/enviar|produtor|en\/producer|fr\/producteur|es\/productor|painel\/curadoria)$/;
 const REVIEW='/painel/curadoria';
 const legacyKinds=['game','series','film','music'];
@@ -54,7 +56,7 @@ ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_state text NOT NULL DEFA
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_result jsonb;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_review_at timestamptz;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ai_attempts integer NOT NULL DEFAULT 0;
-CREATE INDEX IF NOT EXISTS sol_community_works_status ON ${TABLE} (status, id DESC);` ;
+CREATE INDEX IF NOT EXISTS sol_community_works_status ON ${TABLE} (status, id DESC);`+coverSetup.schema;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const typedError=(code)=>Object.assign(new Error(code),{communityCode:code});
 const category=k=>kinds.includes(k);
@@ -115,12 +117,14 @@ function field(value,min,max,multiline=false){
   if(!multiline&&/[\n\t]/.test(v))return null;
   return v;
 }
-function validate(p){
-  const kind=p.get('kind'),language=p.get('language'),title=field(p.get('title'),2,100),description=field(p.get('description'),10,500,true),
-    creatorName=field(p.get('creatorName'),2,80),url=workURL(p.get('url')),ai=field(p.get('ai'),15,700,true);
-  if(!category(kind)||!validLanguage(language)||!title||!description||!creatorName||!url||!ai||p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes'||p.get('website'))return null;
+function validate(p,simpleKind=null,alias=null){
+  const kind=simpleKind||p.get('kind'),language=p.get('language'),title=field(p.get('title'),2,100),description=field(p.get('description'),10,500,true),
+    creatorName=simpleKind?alias:field(p.get('creatorName'),2,80),url=workURL(p.get('url')),ai=simpleKind?'Criador declarou uso de IA e aceitou as regras ao enviar o vídeo.':field(p.get('ai'),15,700,true);
+  if(!category(kind)||!validLanguage(language)||!title||!description||!creatorName||!url||!ai||(simpleKind?p.get('confirm')!=='yes':p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes')||p.get('website'))return null;
   if(p.get('videoRegion')&&!region(p.get('videoRegion')))return null;
-  return {kind,title,description,creatorName,url,ai,language,region:isVideo(kind)?region(p.get('videoRegion')):null,aiConsent:p.get('aiReviewConsent')==='yes'};
+  const cover=simpleKind?(p.get('cover')||null):null;
+  if(cover&&!/^[a-f0-9]{32}$/.test(cover))return null;
+  return {kind,title,description,creatorName,url,ai,language,cover,region:isVideo(kind)?region(p.get('videoRegion')):null,aiConsent:p.get('aiReviewConsent')==='yes'};
 }
 async function body(req){
   if(!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(String(req.headers['content-type']||'')))throw typedError('type');
@@ -162,7 +166,7 @@ function page(title,content,locale='pt',privatePage=false){
 function output(res,status,html,privatePage=false,head=false,headers={},nonce=null){
   res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
     'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
-    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"+(nonce?" ; script-src 'nonce-"+nonce+"'; connect-src 'self'":""),
+    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"+(nonce?" ; script-src 'nonce-"+nonce+"'; connect-src 'self'; img-src 'self' blob:":""),
     ...(privatePage?{'X-Robots-Tag':'noindex,nofollow'}:{}),...headers});
   res.end(head?undefined:html);
 }
@@ -188,6 +192,7 @@ function submitHTML(locale,notice='',values,uploadNonce=null,uploadCapabilities=
   return page(c.submitTitle,'<div class="measure">'+localizedNav(locale,'submit')+
     '<header><span class="over">Murilo Arts · '+E('community')+'</span><h1>'+E('submitTitle')+'</h1><p>'+E('submitIntro')+'</p></header>'+
     (notice?'<p class="feedback notice" role="status">'+esc(notice)+'</p>':'')+
+    '<p><a href="'+loc.submit+'?tipo=short">'+esc(c.categories.short)+'</a> · <a href="'+loc.submit+'?tipo=long">'+esc(c.categories.long)+'</a></p>'+
     '<form method="post" action="'+loc.submit+'"><label for="work-title">'+E('title')+'</label><input id="work-title" name="title" minlength="2" maxlength="100" required value="'+pick('title')+'">'+
     '<label for="kind">'+E('category')+'</label>'+select(c.categories,'kind',c.chooseCategory)+
     '<label for="language">'+E('language')+'</label>'+select(c.languages,'language',c.chooseLanguage)+'<p class="hint">'+E('languageHint')+'</p>'+regionField+
@@ -232,6 +237,7 @@ function reviewHtml(rows,token,filter,message=''){
     (message?'<p class="feedback notice" role="status">'+esc(message)+'</p>':'')+
     (rows.length?rows.map(row=>{
       const url=workURL(row.work_url);const domain=url?new URL(url).hostname:'';const localMedia=url&&/^https:\/\/muriloarts\.art\/(midia|jogo-publicado)\/[a-f0-9]{32}$/.exec(url);const localPreview=localMedia?url.replace('/'+localMedia[1]+'/','/'+localMedia[1]+'/previa/'):null;
+      const coverLink=row.cover_id&&/^[a-f0-9]{32}$/.test(row.cover_id)?'<p><a href="/capa-video/'+row.cover_id+'" target="_blank" rel="noopener noreferrer">Abrir capa privada</a></p>':'';
       const previewLink=localPreview?'<p><a href="'+esc(localPreview)+'" target="_blank" rel="noopener noreferrer">Abrir prévia privada</a></p>':'';
       const reviewControl=(row.status==='pending'||row.status==='unpublished');
       const current=String(row.status);
@@ -242,7 +248,7 @@ function reviewHtml(rows,token,filter,message=''){
         '<aside class="feedback notice"><strong>Triagem IA: '+esc(aiLevels[ai.level])+'</strong><p>'+esc(ai.summary)+'</p><p>O que conferir: '+esc(ai.check)+'</p><small>Avaliação de texto, não é prova de autoria nem aprovação.</small></aside>':
         '<p class="hint">'+esc(aiStatus)+'</p>';
       const approval=(isVideo(row.kind)?'<p class="hint">Confirme também que o vídeo está na categoria certa e, no YouTube, permite reprodução incorporada.</p>':'')+'<label><input type="checkbox" name="reviewed" value="yes">Conferi a obra, a declaração de IA e os direitos declarados.</label><button name="action" value="approve">Aprovar e publicar ficha</button>';
-      return '<article class="item">'+previewLink+'<span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
+      return '<article class="item">'+previewLink+coverLink+'<span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
         '<h2>'+esc(row.title)+'</h2><p>Criação: '+esc(row.creator_name)+' · Idioma da obra: '+esc(Object.hasOwn(copy.pt.languages,row.work_language)?copy.pt.languages[row.work_language]:copy.pt.unspecified)+'</p><p class="detail">'+esc(row.description)+'</p>'+
         (row.same_native_media?'<p class="feedback notice"><strong>Arquivo idêntico em outra ficha.</strong> Confira a autoria e o contexto antes de decidir.</p>':'')+
         '<h3>Uso de IA declarado</h3><p class="detail">'+esc(row.ai_description)+'</p>'+assessment+
@@ -263,7 +269,7 @@ const publicRow=r=>{const url=workURL(r.work_url);return category(r.kind)&&url&&
   {kind:r.kind,title:r.title,description:r.description,url,creatorName:r.creator_name,language:validLanguage(r.work_language)?r.work_language:null}:null;};
 const transitions={approve:['approved','pending','unpublished'],reject:['rejected','pending','unpublished'],unpublish:['unpublished','approved']};
 
-function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPublicKey,authorIdentity,origin='https://muriloarts.art',approvedTimeoutMs=1500}={}){
+function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,authorPublicKey,authorIdentity,origin='https://muriloarts.art',approvedTimeoutMs=1500}={}){
   const trustedOrigin=new URL(origin).origin;
   const csrfKey=randomBytes(32);
   const windowSize=15*60*1000;
@@ -302,7 +308,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
     if(!pool)return [];
     try{
       await init();
-      const {rows}=await query(`SELECT id,kind,title,description,work_url,creator_name,work_language,video_region,published_at,owner_id FROM ${TABLE}
+      const {rows}=await query(`SELECT id,kind,title,description,work_url,creator_name,work_language,video_region,cover_id,published_at,owner_id FROM ${TABLE}
         WHERE kind IN ('short','long') AND status='approved' AND ai_confirmed AND rights_confirmed AND published_at IS NOT NULL AND owner_id IS NOT NULL
         ORDER BY published_at DESC,id DESC LIMIT 100`);
       const result=[],keys=new Map();
@@ -327,7 +333,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
         const key=await keyFor(row.owner_id);
         result.push({id,kind:row.kind,title:validated.title,description:validated.description,creatorName:validated.creatorName,
           authorPublicKey:key,
-          language:validated.language,region:region(row.video_region),publishedAt:publishedAt.toISOString(),playback});
+          language:validated.language,region:region(row.video_region),coverId:typeof row.cover_id==='string'&&/^[a-f0-9]{32}$/.test(row.cover_id)?row.cover_id:null,publishedAt:publishedAt.toISOString(),playback});
       }
       return result;
     }catch(error){console.error('Curadoria vídeos:',error?.code||error?.name||'erro');return []}
@@ -349,7 +355,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
           const filter=Object.hasOwn(statusLabel,url.searchParams.get('estado'))?url.searchParams.get('estado'):'pending';
           const notices={approve:'Ficha aprovada e publicada.',reject:'Ficha recusada.',unpublish:'Ficha ocultada do catálogo.'};
           const notice=Object.hasOwn(notices,url.searchParams.get('ok'))?notices[url.searchParams.get('ok')]:'';
-          await init();const rows=(await query(`SELECT w.id,w.kind,w.title,w.description,w.creator_name,w.work_url,w.ai_description,w.review_note,w.status,w.work_language,w.automated_review_consent,w.ai_review_state,w.ai_review_result,
+          await init();const rows=(await query(`SELECT w.id,w.kind,w.title,w.description,w.creator_name,w.work_url,w.ai_description,w.review_note,w.status,w.work_language,w.cover_id,w.automated_review_consent,w.ai_review_state,w.ai_review_result,
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.work_key IS NOT NULL AND d.work_key=w.work_key AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_work,
             EXISTS(SELECT 1 FROM ${TABLE} d WHERE w.title_key IS NOT NULL AND d.title_key=w.title_key AND d.kind=w.kind AND d.id<>w.id AND d.owner_id IS DISTINCT FROM w.owner_id) AS same_title
             FROM ${TABLE} w WHERE w.status=$1 ORDER BY w.id DESC LIMIT 100`,[filter])).rows;
@@ -390,12 +396,17 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
       }
       const showSubmit=(status=200,notice='',values,headers={})=>{
         const capabilities={media:media?.()?.enabled===true,games:games?.()?.enabled===true};
-        const nonce=(capabilities.media||capabilities.games)?randomBytes(18).toString('base64'):null;
+        const nonce=(videoKind||capabilities.media||capabilities.games)?randomBytes(18).toString('base64'):null;
+        if(videoKind)return output(res,status,quickSubmit({locale,kind:videoKind,loc,c,notice,values,nonce,caps:capabilities,page,esc}),true,head,headers,nonce);
         return output(res,status,submitHTML(locale,notice,values,nonce,capabilities),true,head,headers,nonce);
       };
       if(get)return showSubmit(200,'',videoKind?new URLSearchParams({kind:videoKind,language:locale}):undefined);
       if(limit(req))return showSubmit(429,c.rateLimit,null,{'Retry-After':'900'});
-      const b=await body(req), item=validate(b);
+      const b=await body(req);
+      const alias=videoKind?await authorPublicKey?.(owner):null;
+      const creator={pt:'Criador',en:'Creator',fr:'Créateur',es:'Creador'}[locale];
+      const nick=typeof alias==='string'&&/^[a-f0-9]{32}$/.test(alias)?creator+' '+alias.slice(0,8).toUpperCase():creator;
+      const item=validate(b,videoKind,nick);
       if(!item)return showSubmit(400,c.fields,b);
       await init();
       const hostMedia=media?.();
@@ -408,14 +419,18 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,authorPu
       const hostGames=games?.();
       if(hostGames?.isLocalURL(item.url)&&!(await hostGames.owns(owner,item.url,item.kind)))return showSubmit(400,c.fields,b);
 
+      if(item.cover&&!(await covers?.()?.owns(item.cover,owner)))return showSubmit(400,c.fields,b);
       await notifier.prepare().catch(()=>{});
-      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language,video_region)
-        VALUES ($1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11,$12) ON CONFLICT (work_url) DO NOTHING RETURNING id`,
-        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language,item.region]);
+      const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language,video_region,cover_id)
+        SELECT $1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11,$12,$13
+        WHERE $13::varchar IS NULL OR EXISTS (SELECT 1 FROM sol_video_covers WHERE id=$13 AND owner_id=$7)
+        ON CONFLICT DO NOTHING RETURNING id`,
+        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language,item.region,item.cover]);
       if(result.rowCount!==1)return showSubmit(409,c.duplicate,b);
       res.writeHead(303,{'Location':loc.producer+'?enviado=1','Cache-Control':'no-store'});return res.end();
     }catch(error){
       if(error?.communityCode){const status=error.communityCode==='size'?413:error.communityCode==='type'?415:400;
+        if(!priv&&videoKind){const nonce=randomBytes(18).toString('base64');return output(res,status,quickSubmit({locale,kind:videoKind,loc,c,notice:c.formError,nonce,caps:{media:media?.()?.enabled===true},page,esc}),true,head,{},nonce);}
         return output(res,status,priv?page('Envio inválido','<h1>Envio inválido</h1><a href="'+REVIEW+'">Voltar</a>',false,true):
           submitHTML(locale,c.formError),priv,head);}
       console.error('Curadoria:',error?.code||error?.name||'erro');

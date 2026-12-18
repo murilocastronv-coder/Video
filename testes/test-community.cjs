@@ -114,3 +114,30 @@ test('fails closed without database or admin callback',async()=>{
   await app.handle({method:'GET',headers:{}},reply,new URL('/painel/curadoria',origin));assert.equal(reply.code,403);
   await app.handle({method:'GET',headers:{}},reply,new URL('/enviar',origin));assert.equal(reply.code,503);
 });
+test('quick video form and submission are short, retain login intent, and require owned thumbnails',async t=>{
+  const pool=fakeDB();
+  const cover='9'.repeat(32);
+  const app=create({pool,isAdmin:()=>false,currentUser:req=>req.headers.cookie==='producer=1'?{id:1,email:'private@example.org'}:null,
+    media:()=>({enabled:true,isLocalURL:()=>false}),covers:()=>({owns:async(id,uid)=>id===cover&&uid==='1'}),authorPublicKey:()=> 'e'.repeat(32)});
+  const server=http.createServer((req,res)=>app.handle(req,res,new URL(req.url,origin)));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const base='http://127.0.0.1:'+server.address().port;
+  const route=base+'/enviar?tipo=long';
+  const guest=await fetch(route,{redirect:'manual'});
+  assert.equal(guest.headers.get('location'),'/produtor?enviar=1&tipo=long');
+  const login=await (await fetch(base+guest.headers.get('location'))).text();
+  assert.match(login,/location.assign\("\/enviar\?tipo=long"\)/);
+  const view=await (await fetch(route,{headers:{cookie:'producer=1'}})).text();
+  assert.match(view,/Publicar vídeo/);assert.match(view,/id="quick-cover"/);assert.match(view,/id="quick-video"/);
+  assert.doesNotMatch(view,/name="creatorName"|name="madeWithAI"|name="ai"/);
+  const post=payload=>fetch(route,{method:'POST',redirect:'manual',headers:{origin,cookie:'producer=1','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(payload)});
+  const simple={title:'Vídeo de teste',description:'Descrição simples de teste',url:'https://youtu.be/Q0bvx6JJ6fS',language:'pt',cover,confirm:'yes'};
+  assert.equal((await post({...simple,confirm:''})).status,400);
+  assert.equal((await post({...simple,cover:'8'.repeat(32)})).status,400);
+  assert.equal((await post({...simple,url:'https://unsafe-example.org/my-video.mp4'})).status,400);
+  assert.equal((await post(simple)).status,303);
+  assert.equal(pool.rows[0].kind,'long');
+  assert.equal(pool.rows[0].creator_name,'Criador EEEEEEEE');
+  assert.equal(pool.rows[0].status,'pending');
+});

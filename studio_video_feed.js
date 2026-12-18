@@ -40,7 +40,7 @@ function publicPosts(posts,mode){
   if(!player)continue;
   ids.add(id);
   const authorName=typeof raw.authorName==='string'?raw.authorName.trim().slice(0,80):'';
-  out.push({id,title,player,desc:typeof raw.description==='string'?raw.description.trim().slice(0,500):'',lang:locales.includes(raw.lang??raw.language)?(raw.lang??raw.language):null,canonical:cleanCanonical(raw.canonical),authorName,authorKey:typeof raw.authorKey==='string'&&key.test(raw.authorKey)?raw.authorKey:null,socialKey:typeof raw.socialKey==='string'&&key.test(raw.socialKey)?raw.socialKey:null,poster:typeof raw.posterUrl==='string'&&/^\/(?:cartas|episodios)\/[A-Za-z0-9_-]+\.(?:webp|jpg|jpeg|png)$/i.test(raw.posterUrl)?raw.posterUrl:null});
+  out.push({id,title,player,desc:typeof raw.description==='string'?raw.description.trim().slice(0,500):'',lang:locales.includes(raw.lang??raw.language)?(raw.lang??raw.language):null,canonical:cleanCanonical(raw.canonical),authorName,authorKey:typeof raw.authorKey==='string'&&key.test(raw.authorKey)?raw.authorKey:null,socialKey:typeof raw.socialKey==='string'&&key.test(raw.socialKey)?raw.socialKey:null,poster:typeof raw.posterUrl==='string'&&(/^\/(?:cartas|episodios)\/[A-Za-z0-9_-]+\.(?:webp|jpg|jpeg|png)$/i.test(raw.posterUrl)||/^\/capa-video\/[a-f0-9]{32}$/.test(raw.posterUrl))?raw.posterUrl:null});
  }
  return out;
 }

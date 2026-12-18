@@ -20,9 +20,10 @@ function adapt(post,locale){
  const play=media(post);if(!play)return null;
  const socialKey=createHash('sha256').update('video-community|'+String(post.id)).digest('hex').slice(0,32);
  const authorKey=KEY.test(String(post.authorPublicKey||''))?post.authorPublicKey:null;
+ const posterUrl=KEY.test(String(post.coverId||''))?'/capa-video/'+post.coverId:null;
  const videoId=play.source==='youtube'?play.mediaUrl.split('/').pop():null;
  return {id:socialKey,authorKey,authorName:post.creatorName,title:post.title,description:post.description,kind:post.kind,
-  lang:post.language,language:post.language,region:region(post.region),videoId,socialKey,publishedAt:post.publishedAt,
+  posterUrl,lang:post.language,language:post.language,region:region(post.region),videoId,socialKey,publishedAt:post.publishedAt,
   canonical:SITE+(paths[locale]||paths.pt)+'?modo='+post.kind+'&v='+socialKey,...play};
 }
 function catalogVideos(input,locale='pt'){
