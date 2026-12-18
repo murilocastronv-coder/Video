@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {renderCatalog,byPath}=require('../studio_catalog');
-const sample={kind:'film',title:'<Teste>',creatorName:'Criador',description:'Mostra </script><script>alert(1)</script>',url:'https://example.com/film'};
+const sample={kind:'film',language:'pt',title:'<Teste>',creatorName:'Criador',description:'Mostra </script><script>alert(1)</script>',url:'https://example.com/film'};
 const html=renderCatalog({approved:[sample,{kind:'film',title:'URL bloqueada',url:'javascript:void(0)'}]});
 assert.match(html,/&lt;Teste&gt;/);
 assert.match(html,/rel="noopener noreferrer ugc nofollow"/);
@@ -9,7 +9,7 @@ assert.doesNotMatch(html,/javascript:void|<script>alert/);
 assert.match(html,/href="\/produtor"/);
 assert.match(html,/href="\/catalogo\/musicas"/);
 assert.doesNotMatch(renderCatalog(),/&lt;Teste&gt;/);
-const film=renderCatalog({en:true,kind:'film',approved:[sample]});
+const film=renderCatalog({en:true,kind:'film',workLanguage:'all',approved:[sample]});
 assert.match(film,/href="https:\/\/muriloarts.art\/en\/catalog\/films"/);
 assert.match(film,/hreflang="pt-BR" href="https:\/\/muriloarts.art\/catalogo\/filmes"/);
 assert.match(film,/Films Made with AI/);

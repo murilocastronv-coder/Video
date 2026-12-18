@@ -19,7 +19,7 @@ for(const locale of ['pt','en','fr','es']){
 for(const locale of ['fr','es']){
  const out=renderCatalog({locale});
  assert.doesNotMatch(out,/href="\/en\/series\//);
- assert.match(out,/class="category" id="inicio"/);
+ assert.match(out,/class="hero platform-hero" id="inicio"/);
  assert.match(renderCatalog({locale,kind:'series',workLanguage:'en'}),/The Flame Awakens/);
 }
 const all=renderCatalog({locale:'fr',kind:'series',workLanguage:'all'});
@@ -28,3 +28,5 @@ assert.match(all,/Os Generais de Vorak/);
 assert.match(renderCatalog({locale:'pt'}),/Os Generais de Vorak/);
 assert.doesNotMatch(renderCatalog({locale:'en'}),/Os Generais de Vorak/);
 console.log('Automatic film and series filters, no EN fallback, explicit override passed');
+
+assert.match(renderCatalog({locale:"pt"}),/Jogue. Assista. Ouça./)
