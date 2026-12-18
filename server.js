@@ -107,6 +107,23 @@ const carimba=h=>String(h).replace(/(\/cartas\/[\w.-]+\.(?:js|css))\?v=\w+/g,(m,
 /* textos saem comprimidos: o jogo chega cerca de três vezes menor no celular */
 const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(b)}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';res.setHeader('Vary','Accept-Encoding');if(!m)return res.end(b);let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
 http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';res.en=i18n.en(req,url);if(req.headers.host==='cronicas-do-sol-partido.onrender.com'&&(req.method==='GET'||req.method==='HEAD')&&!/^\/(api\/|checkout\/|healthz$)/.test(path)){res.writeHead(302,{Location:'https://muriloarts.art'+url.pathname+url.search,'Cache-Control':'no-store'});return res.end()}/* o jogo de cartas saiu do site: endereços antigos levam ao RPG *//* o RPG idle virou o jogo completo: o endereço antigo e os convites continuam valendo */if(path==='/idle'||path==='/en/idle'){res.writeHead(301,{Location:(path==='/idle'?'/jogo':'/en/game')+url.search,'Cache-Control':'public, max-age=3600'});return res.end()}if(path==='/favicon.ico'){res.writeHead(302,{Location:'/icon.svg'});return res.end()}if(community.paths.test(path))return community.handle(req,res,url);
+if(/^\/cartas\/(?:mnc-[a-z-]+|musica-(?:historia|duelo|chefe))\.mp3$/.test(path)&&routes[path]&&(req.method==='GET'||req.method==='HEAD')){
+ const body=routes[path][1], size=body.length;
+ res.setHeader('Content-Type','audio/mpeg');
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Cache-Control','public, max-age=86400');
+ res.setHeader('Accept-Ranges','bytes');
+ const raw=req.headers.range;
+ if(raw&&raw.startsWith('bytes=')&&!raw.includes(',')){
+  const m=/^bytes=(\d*)-(\d*)$/.exec(raw);
+  if(!m||(!m[1]&&!m[2])){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end();}
+  const start=m[1]?Number(m[1]):Math.max(0,size-Number(m[2]));
+  const end=m[1]&&m[2]?Math.min(size-1,Number(m[2])):size-1;
+  if(!Number.isSafeInteger(start)||start<0||start>=size||end<start){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end();}
+  res.writeHead(206,{'Content-Range':`bytes ${start}-${end}/${size}`,'Content-Length':end-start+1});return res.end(req.method==='HEAD'?undefined:body.subarray(start,end+1));
+ }
+ res.setHeader('Content-Length',size);return res.end(req.method==='HEAD'?undefined:body);
+}
 if(homeByPath.has(path)||byPath.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end()}
  const category=byPath.get(path);
