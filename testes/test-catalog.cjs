@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {renderCatalog,byPath}=require('../studio_catalog');
+const sample={kind:'film',title:'<Teste>',creatorName:'Criador',description:'Mostra </script><script>alert(1)</script>',url:'https://example.com/film'};
+const html=renderCatalog({approved:[sample,{kind:'film',title:'URL bloqueada',url:'javascript:void(0)'}]});
+assert.match(html,/&lt;Teste&gt;/);
+assert.match(html,/rel="noopener noreferrer ugc nofollow"/);
+assert.doesNotMatch(html,/javascript:void|<script>alert/);
+assert.match(html,/href="\/produtor"/);
+assert.match(html,/href="\/catalogo\/musicas"/);
+assert.doesNotMatch(renderCatalog(),/&lt;Teste&gt;/);
+const film=renderCatalog({en:true,kind:'film',approved:[sample]});
+assert.match(film,/href="https:\/\/muriloarts.art\/en\/catalog\/films"/);
+assert.match(film,/hreflang="pt-BR" href="https:\/\/muriloarts.art\/catalogo\/filmes"/);
+assert.match(film,/Films Made with AI/);
+assert.doesNotMatch(film,/id="musicas"/);
+assert.equal(byPath.size,8);
+console.log('Catalog PT/EN, entries, escaping, category isolation and SEO passed');
