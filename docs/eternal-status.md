@@ -6,7 +6,9 @@
 - Episódio 1: O Primeiro Vínculo, com dois ramos secundários. Textos em PT-BR, EN, FR e ES. Os capítulos e temporadas posteriores são planejamento, não conteúdo liberado.
 - Captura por ações de leitura e vínculo. No modo convidado, progresso restrito ao dispositivo e separado das contas.
 - API de perfil, coordenadas, captura e presença opcional com validação no servidor e armazenamento PostgreSQL. Presença inicial por consulta periódica, não substitui multiplayer MMORPG em tempo real. Nenhum jogador sintético é contado.
-- Prévia de acesso restrito: exige sessão administrativa no site; pode ser executada localmente em loopback. Nenhuma ficha de catálogo, indexação ou partida pública foi habilitada.
+- A galeria lista a prévia solo jogável em PT-BR, EN, FR e ES, com crédito oficial de Murilo Arts. Em modo convidado, nenhum acesso à API restrita é feito e o progresso não sai do navegador. A rota e os recursos de prévia continuam fora do sitemap; ETERNAL_PREVIEW=off desliga a prévia e remove o card.
+- Fase 2 iniciada em acesso administrativo: expedições de três tipos com ouro, XP e materiais; inventário persistente separado dos outros jogos; acúmulo por blocos de 5 min com limite de 24 h. Sem dependência do relógio do aparelho. A transação por conta impede duas coletas do mesmo identificador, inclusive após nova expedição. XP guardado não equivale a treinamento ou nível implementado.
+- Verificação de API com dois clientes HTTP e PGlite: isolamento entre contas, expiração da presença, captura única, versão antiga de perfil preservada, coleta simultânea/reenvio, limite de 24 h e exclusão em cascata. Executar a suíte com @electric-sql/pglite no NODE_PATH: node --test testes/eternal.test.cjs.
 
 ## Fases e critérios de aceite
 | Fase | Entrega | Critério de aceite |
@@ -20,7 +22,7 @@
 | 7 | Integração e lançamento público | Teste de migração e rollback, backup restaurado, rotas privadas revisadas, compatibilidade Android/iPhone e orçamento de infraestrutura aprovado |
 
 ## Não concluído / não alegar como entregue
-- Combate estratégico em tempo real, opções ×1/×2/×4, evoluções, genética, clima completo, montarias, personalização detalhada e recompensas offline no servidor.
+- Combate estratégico em tempo real, opções ×1/×2/×4, evoluções, genética, clima completo, montarias, personalização detalhada e treinamento por nível e sincronização testada em dispositivos físicos.
 - MMO em tempo real, PvP, guildas, leilões, economia, raids grandes, fazenda, temporadas, loja e painel.
 - Faltam 199 episódios além do início jogável. A meta de 500 espécies só conta espécies com modelos originais e atributos completos; nomes de encontros e variações não equivalem a espécies prontas.
 - A meta de 60 FPS e o desempenho no iPhone/Android físico não são garantidos sem medições locais.

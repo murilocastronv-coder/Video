@@ -64,16 +64,25 @@ function renderCatalog({en=false,locale=en?'en':'pt',kind=null,approved=[],workL
  const menu=`<details class="langmenu"><summary aria-label="${t('Idioma do site','Website language','Langue du site','Idioma del sitio')}">${locale.toUpperCase()}</summary><div>${supported.map(l=>`<a href="${langHref(l)}" lang="${codes[l]}" hreflang="${codes[l]}"${l===locale?' aria-current="page"':''}>${languageNames[l]}</a>`).join('')}</div></details>`;
  const labelLang=t('Idioma da obra','Work language','Langue de l’œuvre','Idioma de la obra');
  const native=en?'en':'pt';
- const cats={game:[{title:t('A Chama Desperta','The Flame Awakens','La flamme s’éveille','La llama despierta'),description:t('RPG idle 3D gratuito para jogar no navegador.','A free 3D idle RPG you can play in your browser.','Un RPG idle 3D gratuit à jouer dans votre navigateur.','Un RPG idle 3D gratuito para jugar en tu navegador.'),url:game,image:'/cartas/jogo-capa.webp',language:native,badge:t('Jogo oficial','Official game','Jeu officiel','Juego oficial')}],series:[],film:[],music:[]};
+ const officialGame=t('Jogo oficial · Murilo Arts','Murilo Arts official game','Jeu officiel · Murilo Arts','Juego oficial · Murilo Arts');
+ const cats={game:[{title:t('A Chama Desperta','The Flame Awakens','La flamme s’éveille','La llama despierta'),description:t('RPG idle 3D gratuito para jogar no navegador.','A free 3D idle RPG you can play in your browser.','Un RPG idle 3D gratuit à jouer dans votre navigateur.','Un RPG idle 3D gratuito para jugar en tu navegador.'),url:game,image:'/cartas/jogo-capa.webp',language:native,badge:officialGame}],series:[],film:[],music:[]};
  const sky=require('./studio_sky_page');
  const crystal=require('./studio_crystal_page');
  cats.game.unshift({id:'murilo-crystal-forge',title:crystal.title[locale],url:crystal.paths[locale],image:crystal.cover,language:locale,
-   badge:t('NOVO · PUZZLE 3D','NEW · 3D PUZZLE','NOUVEAU · PUZZLE 3D','NUEVO · PUZZLE 3D'),
+   badge:officialGame,
    description:t('Encaixe cristais, limpe linhas e explore 2.304 fases, além dos modos diário e infinito.','Place crystals, clear lines, and explore 2,304 levels plus daily and endless modes.','Placez des cristaux, effacez des lignes et explorez 2 304 niveaux, plus les modes quotidien et infini.','Coloca cristales, limpia líneas y explora 2.304 niveles, además de los modos diario e infinito.')});
 
  cats.game.splice(1,0,{title:sky.title[locale],url:sky.paths[locale],image:sky.cover,language:locale,
-   badge:t('Jogo oficial · Murilo Arts','Murilo Arts official game','Jeu officiel · Murilo Arts','Juego oficial · Murilo Arts'),
+   badge:officialGame,
    description:t('Ação em ilhas flutuantes. 200 capítulos, no navegador, solo ou em dupla online.','Floating-island action. 200 browser chapters, solo or online co-op.','Aventure dans les îles flottantes. 200 chapitres, en solo ou en coop.','Acción en islas flotantes. 200 capítulos, en solitario o cooperativo.')});
+ if(process.env.ETERNAL_PREVIEW!=='off'){
+  const eternal=require('./studio_eternal_page');
+  cats.game.unshift({id:'murilo-eternal-monsters-preview',title:'Eternal Monsters Online',
+   url:eternal.paths[locale],image:'/cartas/eternal-cover.webp',language:locale,
+   badge:t('Prévia jogável · Murilo Arts','Playable preview · Murilo Arts','Aperçu jouable · Murilo Arts','Vista previa jugable · Murilo Arts'),
+   creator:officialGame,
+   description:t('Escolha seu companheiro, explore o Vale em 3D e capture criaturas originais. Prévia solo: o modo online ainda está em desenvolvimento.','Choose your companion, explore the Valley in 3D and capture original creatures. Solo preview: online play is still in development.','Choisissez votre compagnon, explorez la vallée en 3D et capturez des créatures originales. Aperçu solo : le mode en ligne est en développement.','Elige a tu compañero, explora el Valle en 3D y captura criaturas originales. Vista previa individual: el modo en línea sigue en desarrollo.')});
+ }
  const track=(title,slug,file,creator,description,badge)=>cats.music.push({title,url:loc('music')+'#track-'+slug,id:'track-'+slug,player:{type:'audio',src:'/cartas/'+file},creator,description,badge});
  for(const [name,slug] of mncTracks)track(name,slug,'mnc-'+slug+'.mp3','MNC Forja',t('Faixa completa.','Full track.','Titre complet.','Pista completa.'),'MNC Forja');
  for(const [name,slug] of [[t('Música da história','Story music','Musique de l’histoire','Música de la historia'),'historia'],[t('Música do duelo','Duel music','Musique du duel','Música del duelo'),'duelo'],[t('Música do chefe','Boss music','Musique du boss','Música del jefe'),'chefe']])track(name,'jogo-'+slug,'musica-'+slug+'.mp3',t('Crônicas do Sol Partido','Chronicles of the Broken Sun','Les Chroniques du Soleil Brisé','Crónicas del Sol Partido'),t('Trilha sonora do jogo.','Game soundtrack.','Bande originale du jeu.','Banda sonora del juego.'),t('Trilha do jogo','Game soundtrack','Musique du jeu','Música del juego'));

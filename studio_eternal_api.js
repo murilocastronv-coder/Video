@@ -2,6 +2,7 @@
 
 const {randomUUID}=require('node:crypto');
 
+const idle=require('./studio_eternal_idle');
 const PREFIX='/api/eternal/';
 const STARTERS=Object.freeze(['pyrax','aquaryn','sylvor','voltari','nocthyr']);
 const WILDS=Object.freeze({
@@ -11,7 +12,7 @@ const WILDS=Object.freeze({
   centelha:Object.freeze({x:-27,z:12,favorite:'calm'}),
   sussurro:Object.freeze({x:10,z:-33,favorite:'calm'})
 });
-const PATHS=new Set(['state','profile','move','encounter','bond','presence']);
+const PATHS=new Set(['state','profile','move','encounter','bond','presence','idle','idle-start','idle-claim']);
 const ACTIONS=new Set(['observe','calm','offer','capture','flee']);
 const PHASE=Object.freeze({spawnX:0,spawnZ:12,boundary:45,proximity:4.8,moveMs:160,speed:9.6,capacity:19,initialCredit:2,encounterMs:180000,bondMs:220,cooldownMs:2600,presenceMs:14000,mapPeers:50,maxSeq:2147483647});
 const MAX_BODY=1024, MAX_LIMITERS=6500;
@@ -143,7 +144,7 @@ function create({pool,currentUser,origin,now=Date.now,uuid=randomUUID}={}){
   catch(e){if(hold)try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}
  }
  function ensure(){
-  return ready||(ready=tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(17893,5127774)');await c.query(DDL);}).catch(e=>{ready=null;throw e;}));
+  return ready||(ready=tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(17893,5127774)');await c.query(DDL);await c.query(idle.DDL);}).catch(e=>{ready=null;throw e;}));
  }
  const readProfile=async(c,id,lock=false)=>(await c.query('SELECT * FROM eternal_profiles WHERE user_id=$1'+(lock?' FOR UPDATE':''),[id])).rows[0]||null;
  const readEncounter=async(c,id)=>(await c.query('SELECT * FROM eternal_encounters WHERE user_id=$1',[id])).rows[0]||null;
@@ -172,7 +173,7 @@ function create({pool,currentUser,origin,now=Date.now,uuid=randomUUID}={}){
    const action=url.pathname.slice(PREFIX.length);
    if(!PATHS.has(action))abort(404,'not_found');
    const isPresence=action==='presence',write=req.method==='POST';
-   const allowed=action==='state'?'GET':isPresence?'GET, POST':'POST';
+   const allowed=action==='state'||action==='idle'?'GET':isPresence?'GET, POST':'POST';
    if(!allowed.split(', ').includes(req.method)){res.setHeader('Allow',allowed);abort(405,'bad_method');}
    if(!sameOrigin(req,trusted,write))abort(403,'origin_denied');
    if(!pool||typeof currentUser!=='function')abort(503,'unavailable');
@@ -200,6 +201,10 @@ function create({pool,currentUser,origin,now=Date.now,uuid=randomUUID}={}){
       return snapshot(c,id,p,await readEncounter(c,id),t);
     }
     if(!p){if(action==='state')return {profile:null,encounter:null};abort(409,'profile_required');}
+    if(action==='idle'||action==='idle-start'||action==='idle-claim'){
+     if(action==='idle-claim'&&(typeof input.id!=='string'||!UUID.test(input.id)))abort(400,'idle_invalid_id');
+     return idle.handle(c,id,t,action,action==='idle-start'?{route:input.route,id:uuid()}:input,abort);
+    }
     if(isPresence){
       if(write){
        if(typeof input.active!=='boolean')abort(400,'bad_request');

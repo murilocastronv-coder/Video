@@ -42,6 +42,60 @@ function replaceResult(r){
  if(Object.hasOwn(r,'encounter'))encounter=r.encounter;
  collect();
 }
+const I={
+ pt:['Expedições Idle','Envie sua equipe para coletar recursos enquanto estiver fora. Os ganhos começam em 5 min e acumulam por até 24 h.','Prado dos Sinos','Margem de Aether','Crista de Vidro','Iniciar expedição','Resgatar recompensas','Em expedição','Ouro','XP','Ervas','Conchas','Cristais','Inventário','Aguarde a primeira coleta.','Recompensas recebidas','Não foi possível atualizar a expedição.','Tentar novamente','Tempo acumulado','min'],
+ en:['Idle expeditions','Send your team to collect resources while you’re away. Earnings start after 5 min and accumulate for up to 24 h.','Bellflower Meadow','Aether Riverbank','Glass Ridge','Start expedition','Claim rewards','On expedition','Gold','XP','Herbs','Shells','Crystals','Inventory','Wait for the first collection.','Rewards received','Could not update the expedition.','Try again','Accumulated time','min'],
+ fr:['Expéditions automatiques','Envoyez votre équipe récolter des ressources pendant votre absence. Les gains commencent après 5 min et s’accumulent jusqu’à 24 h.','Prairie des clochettes','Rive d’Aether','Crête de verre','Lancer une expédition','Récupérer les récompenses','En expédition','Or','XP','Herbes','Coquillages','Cristaux','Inventaire','Attendez la première récolte.','Récompenses reçues','Impossible de mettre à jour l’expédition.','Réessayer','Temps accumulé','min'],
+ es:['Expediciones automáticas','Envía a tu equipo a recoger recursos en tu ausencia. Las ganancias comienzan en 5 min y se acumulan hasta 24 h.','Pradera de las campanas','Ribera de Aether','Cresta de cristal','Iniciar expedición','Recoger recompensas','En expedición','Oro','XP','Hierbas','Conchas','Cristales','Inventario','Espera a la primera recolección.','Recompensas recibidas','No se pudo actualizar la expedición.','Reintentar','Tiempo acumulado','min']
+}[L]||[];
+const idleRoutes=['meadow','river','ridge'], idleItems=['gold','xp','herbs','shells','crystals'];
+let idleTimer;
+function bootIdle(){
+ const el=$('em-idle');
+ if(guest||!profile||!el||idleTimer)return;
+ el.hidden=false;
+ const title=node('h2',I[0]),hint=node('p',I[1]),inv=node('p'),job=node('p'),output=node('p'), controls=node('div');
+ const route=node('select'), routeLabel=node('label',I[0]+' ');
+ idleRoutes.forEach((value,i)=>{const a=node('option',I[2+i]);a.value=value;route.append(a);});
+ routeLabel.append(route);
+ const start=node('button',I[5]),claim=node('button',I[6]),retry=node('button',I[17]);
+ for(const b of [start,claim,retry])b.type='button';
+ output.setAttribute('role','status');
+ controls.className='controls';controls.append(routeLabel,start,claim,retry);
+ el.replaceChildren(title,hint,inv,job,controls,output);
+ let pending=false,state=null;
+ const nf=new Intl.NumberFormat({'pt':'pt-BR','en':'en','fr':'fr','es':'es'}[L]||'pt-BR');
+ const amount=(x,i)=>I[8+i]+' '+nf.format(x);
+ function draw(){
+  const e=state?.expedition;
+  inv.textContent=state?I[13]+': '+idleItems.map((k,i)=>amount(state.inventory[k],i)).join(' · '):'';
+  job.textContent=e?I[7]+': '+I[2+idleRoutes.indexOf(e.route)]+' · '+I[18]+': '+Math.floor(e.estimate.duration/60000)+' '+I[19]:'';
+  routeLabel.hidden=!!e;start.hidden=!!e;claim.hidden=!e;
+  start.disabled=route.disabled=pending||!state;
+  claim.disabled=pending||!e||!e.estimate.steps;
+  if(e&&!e.estimate.steps)job.textContent+=' · '+I[14];
+ }
+ async function refresh(op='idle',data){
+  if(pending)return;
+  pending=true;retry.hidden=true;draw();
+  try{
+   state=await request(op,data);
+   if(state.report){
+    const r=state.report;
+    output.textContent=I[15]+': '+amount(r.gold,0)+' · '+amount(r.xp,1)+' · '+amount(r.materials,idleItems.indexOf(r.material))+' · '+Math.floor(r.duration/60000)+' '+I[19];
+   }else if(op==='idle-start')output.textContent='';
+   else if(output.textContent===I[16])output.textContent='';
+  }catch{output.textContent=I[16];retry.hidden=false;}
+  finally{pending=false;draw();}
+ }
+ start.addEventListener('click',()=>refresh('idle-start',{route:route.value}));
+ claim.addEventListener('click',()=>{if(state?.expedition)refresh('idle-claim',{id:state.expedition.id});});
+ retry.addEventListener('click',()=>refresh());
+ idleTimer=setInterval(()=>{if(!document.hidden)refresh();},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+ refresh();
+}
+
 function collect(){
  if(!profile)return;
  $('em-alias').textContent=profile.name+' · '+nameOf(profile.starter);
@@ -93,7 +147,7 @@ async function bootWorld(){
   $('em-live').textContent=guest?T[22]:'';
   $('em-online').hidden=guest;
   say(guest?T[0]:T[1]);$('em-canvas').title=T[23];
-  collect();
+  collect();bootIdle();
   $('em-play').scrollIntoView({block:'start'});
  }catch(e){say(/webgl/i.test(String(e))?T[3]:T[4]);$('em-profile').hidden=false;$('em-play').hidden=true;}finally{opening=false;}
 }
@@ -210,7 +264,12 @@ $('em-create').addEventListener('submit',async e=>{
   await bootWorld();
  }catch(e){say(err(e));}finally{stage=0;}
 });
-request('state').then(r=>{guest=false;replaceResult(r);if(profile)bootWorld();else say(T[1]);}).catch(e=>{
- guest=true;const saved=restoreGuest();say(T[0]);if(saved){profile=saved.profile;progress=saved.progress;bootWorld();}
-});
+function openGuest(showHelp){
+ guest=true;
+ const saved=restoreGuest();
+ if(showHelp)say(T[0]);
+ if(saved){profile=saved.profile;progress=saved.progress;bootWorld();}
+}
+if(document.body.dataset.eternalMode==='guest')openGuest(false);
+else request('state').then(r=>{guest=false;replaceResult(r);if(profile)bootWorld();else say(T[1]);}).catch(()=>openGuest(true));
 })();

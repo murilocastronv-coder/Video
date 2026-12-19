@@ -245,22 +245,22 @@ if(path==='/cartas/crystal-offline.js'&&(req.method==='GET'||req.method==='HEAD'
  return req.method==='HEAD'?res.end():aperta(routes[path][1],req,res);
 }
 if(path.startsWith('/cartas/eternal-')){
- if(!eternalAllowed(req)){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
+ if(process.env.ETERNAL_PREVIEW==='off'){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD','Cache-Control':'private, no-store'});return res.end();}
- const asset=routes[path];
+ const asset=eternalPage.assets.has(path)?routes[path]:null;
  if(!asset){res.writeHead(404,{'Cache-Control':'private, no-store'});return res.end();}
- res.writeHead(200,{'Content-Type':asset[0],'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow','X-Content-Type-Options':'nosniff'});
+ res.writeHead(200,{'Content-Type':asset[0],'Cache-Control':'public, max-age=300','X-Robots-Tag':'noindex,nofollow','X-Content-Type-Options':'nosniff'});
  return req.method==='HEAD'?res.end():aperta(asset[1],req,res);
 }
 if(eternalPage.byPath.has(path)||path.startsWith('/api/eternal/')){
- if(!eternalAllowed(req)){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
+ if(process.env.ETERNAL_PREVIEW==='off'||(path.startsWith('/api/eternal/')&&!eternalAllowed(req))){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
  if(path.startsWith('/api/eternal/'))return Promise.resolve(eternalApi(req,res,url)).then(handled=>{
   if(handled===false&&!res.writableEnded){res.writeHead(404);res.end();}
  }).catch(()=>{if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});if(!res.writableEnded)res.end();});
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
  for(const [name,value] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"}))res.setHeader(name,value);
  if(req.method==='HEAD')return res.end();
- return aperta(eternalPage.render(eternalPage.byPath.get(path)),req,res);
+ return aperta(eternalPage.render(eternalPage.byPath.get(path),{onlinePreview:eternalAllowed(req)}),req,res);
 }
 if(crystalPage.byPath.has(path)){
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
