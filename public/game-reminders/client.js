@@ -15,7 +15,7 @@ ui.append(title,about,button,status);ui.hidden=false;
 const native=window.MuriloNativeReminders,app=Boolean(window.WebToApk),nativeCap=!!native?.supported();
 const webCap=!app&&Boolean(window.isSecureContext&&navigator.serviceWorker&&window.PushManager&&window.Notification);
 const keyName='murilo-played-for-reminders';
-let played=false,busy=false,active=nativeCap&&native.enabled(),registered=active,config=null,reg=null,prepareTask=null;
+let played=false,busy=false,active=nativeCap&&native.enabled(),registered=!!native?.scheduled?.(),config=null,reg=null,prepareTask=null;
 try{played=Date.now()-Number(localStorage.getItem(keyName))<14*86400000;}catch{}
 function refresh(message){
  button.textContent=registered?copy[2]:copy[1];
@@ -61,9 +61,9 @@ button.addEventListener('click',async()=>{
  if(busy||(!played&&!registered))return;
  busy=true;refresh();let msg;
  try{
-  if(nativeCap){
+  if(nativeCap||app&&registered){
    const result=registered?await native.disable():await native.enable(game===0?'flame':'sky',locale);
-   active=registered=native.enabled();
+   active=native.enabled();registered=native.scheduled();
    msg=result.ok?(active?copy[5]+(result.precision==='inexact'?' '+copy[10]:''):copy[6]):result.status==='denied'?copy[7]:result.status==='unsupported'?copy[8]:copy[9];
   }else if(webCap&&registered){
    await call('DELETE');const sub=await reg?.pushManager.getSubscription();if(sub)await sub.unsubscribe().catch(()=>false);registered=active=false;msg=copy[6];

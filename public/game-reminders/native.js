@@ -38,6 +38,7 @@
     const at = new Date(Number(entry.trigger));
     return Number.isFinite(+at) && at.getHours() === hour && at.getMinutes() === 0;
   }
+  function scheduled() { const b=bridge(); return !!(b&&list(b)?.length); }
   function enabled() {
     const b = bridge();
     if (!b || !supported()) return false;
@@ -98,5 +99,5 @@
     if (!b) return result(false, 'unsupported');
     return remove(b) ? result(true, 'disabled') : result(false, 'unverified');
   }
-  w.MuriloNativeReminders = Object.freeze({ supported, enabled, enable, disable });
+  w.MuriloNativeReminders = Object.freeze({ supported, scheduled, enabled, enable, disable });
 })(window);
