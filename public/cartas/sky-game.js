@@ -48,9 +48,18 @@ const state={stage:SKY_LEVELS.getStage(1),me:null,peer:null,cam:0,items:new Set(
 let room=null,netBusy=false,netAt=0,netErrors=0,playing=false,ended=false,roomBusy=false,worldIdx=Math.floor((save.open-1)/20),time=0,elapsed=0,falls=0,cp=null,last=0,raf=0,toastTimer=0,advanceTimer=0;
 let width=780,height=600,pixel=1,buffers=0;
 const held=new Set(),tapped=new Set(),sound=$('sound');
-let audioOn=false,ac;
+let audioOn=false,ac,chapterMusic;
+function musicForChapter(){
+ if(!playing||!audioOn||document.hidden){chapterMusic?.stop();return;}
+ if(!globalThis.SKY_MUSIC)return;
+ try{
+  ac??=new (window.AudioContext||window.webkitAudioContext)();
+  chapterMusic??=globalThis.SKY_MUSIC.create(ac);
+  chapterMusic.play(state.stage.ch);
+ }catch{}
+}
 const beep=(freq,duration=.11,volume=.07,type='sine')=>{
- if(!audioOn)return;
+ if(!audioOn||document.hidden)return;
  try{
   ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});
   const t=ac.currentTime,n=ac.createOscillator(),gain=ac.createGain();n.type=type;n.frequency.setValueAtTime(freq,t);n.frequency.exponentialRampToValueAtTime(Math.max(45,freq*.72),t+duration);
@@ -108,10 +117,11 @@ function start(ch,remote=false){
  if(room&&room.host&&!remote){room.level=ch;room.requestLevel=ch;room.atEnd=false;}
  if(remote&&room)room.atEnd=false;
  netAt=0;if(!raf)raf=requestAnimationFrame(loop);fit();scrollToEl('game');canvas.focus({preventScroll:true});notice(ch===1?copy.keys:(state.me.hero?copy.dash:copy.hook));
+ musicForChapter();
 }
 function menu(){
  clearTimeout(advanceTimer);advanceTimer=0;
- playing=false;keysClear();$('cover').hidden=false;$('game').hidden=true;$('chapter-map').hidden=false;$('overlay').hidden=true;$('room-panel').hidden=!room;
+ playing=false;musicForChapter();keysClear();$('cover').hidden=false;$('game').hidden=true;$('chapter-map').hidden=false;$('overlay').hidden=true;$('room-panel').hidden=!room;
  worldIdx=Math.floor((Math.min(save.open,200)-1)/20);mapRefresh();scrollToEl('cover');
 }
 function sparks(x,y,col,n=11){
@@ -203,9 +213,11 @@ function loop(ms){
  raf=requestAnimationFrame(loop);
 }
 const keymap={ArrowLeft:'left',KeyA:'left',KeyQ:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',KeyZ:'jump',Space:'jump',KeyX:'ability',ShiftLeft:'ability',KeyC:'swap',KeyR:'reset'};
+let gameplaySignaled=false;
 function press(k){
  if(!playing||ended)return;
  if(k==='reset'){start(activeChapter(),true);return;}
+ if(!gameplaySignaled){gameplaySignaled=true;window.dispatchEvent(new Event('murilo:played'));}
  if(!held.has(k))tapped.add(k);held.add(k);
 }
 window.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)||((e.target?.tagName==='BUTTON'||e.target?.tagName==='A')&&e.code==='Space'))return;const k=keymap[e.code];if(k&&playing){e.preventDefault();if(!e.repeat)press(k);}});
@@ -222,7 +234,12 @@ $('solo').addEventListener('click',()=>start(save.open));$('open-room').addEvent
 $('map').addEventListener('click',menu);$('result-map').addEventListener('click',menu);
 $('reset').addEventListener('click',()=>start(activeChapter(),true));$('result-next').addEventListener('click',()=>start(activeChapter()===200?1:activeChapter()+1));
 $('full').addEventListener('click',()=>{const el=$('game');try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else el.requestFullscreen?.().catch(()=>{});}catch{}});
-sound.addEventListener('click',()=>{audioOn=!audioOn;sound.setAttribute('aria-pressed',String(audioOn));if(audioOn)beep(550);});
+sound.title=tr('Música e efeitos sonoros','Music and sound effects','Musique et effets sonores','Música y efectos de sonido');
+sound.setAttribute('aria-pressed','false');
+sound.addEventListener('click',()=>{audioOn=!audioOn;sound.setAttribute('aria-pressed',String(audioOn));if(audioOn)beep(550);musicForChapter();});
+document.addEventListener?.('visibilitychange',musicForChapter);
+window.addEventListener('pagehide',()=>chapterMusic?.stop());
+window.addEventListener('pageshow',musicForChapter);
 const api=async(action,body)=>{
  const response=await fetch('/api/sky/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(6000)});
  if(!response.ok){const e=new Error('room');e.status=response.status;throw e;}return response.json();

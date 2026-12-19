@@ -1,0 +1,6 @@
+.murilo-reminders{font:500 14px/1.45 system-ui,sans-serif;color:#eef1fa;background:#151d2b;border:1px solid #354359;border-radius:12px;padding:12px 14px;margin:12px auto;width:calc(100% - 24px);max-width:680px;position:relative;box-sizing:border-box}
+.murilo-reminders[hidden]{display:none}
+.murilo-reminders p{font-size:13px;margin:3px 0 8px;color:#c4cbd9}
+.murilo-reminders button{padding:7px 12px;min-height:40px;border-radius:8px;border:1px solid #617089;background:#26344b;color:#fff;font:inherit;cursor:pointer}
+.murilo-reminders button:disabled{opacity:.6;cursor:default}
+.murilo-reminders small{display:block;color:#ced7e7;margin-top:5px}
