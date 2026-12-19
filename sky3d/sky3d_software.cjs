@@ -8,9 +8,9 @@ function createSoftware(T,canvas,makers,world){
  if(!g)return null;
  const pos=new T.Vector3(),norm=new T.Vector3(),nm=new T.Matrix3(),colors=new Map();
  const models=[makers.createLina(),makers.createPipo()]; let stage=null,stageGroup=null,tiles=[],poses=new Map();
- const dir=new T.Vector3(-.43,.81,.56).normalize();
- function color(mat,lit){
-  const c=mat.color?.getHex()??0xaaaaaa,e=mat.emissive?.getHex()??0,step=Math.floor(clamp(lit,0,1.35)*30);
+ const vertexTint=new T.Color(),dir=new T.Vector3(-.43,.81,.56).normalize();
+ function color(mat,lit,tint){
+  const c=tint??mat.color?.getHex()??0xaaaaaa,e=mat.emissive?.getHex()??0,step=Math.floor(clamp(lit,0,1.35)*30);
   const k=c+'|'+e+'|'+step;let css=colors.get(k);if(css)return css;
   if(colors.size>35000)colors.clear();
   const a=step/30;
@@ -22,7 +22,7 @@ function createSoftware(T,canvas,makers,world){
   const tris=[];let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   group.traverse(mesh=>{
    const geo=mesh.geometry;if(!mesh.isMesh||!geo||mesh.visible===false)return;
-   const p=geo.attributes.position,n=geo.attributes.normal,index=geo.index;
+   const p=geo.attributes.position,n=geo.attributes.normal,v=geo.attributes.color,index=geo.index;
    if(!p||!n)return;
    const points=new Float32Array(p.count*5);
    nm.getNormalMatrix(mesh.matrixWorld);
@@ -44,7 +44,14 @@ function createSoftware(T,canvas,makers,world){
     const area=(x1-x0)*(y2-y0)-(y1-y0)*(x2-x0);
     if(Math.abs(area)<.026||(area>0&&mat.side!==T.DoubleSide))continue;
     const light=(points[a+4]+points[b+4]+points[c+4])/3;
-    tris.push([points[a+2]+points[b+2]+points[c+2],x0,y0,x1,y1,x2,y2,color(mat,light),mat.transparent?mat.opacity:1]);
+    let tint;
+    if(v&&mat.vertexColors){
+     const x=a/5,y=b/5,z=c/5;
+     vertexTint.setRGB((v.getX(x)+v.getX(y)+v.getX(z))/3,(v.getY(x)+v.getY(y)+v.getY(z))/3,(v.getZ(x)+v.getZ(y)+v.getZ(z))/3);
+     if(mat.color)vertexTint.multiply(mat.color);
+     tint=vertexTint.getHex();
+    }
+    tris.push([points[a+2]+points[b+2]+points[c+2],x0,y0,x1,y1,x2,y2,color(mat,light,tint),mat.transparent?mat.opacity:1]);
     minX=Math.min(minX,x0,x1,x2);minY=Math.min(minY,y0,y1,y2);maxX=Math.max(maxX,x0,x1,x2);maxY=Math.max(maxY,y0,y1,y2);
    }
   });
