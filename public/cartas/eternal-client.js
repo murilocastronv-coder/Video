@@ -3,10 +3,10 @@
 const $=id=>document.getElementById(id);
 const S=window.EternalStory,L=document.body.dataset.eternalLocale||'pt';
 const T={
-pt:['Seu progresso de convidado é salvo neste navegador. Entre na conta para criar um perfil online separado.','Perfil online conectado. Presença no mapa é opcional.','Online no Vale','WebGL 2 indisponível. Ative a aceleração gráfica ou abra num aparelho compatível para jogar em 3D.','O mundo não carregou. Tente atualizar.','Digite um nome de 2 a 24 caracteres e escolha uma criatura.','Falha de conexão. Tente novamente.','Quase lá: chegue mais perto.','Observar','Acalmar','Oferecer alimento','Usar Núcleo de Vínculo','Recuar','Encontro selvagem','A criatura relaxou um pouco.','Vínculo estabelecido. Criatura adicionada à coleção!','O Núcleo só funciona com vínculo suficiente.','Siga até a praça para falar com Lira.','Coleta registrada','Retome o diálogo voltando até Lira.','Núcleos','Sem nomes reais: seu apelido do jogo aparece para os demais.','Perfil de convidado','Use WASD ou as setas. Espaço para pular, Shift para correr. Arraste a cena para girar a câmera.','Encontre uma criatura selvagem e estabeleça um vínculo.','Primeira captura concluída. Explore o Vale e conheça as outras criaturas.','A criatura espera outra ação.','Conectando…','Não foi possível registrar o progresso.','O encontro terminou. Aproxime-se para começar outro.'],
-en:['Guest progress is saved in this browser. Sign in to create a separate online profile.','Online profile connected. Showing your presence is optional.','Online in the valley','WebGL 2 is unavailable. Enable graphics acceleration or use a compatible device to play in 3D.','The world did not load. Try refreshing.','Choose a creature and enter a name of 2 to 24 characters.','Connection failed. Try again.','Move a little closer.','Observe','Soothe','Offer food','Use a Bond Core','Back away','Wild encounter','The creature is a little calmer.','Bond formed. Creature added to your collection!','A stronger bond is required for the Core to work.','Go to the plaza to speak to Lira.','Collected','Return to Lira to continue the dialogue.','Cores','Your game nickname, not your real name, is shown to others.','Guest profile','Use WASD or arrows. Space jumps and Shift runs. Drag the scene to rotate the camera.','Find a wild creature and form a bond.','First capture complete. Explore the valley to meet the other creatures.','The creature is waiting for a different action.','Connecting…','Could not save your progress.','The encounter ended. Approach again to start another.'],
-fr:['La progression en invité reste dans ce navigateur. Connectez-vous pour créer un profil en ligne distinct.','Profil en ligne connecté. L’affichage de votre présence est facultatif.','En ligne dans la vallée','WebGL 2 est indisponible. Activez l’accélération graphique ou utilisez un appareil compatible pour jouer en 3D.','Le monde ne s’est pas chargé. Actualisez la page.','Choisissez une créature et saisissez un nom de 2 à 24 caractères.','Connexion impossible. Réessayez.','Rapprochez-vous encore un peu.','Observer','Apaiser','Offrir de la nourriture','Utiliser un Noyau de Lien','Reculer','Rencontre sauvage','La créature se calme.','Lien créé. La créature rejoint votre collection !','Renforcez votre lien avant d’utiliser un Noyau.','Allez sur la place pour parler à Lira.','Collecte enregistrée','Retournez voir Lira pour reprendre le dialogue.','Noyaux','Les autres voient votre pseudonyme de jeu, pas votre nom réel.','Profil invité','Utilisez ZQSD ou les flèches. Espace pour sauter, Maj pour courir. Faites glisser la scène pour tourner la caméra.','Trouvez une créature sauvage et créez un lien.','Première capture réussie. Explorez la vallée pour rencontrer les autres créatures.','La créature attend une autre action.','Connexion…','La progression n’a pas pu être enregistrée.','La rencontre s’est terminée. Rapprochez-vous pour en commencer une autre.'],
-es:['El progreso de invitado se guarda en este navegador. Inicia sesión para crear un perfil en línea independiente.','Perfil en línea conectado. Mostrar tu presencia es opcional.','En línea en el valle','WebGL 2 no está disponible. Activa la aceleración gráfica o usa un dispositivo compatible para jugar en 3D.','El mundo no se cargó. Actualiza la página.','Elige una criatura y escribe un nombre de 2 a 24 caracteres.','Conexión fallida. Inténtalo otra vez.','Acércate un poco más.','Observar','Calmar','Ofrecer comida','Usar un Núcleo de Vínculo','Retroceder','Encuentro salvaje','La criatura se tranquiliza.','¡Vínculo creado! La criatura se añadió a tu colección.','El Núcleo necesita un vínculo más fuerte.','Ve a la plaza para hablar con Lira.','Recolección registrada','Vuelve con Lira para continuar el diálogo.','Núcleos','Los demás ven tu apodo de juego, no tu nombre real.','Perfil de invitado','Usa WASD o las flechas. Espacio para saltar, Mayús para correr. Arrastra la escena para girar la cámara.','Encuentra una criatura salvaje y crea un vínculo.','Primera captura completada. Explora el valle para conocer a las demás criaturas.','La criatura espera una acción distinta.','Conectando…','No se pudo guardar tu progreso.','El encuentro terminó. Acércate para empezar otro.']
+pt:['Seu progresso de convidado é salvo neste navegador. Entre na conta para criar um perfil online separado.','Perfil online conectado. Presença no mapa é opcional.','Online no Vale','WebGL 2 indisponível. Ative a aceleração gráfica ou abra num aparelho compatível para jogar em 3D.','O mundo não carregou. Tente atualizar.','Digite um nome de 2 a 24 caracteres e escolha uma criatura.','Falha de conexão. Tente novamente.','Quase lá: chegue mais perto.','Observar','Acalmar','Oferecer alimento','Usar Núcleo de Vínculo','Recuar','Encontro selvagem','A criatura relaxou um pouco.','Vínculo estabelecido. Criatura adicionada à coleção!','O Núcleo só funciona com vínculo suficiente.','Siga até a praça para falar com Lira.','Coleta registrada','Retome o diálogo voltando até Lira.','Núcleos','Sem nomes reais: seu apelido do jogo aparece para os demais.','Perfil de convidado','Use WASD ou as setas. Espaço para pular, Shift para correr. Arraste a cena para girar a câmera.','Encontre a criatura do mapa. Vença o combate e forme um vínculo.','Primeira captura concluída. Explore o Vale e conheça as outras criaturas.','A criatura espera outra ação.','Conectando…','Não foi possível registrar o progresso.','O encontro terminou. Aproxime-se para começar outro.'],
+en:['Guest progress is saved in this browser. Sign in to create a separate online profile.','Online profile connected. Showing your presence is optional.','Online in the valley','WebGL 2 is unavailable. Enable graphics acceleration or use a compatible device to play in 3D.','The world did not load. Try refreshing.','Choose a creature and enter a name of 2 to 24 characters.','Connection failed. Try again.','Move a little closer.','Observe','Soothe','Offer food','Use a Bond Core','Back away','Wild encounter','The creature is a little calmer.','Bond formed. Creature added to your collection!','A stronger bond is required for the Core to work.','Go to the plaza to speak to Lira.','Collected','Return to Lira to continue the dialogue.','Cores','Your game nickname, not your real name, is shown to others.','Guest profile','Use WASD or arrows. Space jumps and Shift runs. Drag the scene to rotate the camera.','Find the map’s creature. Win the battle and form a bond.','First capture complete. Explore the valley to meet the other creatures.','The creature is waiting for a different action.','Connecting…','Could not save your progress.','The encounter ended. Approach again to start another.'],
+fr:['La progression en invité reste dans ce navigateur. Connectez-vous pour créer un profil en ligne distinct.','Profil en ligne connecté. L’affichage de votre présence est facultatif.','En ligne dans la vallée','WebGL 2 est indisponible. Activez l’accélération graphique ou utilisez un appareil compatible pour jouer en 3D.','Le monde ne s’est pas chargé. Actualisez la page.','Choisissez une créature et saisissez un nom de 2 à 24 caractères.','Connexion impossible. Réessayez.','Rapprochez-vous encore un peu.','Observer','Apaiser','Offrir de la nourriture','Utiliser un Noyau de Lien','Reculer','Rencontre sauvage','La créature se calme.','Lien créé. La créature rejoint votre collection !','Renforcez votre lien avant d’utiliser un Noyau.','Allez sur la place pour parler à Lira.','Collecte enregistrée','Retournez voir Lira pour reprendre le dialogue.','Noyaux','Les autres voient votre pseudonyme de jeu, pas votre nom réel.','Profil invité','Utilisez ZQSD ou les flèches. Espace pour sauter, Maj pour courir. Faites glisser la scène pour tourner la caméra.','Trouvez la créature de la carte. Remportez le combat et créez un lien.','Première capture réussie. Explorez la vallée pour rencontrer les autres créatures.','La créature attend une autre action.','Connexion…','La progression n’a pas pu être enregistrée.','La rencontre s’est terminée. Rapprochez-vous pour en commencer une autre.'],
+es:['El progreso de invitado se guarda en este navegador. Inicia sesión para crear un perfil en línea independiente.','Perfil en línea conectado. Mostrar tu presencia es opcional.','En línea en el valle','WebGL 2 no está disponible. Activa la aceleración gráfica o usa un dispositivo compatible para jugar en 3D.','El mundo no se cargó. Actualiza la página.','Elige una criatura y escribe un nombre de 2 a 24 caracteres.','Conexión fallida. Inténtalo otra vez.','Acércate un poco más.','Observar','Calmar','Ofrecer comida','Usar un Núcleo de Vínculo','Retroceder','Encuentro salvaje','La criatura se tranquiliza.','¡Vínculo creado! La criatura se añadió a tu colección.','El Núcleo necesita un vínculo más fuerte.','Ve a la plaza para hablar con Lira.','Recolección registrada','Vuelve con Lira para continuar el diálogo.','Núcleos','Los demás ven tu apodo de juego, no tu nombre real.','Perfil de invitado','Usa WASD o las flechas. Espacio para saltar, Mayús para correr. Arrastra la escena para girar la cámara.','Encuentra a la criatura del mapa. Gana el combate y crea un vínculo.','Primera captura completada. Explora el valle para conocer a las demás criaturas.','La criatura espera una acción distinta.','Conectando…','No se pudo guardar tu progreso.','El encuentro terminó. Acércate para empezar otro.']
 }[L];
 const starts=['pyrax','aquaryn','sylvor','voltari','nocthyr'], targets={lira:[0,4],braseiro:[-20,-15],marujo:[18,-21],ramal:[26,7],centelha:[-27,12],sussurro:[10,-33]};
 const wildNames={lira:'Élia',braseiro:'Braseiro',marujo:'Marujo',ramal:'Ramal',centelha:'Centelha',sussurro:'Sussurro'};
@@ -17,7 +17,7 @@ let profile=null,encounter=null,stage=0,guest=false,online=false,world=null,near
 let pos={x:0,z:12},peers=[],moving=null,dialogLock=false,run=false,opening=false;
 const keys=new Set();
 const stick={id:null,x:0,z:0};
-let portrait=false;
+let portrait=false,adventure=null;
 function makeButton(txt,fn){const b=node('button',txt);b.type='button';b.addEventListener('click',fn);return b;}
 function nameOf(id){return S?.starters?.find(s=>s.id===id)?.name??wildNames[id]??id;}
 function avatarName(name){return String(name??'').trim().normalize('NFC').replace(/\s+/gu,' ').slice(0,24);}
@@ -118,14 +118,15 @@ function updateMap(){
 function moveUpdate({x,z}){
  if(!coords({x,z}))return;pos={x,z};updateMap();
 }
-function setNear(id){near=Object.hasOwn(targets,id)?id:null;$('em-interact').disabled=!near;$('em-interact').title=near?nameOf(near):T[7];}
+function setNear(id){near=Object.hasOwn(targets,id)?id:null;$('em-interact').disabled=!near;$('em-interact').title=near?nameOf(near):T[7];adventure?.onNear(near);}
 function updateInput(){
+ const lock=dialogLock||adventure?.isModal();
  const x=stick.id===null?(keys.has('right')?1:0)-(keys.has('left')?1:0):stick.x;
  const z=stick.id===null?(keys.has('down')?1:0)-(keys.has('up')?1:0):stick.z;
- if(portrait&&!dialogLock&&Math.hypot(x,z)>.01){
+ if(portrait&&!lock&&Math.hypot(x,z)>.01){
   world?.setPortrait(false);portrait=false;paintToggle($('em-portrait'),false);
  }
- world?.setInput({x:dialogLock?0:x,z:dialogLock?0:z,run:!dialogLock&&(run||keys.has('run'))});
+ world?.setInput({x:lock?0:x,z:lock?0:z,run:!lock&&(run||keys.has('run'))});
 }
 function err(e){
  const code=e?.message??'';
@@ -146,7 +147,7 @@ async function bootWorld(){
  $('em-profile').hidden=true;$('em-play').hidden=false;
  try{
   const c=$('em-canvas');if(!window.WebGL2RenderingContext)throw new Error('webgl');
-  const m=await import('/cartas/eternal-world.js?v=3');
+  const m=await import('/cartas/eternal-world.js?v=4');
   world=m.mount(c,{onChange:moveUpdate,onNear:setNear,onError:()=>say(T[3])});
   pos={x:profile.x,z:profile.z};world.setPosition(pos.x,pos.z);world.setStarter(profile.starter);world.setQuality($('em-quality').value);updateMap();
   window.addEventListener('pagehide',e=>{saveGuest();if(!e.persisted){try{world?.dispose();}catch{}}});
@@ -154,6 +155,7 @@ async function bootWorld(){
   $('em-online').hidden=guest;
   if(!guest||document.body.dataset.eternalMode!=='guest')say(guest?T[0]:T[1]);$('em-canvas').title=T[23];
   collect();bootIdle();
+  if(guest&&window.EternalAdventure)adventure=window.EternalAdventure.mount({locale:L,world,targets,profile,progress,position:()=>pos,loc,nameOf,save:()=>{collect();saveGuest();},changePosition:(x,z)=>{pos={x,z};world.setPosition(x,z);updateMap();},updateInput,blocked:()=>dialogLock||stage>0,openCapture:openSoloCapture,completeIntro,notify:fieldNotice});
   $('em-play').scrollIntoView({block:'start'});
  }catch(e){say(/webgl/i.test(String(e))?T[3]:T[4]);$('em-profile').hidden=false;$('em-play').hidden=true;}finally{opening=false;}
 }
@@ -197,24 +199,40 @@ async function bond(action){
    if(action!==encounter.prompt)return;
    if(action==='capture'){
     if(profile.cores<1){profile.cores=3;saveGuest();say(T[20]+': '+profile.cores);captureDialog();return;}
-    profile.cores--;const sp=encounter.species, entry=profile.creatures.find(c=>c.species===sp);if(entry)entry.quantity++;else profile.creatures.push({species:sp,quantity:1});encounter=null;progress.firstCapture=true;saveGuest();collect();$('em-dialog').close();say(T[15]);fieldNotice(T[15]);return;
+    profile.cores--;const sp=encounter.species, entry=profile.creatures.find(c=>c.species===sp);if(entry)entry.quantity++;else profile.creatures.push({species:sp,quantity:1});encounter=null;progress.firstCapture=true;saveGuest();collect();$('em-dialog').close();say(T[15]);fieldNotice(T[15]);adventure?.playEffect('capture');return;
    }
    const i=moveNames.indexOf(action);encounter.turn++;encounter.bond=[28,64,100][i];encounter.prompt=moveNames[i+1];
   }else{
    const r=await request('bond',{id:encounter.id,turn:encounter.turn,action});replaceResult(r);
-   if(r.captured){progress.firstCapture=true;collect();$('em-dialog').close();say(T[15]);fieldNotice(T[15]);return;}
+   if(r.captured){progress.firstCapture=true;collect();$('em-dialog').close();say(T[15]);fieldNotice(T[15]);adventure?.playEffect('capture');return;}
    if(!encounter){$('em-dialog').close();return;}
   }
   captureDialog();
  }catch(e){say(err(e));if(e.details?.encounter)encounter=e.details.encounter;if(encounter)captureDialog();}finally{stage=0;}
 }
+function completeIntro(){
+ let id=S.episode.start,node;
+ for(let i=0;i<24;i++){
+  node=S.episode.nodes[id];if(!node)break;
+  const choice=(node.choices||[]).find(c=>!c.effects?.starter||c.effects.starter===profile.starter);
+  if(!choice)break;
+  if(choice.effects)progress.flags={...progress.flags,...choice.effects};
+  id=choice.next;
+ }
+ progress[S.episode.id]=node?.outcome||true;progress.lira=true;collect();saveGuest();
+}
+function openSoloCapture(id){
+ encounter={species:id,target:id,bond:0,prompt:'observe',turn:0};
+ captureDialog();
+}
 async function interact(){
- if(!near||stage||dialogLock)return;
+ if(!near||stage||dialogLock||adventure?.isModal())return;
  if(near==='lira'){openLore();return;}
  if(!progress.lira){say(T[17]);fieldNotice(T[17]);return;}
+ if(guest&&adventure?.handleInteract(near))return;
  const target=near;if(!guest)await sendMove();stage=1;
  try{
-  if(guest){encounter={species:target,target,bond:0,prompt:'observe',turn:1};}
+  if(guest){encounter={species:target,target,bond:0,prompt:'observe',turn:0};}
   else replaceResult(await request('encounter',{seq:profile.seq,target}));
   captureDialog();
  }catch(e){say(err(e));}finally{stage=0;}
@@ -239,7 +257,7 @@ function gameAction(button,action){
  });
 }
 gameAction($('em-interact'),interact);
-gameAction($('em-jump'),()=>world?.jump());
+gameAction($('em-jump'),()=>{world?.jump();adventure?.playEffect('jump');});
 $('em-near').addEventListener('click',()=>world?.zoom(-220));$('em-far').addEventListener('click',()=>world?.zoom(220));
 gameAction($('em-run'),()=>{run=!run;$('em-run').setAttribute('aria-pressed',String(run));updateInput();});
 $('em-quality').addEventListener('change',e=>world?.setQuality(e.target.value));
@@ -316,15 +334,16 @@ function resetStick(e){
  updateInput();
 }
 joystick.addEventListener('pointerdown',e=>{
- if(e.button!==0||stick.id!==null||dialogLock)return;
+ if(e.button!==0||stick.id!==null||dialogLock||adventure?.isModal())return;
+ adventure?.manualOverride();
  e.preventDefault();stick.id=e.pointerId;joystick.setPointerCapture(e.pointerId);
  joystick.classList.add('engaged');stickPosition(e);
 });
 joystick.addEventListener('pointermove',e=>{if(stick.id===e.pointerId)stickPosition(e);});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(ev,resetStick);
 const directions={ArrowUp:'up',KeyW:'up',KeyZ:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',KeyQ:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run'};
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&fallbackFull&&!dialogLock){e.preventDefault();toggleFullscreen().catch(fullState);return;}if(!world||dialogLock||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
- if(directions[e.code]){e.preventDefault();keys.add(directions[e.code]);updateInput();}else if(e.code==='Space'){e.preventDefault();world.jump();}else if(e.code==='KeyE'&&!e.repeat)interact();});
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&fallbackFull&&!dialogLock){e.preventDefault();toggleFullscreen().catch(fullState);return;}if(!world||dialogLock||adventure?.isModal()||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(directions[e.code]){e.preventDefault();adventure?.manualOverride();keys.add(directions[e.code]);updateInput();}else if(e.code==='Space'){e.preventDefault();world.jump();adventure?.playEffect('jump');}else if(e.code==='KeyE'&&!e.repeat)interact();});
 window.addEventListener('keyup',e=>{keys.delete(directions[e.code]);updateInput();});
 window.addEventListener('blur',()=>{keys.clear();resetStick();updateInput();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();resetStick();updateInput();}});

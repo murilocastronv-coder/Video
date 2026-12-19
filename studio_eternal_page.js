@@ -1,7 +1,7 @@
 'use strict';
 const paths={pt:'/eternal-monsters-online',en:'/en/eternal-monsters-online',fr:'/fr/eternal-monsters-online',es:'/es/eternal-monsters-online'};
 const byPath=new Map(Object.entries(paths).map(([l,p])=>[p,l]));
-const assets=new Set(['world.js','client.js','story.js','css','cover.webp'].map(a=>'/cartas/eternal'+(a==='css'?'.':'-')+a));
+const assets=new Set(['world.js','client.js','story.js','combat.js','regions.js','audio.js','adventure.js','css','cover.webp'].map(a=>'/cartas/eternal'+(a==='css'?'.':'-')+a));
 const account={pt:'/minha-conta',en:'/en/my-library',fr:'/fr/ma-bibliotheque',es:'/es/mi-biblioteca'};
 const copy={
 pt:['Prévia jogável · Fase 1','O Primeiro Vínculo','O Coração de Aether se partiu. Comece no Vale das Origens, escolha seu companheiro, caminhe até Élia e descubra como usar os Núcleos de Vínculo.','Nome do treinador','Escolha seu inicial','Entrar no Vale','Minha conta Murilo Arts','Ativar presença online','Desativar presença online','Pular','Interagir','Correr','Qualidade gráfica','Baixa','Média','Alta','Ultra','Missão atual','Vá até Élia na praça.','Chegue perto de uma criatura selvagem para interagir.','Coleção','Voltar','Mapa do Vale','Fase 1 em teste. Outras regiões e sistemas ainda não estão abertos.','Idiomas'],
@@ -18,12 +18,12 @@ const controls={
 function render(locale='pt',{onlinePreview=false}={}){
  const l=Object.hasOwn(paths,locale)?locale:'pt', s=copy[l], c=controls[l];
  const alpha={
- pt:['Jogo oficial Murilo Arts · Prévia jogável','Explore e capture no modo solo. O progresso fica neste navegador. O modo online ainda está em desenvolvimento.'],
- en:['Murilo Arts official game · Playable preview','Explore and capture in solo mode. Progress stays in this browser. Online play is still in development.'],
- fr:['Jeu officiel Murilo Arts · Aperçu jouable','Explorez et capturez en solo. La progression reste dans ce navigateur. Le mode en ligne est en développement.'],
- es:['Juego oficial de Murilo Arts · Vista previa jugable','Explora y captura en solitario. El progreso se guarda en este navegador. El modo en línea sigue en desarrollo.']
+ pt:['Jogo oficial Murilo Arts · Prévia jogável','Explore, lute e capture no modo solo. O progresso fica neste navegador. O modo online ainda está em desenvolvimento.'],
+ en:['Murilo Arts official game · Playable preview','Explore, battle and capture in solo mode. Progress stays in this browser. Online play is still in development.'],
+ fr:['Jeu officiel Murilo Arts · Aperçu jouable','Explorez, combattez et capturez en solo. La progression reste dans ce navigateur. Le mode en ligne est en développement.'],
+ es:['Juego oficial de Murilo Arts · Vista previa jugable','Explora, lucha y captura en solitario. El progreso se guarda en este navegador. El modo en línea sigue en desarrollo.']
  }[l];
- return `<!doctype html><html lang="${l==='pt'?'pt-BR':l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#11181a"><title>Eternal Monsters Online | Murilo Arts</title><link rel="stylesheet" href="/cartas/eternal.css?v=3"><script defer src="/cartas/eternal-story.js?v=1"></script><script defer src="/cartas/eternal-client.js?v=3"></script></head><body data-eternal-locale="${l}" data-eternal-mode="${onlinePreview?'online':'guest'}"><header><a class="brand" href="/">MURILO<b>ARTS</b></a><nav aria-label="${s[24]}">${Object.entries(paths).map(([k,p])=>`<a href="${p}"${k===l?' aria-current="page"':''} hreflang="${k}">${k.toUpperCase()}</a>`).join('')}</nav></header><main><section class="intro"><p class="kicker">${alpha[0]}</p><h1>Eternal Monsters <i>Online</i></h1><p class="subtitle">${s[1]}</p><p>${s[2]}</p>${onlinePreview?'':'<p>'+alpha[1]+'</p>'}</section><p id="em-status" role="status"></p><section id="em-profile" class="panel"><form id="em-create"><label>${s[3]} <input id="em-name" name="name" minlength="2" maxlength="24" autocomplete="nickname" required></label><fieldset><legend>${s[4]}</legend><div class="starters" id="em-starters"></div></fieldset><button type="submit" class="primary">${s[5]}</button> <a class="ordinary" id="em-account"${onlinePreview?'':' hidden'} href="${account[l]}">${s[6]}</a></form></section><section id="em-play" hidden>
+ return `<!doctype html><html lang="${l==='pt'?'pt-BR':l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#11181a"><title>Eternal Monsters Online | Murilo Arts</title><link rel="stylesheet" href="/cartas/eternal.css?v=4"><script defer src="/cartas/eternal-story.js?v=1"></script><script defer src="/cartas/eternal-regions.js?v=1"></script><script defer src="/cartas/eternal-combat.js?v=1"></script><script defer src="/cartas/eternal-audio.js?v=1"></script><script defer src="/cartas/eternal-adventure.js?v=1"></script><script defer src="/cartas/eternal-client.js?v=4"></script></head><body data-eternal-locale="${l}" data-eternal-mode="${onlinePreview?'online':'guest'}"><header><a class="brand" href="/">MURILO<b>ARTS</b></a><nav aria-label="${s[24]}">${Object.entries(paths).map(([k,p])=>`<a href="${p}"${k===l?' aria-current="page"':''} hreflang="${k}">${k.toUpperCase()}</a>`).join('')}</nav></header><main><section class="intro"><p class="kicker">${alpha[0]}</p><h1>Eternal Monsters <i>Online</i></h1><p class="subtitle">${s[1]}</p><p>${s[2]}</p>${onlinePreview?'':'<p>'+alpha[1]+'</p>'}</section><p id="em-status" role="status"></p><section id="em-profile" class="panel"><form id="em-create"><label>${s[3]} <input id="em-name" name="name" minlength="2" maxlength="24" autocomplete="nickname" required></label><fieldset><legend>${s[4]}</legend><div class="starters" id="em-starters"></div></fieldset><button type="submit" class="primary">${s[5]}</button> <a class="ordinary" id="em-account"${onlinePreview?'':' hidden'} href="${account[l]}">${s[6]}</a></form></section><section id="em-play" hidden>
  <section class="world-stage" id="em-stage" aria-label="${c[0]}">
   <div class="world"><canvas id="em-canvas" tabindex="0" aria-label="3D"></canvas></div>
   <div class="world-top"><div><strong id="em-alias"></strong><p id="em-live"></p></div><canvas id="em-map" width="100" height="100" aria-label="${s[22]}"></canvas></div>
@@ -35,6 +35,7 @@ function render(locale='pt',{onlinePreview=false}={}){
     <button id="em-online" type="button" data-start="${s[7]}" data-stop="${s[8]}" hidden>${s[7]}</button>
    </div></details>
   </div>
+  <div class="adventure-tools" id="em-adventure-tools" hidden></div>
   <p id="em-world-message" role="status" hidden></p>
   <div class="game-controls">
    <div id="em-joystick" class="analog-stick" role="group" aria-label="${c[9]}"><svg class="analog-mark" viewBox="0 0 80 80" aria-hidden="true"><path d="M36 13l4-5 4 5m23 23 5 4-5 4M44 67l-4 5-4-5M13 44l-5-4 5-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="analog-thumb" aria-hidden="true"></span></div>
@@ -45,7 +46,9 @@ function render(locale='pt',{onlinePreview=false}={}){
     <button type="button" id="em-portrait" aria-label="${c[4]}" title="${c[4]}" data-on="${c[4]}" data-off="${c[5]}" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
    </div>
   </div>
+  <dialog class="adventure-dialog" id="em-adventure-dialog"></dialog>
+  <dialog class="adventure-dialog battle-dialog" id="em-battle-dialog"></dialog>
   <dialog id="em-dialog"><h2 id="em-dialog-title"></h2><p id="em-dialog-text"></p><progress id="em-meter" max="100" hidden></progress><div id="em-choices"></div><button type="button" id="em-close">${s[21]}</button></dialog>
- </section><p id="em-touch-help">${c[1]}</p><div class="details"><section class="panel"><p class="kicker">${s[17]}</p><p id="em-quest" data-first="${s[18]}" data-next="${s[19]}">${s[18]}</p></section><section class="panel"><p class="kicker">${s[20]}</p><ul id="em-roster"></ul></section></div><section id="em-idle" class="panel" hidden></section></section></main><footer>${s[23]}</footer></body></html>`;
+ </section><p id="em-touch-help">${c[1]}</p><section id="em-adventure-summary" class="panel adventure-summary" hidden></section><div class="details"><section class="panel"><p class="kicker">${s[17]}</p><p id="em-quest" data-first="${s[18]}" data-next="${s[19]}">${s[18]}</p></section><section class="panel"><p class="kicker">${s[20]}</p><ul id="em-roster"></ul></section></div><section id="em-idle" class="panel" hidden></section></section></main><footer>${onlinePreview?s[23]:alpha[1]}</footer></body></html>`;
 }
 module.exports={paths,byPath,assets,render};

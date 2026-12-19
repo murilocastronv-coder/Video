@@ -40,3 +40,33 @@
 @media (max-width:650px){.world-stage{height:clamp(310px,64svh,570px)}}
 @media (orientation:landscape) and (max-height:520px){.world-stage:fullscreen .world-top,.world-stage.em-screen-fill .world-top{top:max(6px,env(safe-area-inset-top))}.world-tools{top:max(7px,env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + clamp(58px,15vw,80px) + 7px)}.world-settings>div{max-height:70dvh;overflow:auto}}
 @media (prefers-reduced-motion:reduce){.analog-stick:not(.engaged) .analog-thumb{transition:none}}
+
+.adventure-tools{position:absolute;z-index:3;top:calc(max(9px,env(safe-area-inset-top)) + 53px);left:max(10px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:4px;max-width:65%;align-items:flex-start}
+.adventure-tools button{min-height:44px;background:#102121ee;color:var(--ink);border-color:#a3c4b799;padding:.35rem .5rem;font-size:.73rem}
+.adventure-tools [aria-pressed=true]{background:#356e5d;border-color:#b3dfc5}
+.adventure-summary{margin:8px 0}
+.adventure-summary h2{margin:.08rem 0;font-size:1.04rem;color:var(--mint)}
+.adventure-summary p{margin:.36rem 0;color:var(--muted)}
+.campaign-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.adventure-summary .campaign-line{justify-content:space-between}
+.adventure-dialog{max-height:min(83dvh,650px);overscroll-behavior:contain}
+.adventure-dialog label{display:flex;align-items:center;max-width:100%;margin:.3em 0;gap:6px;flex-wrap:wrap}
+.adventure-dialog select{max-width:100%}
+.adventure-dialog .campaign-line button{padding:.37em .61em}
+.campaign-status{font-size:.87rem;font-style:italic}
+.battle-dialog{bottom:max(7px,env(safe-area-inset-bottom));top:auto;margin:0 auto;width:min(calc(100vw - 18px),570px);padding:11px 12px;border-color:#9bbfab;background:linear-gradient(140deg,#172e29f0,#17232ff5);box-shadow:0 12px 36px #0007;border-radius:16px}
+.battle-dialog::backdrop{background:#07151916}
+.battle-dialog h2{font-size:clamp(.97rem,3.8vw,1.35rem);line-height:1.15;margin:0 0 7px}
+.battle-round,.battle-status{font-size:.82rem;margin:.3rem 0;color:#e3f7ed}
+.battle-round{color:#b4d7c8}
+.battle-events{color:#f5d6a2;display:block;font-size:.74rem;min-height:1em}
+.battle-meters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.battle-meter{padding:5px 8px;display:grid;gap:2px;background:#13201dbf;border-radius:8px;font-size:.81rem}
+.battle-meter strong{overflow-wrap:anywhere}
+.battle-meter progress{margin:0;accent-color:#74d7aa;height:.65rem}
+.battle-meter.wild progress{accent-color:#fc936c}
+.battle-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:7px}
+.battle-actions button{padding:3px 4px;min-height:40px;font-size:.76rem;overflow-wrap:anywhere;line-height:1.12}
+.world-stage.em-in-battle .game-controls{visibility:hidden}
+@media(min-height:600px){.battle-actions button{min-height:44px}}
+@media(orientation:landscape) and (max-height:520px){.battle-dialog{width:min(52vw,520px);margin-left:auto;margin-right:max(10px,env(safe-area-inset-right));max-height:88dvh}.adventure-tools{max-width:31%}}

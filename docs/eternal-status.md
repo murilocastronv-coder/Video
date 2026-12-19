@@ -12,6 +12,14 @@
 - Fase 2 iniciada em acesso administrativo: expedições de três tipos com ouro, XP e materiais; inventário persistente separado dos outros jogos; acúmulo por blocos de 5 min com limite de 24 h. Sem dependência do relógio do aparelho. A transação por conta impede duas coletas do mesmo identificador, inclusive após nova expedição. XP guardado não equivale a treinamento ou nível implementado.
 - Verificação de API com dois clientes HTTP e PGlite: isolamento entre contas, expiração da presença, captura única, versão antiga de perfil preservada, coleta simultânea/reenvio, limite de 24 h e exclusão em cascata. Executar a suíte com @electric-sql/pglite no NODE_PATH: node --test testes/eternal.test.cjs.
 
+## Campanha solo jogável
+- 30 mapas 3D com topografia e cenários próprios gerados a partir de perfis de região, com cenas, objetivos e recompensas em PT-BR, EN, FR e ES. A história começa no Vale com Élia e segue até o epílogo. Não são os 200 episódios cinematográficos da especificação.
+- Encontros por proximidade ou interação com as criaturas do caminho: combate solo por turnos com ataque, poder, defesa com contra-ataque e recuperação; inimigos anunciam a próxima ação. As cinco criaturas capturáveis também podem entrar na equipe ativa.
+- Modo automático: percorre objetivos por caminhos caminháveis, conclui o primeiro diálogo, escolhe ações de combate, captura espécies ainda não coletadas e avança ao próximo mapa. Para se não encontrar trajeto ou após derrotas repetidas; pode ser pausado a qualquer momento. Não roda com o navegador fechado.
+- Trilhas originais sintetizadas por região e batalha, com efeitos de golpe, salto, captura e resultado; ativação explícita. Diálogos e comandos de combate ficam na tela cheia.
+- O progresso de campanha, criaturas e recompensas solo é local a este navegador. Ele não modifica perfis online, moedas de outros jogos nem os recursos das expedições de servidor.
+- QA reproduzível: `node --test testes/eternal-combat.test.cjs`; `node testes/eternal-campaign.cjs` com dependências opcionais de Chromium/Playwright.
+
 ## Fases e critérios de aceite
 | Fase | Entrega | Critério de aceite |
 |---|---|---|
@@ -24,7 +32,7 @@
 | 7 | Integração e lançamento público | Teste de migração e rollback, backup restaurado, rotas privadas revisadas, compatibilidade Android/iPhone e orçamento de infraestrutura aprovado |
 
 ## Não concluído / não alegar como entregue
-- Combate estratégico em tempo real, opções ×1/×2/×4, evoluções, genética, clima completo, montarias, personalização detalhada e treinamento por nível e sincronização testada em dispositivos físicos.
+- Combate multiplayer em tempo real, opções ×1/×2/×4, evoluções, genética, clima completo, montarias, personalização detalhada e treinamento por nível e sincronização testada em dispositivos físicos.
 - MMO em tempo real, PvP, guildas, leilões, economia, raids grandes, fazenda, temporadas, loja e painel.
 - Faltam 199 episódios além do início jogável. A meta de 500 espécies só conta espécies com modelos originais e atributos completos; nomes de encontros e variações não equivalem a espécies prontas.
 - A meta de 60 FPS e o desempenho no iPhone/Android físico não são garantidos sem medições locais.
