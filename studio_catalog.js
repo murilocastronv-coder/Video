@@ -65,7 +65,12 @@ function renderCatalog({en=false,locale=en?'en':'pt',kind=null,approved=[],workL
  const native=en?'en':'pt';
  const cats={game:[{title:t('A Chama Desperta','The Flame Awakens','La flamme s’éveille','La llama despierta'),description:t('RPG idle 3D gratuito para jogar no navegador.','A free 3D idle RPG you can play in your browser.','Un RPG idle 3D gratuit à jouer dans votre navigateur.','Un RPG idle 3D gratuito para jugar en tu navegador.'),url:game,image:'/cartas/jogo-capa.webp',language:native,badge:t('Jogo oficial','Official game','Jeu officiel','Juego oficial')}],series:[],film:[],music:[]};
  const sky=require('./studio_sky_page');
- cats.game.unshift({title:sky.title[locale],url:sky.paths[locale],image:sky.cover,language:locale,
+ const crystal=require('./studio_crystal_page');
+ cats.game.unshift({id:'murilo-crystal-forge',title:crystal.title[locale],url:crystal.paths[locale],image:crystal.cover,language:locale,
+   badge:t('NOVO · PUZZLE 3D','NEW · 3D PUZZLE','NOUVEAU · PUZZLE 3D','NUEVO · PUZZLE 3D'),
+   description:t('Encaixe cristais, limpe linhas e explore 2.304 fases, além dos modos diário e infinito.','Place crystals, clear lines, and explore 2,304 levels plus daily and endless modes.','Placez des cristaux, effacez des lignes et explorez 2 304 niveaux, plus les modes quotidien et infini.','Coloca cristales, limpia líneas y explora 2.304 niveles, además de los modos diario e infinito.')});
+
+ cats.game.splice(1,0,{title:sky.title[locale],url:sky.paths[locale],image:sky.cover,language:locale,
    badge:t('Jogo oficial · Murilo Arts','Murilo Arts official game','Jeu officiel · Murilo Arts','Juego oficial · Murilo Arts'),
    description:t('Ação em ilhas flutuantes. 200 capítulos, no navegador, solo ou em dupla online.','Floating-island action. 200 browser chapters, solo or online co-op.','Aventure dans les îles flottantes. 200 chapitres, en solo ou en coop.','Acción en islas flotantes. 200 capítulos, en solitario o cooperativo.')});
  const track=(title,slug,file,creator,description,badge)=>cats.music.push({title,url:loc('music')+'#track-'+slug,id:'track-'+slug,player:{type:'audio',src:'/cartas/'+file},creator,description,badge});
@@ -76,7 +81,7 @@ function renderCatalog({en=false,locale=en?'en':'pt',kind=null,approved=[],workL
  for(const [language,entries] of Object.entries({pt:[['A Chama Desperta','Kael descobre uma chama que mal consegue controlar.','/cartas/capa.webp'],['Kael desafia o Guardião do Templo','O Guardião de Pedra põe Kael à prova.','/cartas/guardiao.webp'],['Os Generais de Vorak','Doran revela a ameaça que se aproxima.','/episodios/os-generais-de-vorak.jpg']],en:[['The Flame Awakens','Kael discovers a flame he can barely control.','/cartas/capa.webp'],['The Path of the Blue Fire','A stone guardian puts Kael to the test.','/cartas/guardiao.webp']]})) entries.forEach(([title,description,image],i)=>cats.series.push({title,description,image,url:seriesLinks[language]+(i+1),badge:'EP 0'+(i+1),language,player:{type:'video',src:ytPlayer(episodes[language][i])}}));
  for(const a of Array.isArray(approved)?approved:[]){if(!a||!Object.hasOwn(cats,a.kind)||cats[a.kind].length>=60)continue;const url=external(a.url);if(url&&a.title)cats[a.kind].push({url,title:String(a.title).slice(0,120),description:String(a.description||'').slice(0,400),creator:String(a.creatorName||'').slice(0,80),badge:t('Comunidade','Community','Communauté','Comunidad'),community:true,player:embeddedPlayer(url,a.kind),language:locales.includes(a.language)?a.language:null});}
  for(const [k,items] of Object.entries(cats))for(const a of items){
-  const identity=a.community?'community:'+a.url:k==='game'?'official-game':a.id||a.url;
+  const identity=a.community?'community:'+a.url:k==='game'?(a.id||'official-game'):a.id||a.url;
   a.key=createHash('sha256').update(k+'|'+identity).digest('hex').slice(0,32);
  }
  if(indexOnly){
