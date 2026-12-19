@@ -43,6 +43,7 @@ try{
 const sendSave=()=>{try{localStorage.setItem('murilo-sky-v1',JSON.stringify(save));}catch{}};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas=$('sky'),g=canvas.getContext('2d',{alpha:false});
+let renderer3D,attempted3D=false;
 const state={stage:SKY_LEVELS.getStage(1),me:null,peer:null,cam:0,items:new Set(),particles:[],reduced};
 let room=null,netBusy=false,netAt=0,netErrors=0,playing=false,ended=false,roomBusy=false,worldIdx=Math.floor((save.open-1)/20),time=0,elapsed=0,falls=0,cp=null,last=0,raf=0,toastTimer=0;
 let width=780,height=600,pixel=1,buffers=0;
@@ -184,7 +185,8 @@ function loop(ms){
  raf=0;if(!playing)return;if(!last)last=ms;
  const d=Math.min(.042,Math.max(0,(ms-last)/1000));last=ms;time+=d;
  for(let remain=d;remain>0;){const dt=Math.min(.012,remain);tick(dt);remain-=dt;}
- if(pixel&&buffers){g.setTransform(pixel,0,0,buffers,0,0);SKY_ART.draw(g,width,height,canvas,state,time);}
+ if(!attempted3D&&globalThis.SKY_3D){attempted3D=true;try{renderer3D=SKY_3D.create(canvas);}catch{renderer3D=null;}if(!renderer3D)canvas.parentElement.dataset.renderer='2d';}
+ if(pixel&&buffers&&(!renderer3D||!renderer3D.draw(width,height,state,time))){g.setTransform(pixel,0,0,buffers,0,0);SKY_ART.draw(g,width,height,canvas,state,time);}
  const t='⚡ '+cells()+'/3 '+copy.pieces+' · ✦ '+Math.max(0,state.items.size-cells())+' · '+ftime(elapsed)+(room?' · ◎ '+(state.peer?.ready?'2':'1')+'/2':'');
  if($('meter').textContent!==t)set('meter',t);
  raf=requestAnimationFrame(loop);
