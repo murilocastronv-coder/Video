@@ -1,0 +1,12 @@
+body.iphone-guide{box-sizing:border-box;margin:0;min-height:100vh;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 25% 0,#362533 0,transparent 58%),#131116;color:#fff4f1;font:16px/1.5 system-ui,-apple-system,sans-serif}
+.iphone-guide main{max-width:510px;margin:0 auto;padding:clamp(22px,6vw,42px);border:1px solid #ffffff29;background:#1a1720;border-radius:22px}
+.iphone-guide img{display:block;border-radius:18px}
+.iphone-brand{font-weight:900;letter-spacing:.13em;font-size:.78rem}.iphone-brand b{color:#ff696d}
+.iphone-guide h1{font-size:clamp(1.95rem,7vw,3rem);line-height:1.04;letter-spacing:-.04em;margin:.4em 0}
+.iphone-guide p{color:#e2d6dc}.iphone-guide ol{padding-left:1.5em}.iphone-guide li{padding-left:.24em;margin:.5em 0}.iphone-guide li::marker{font-weight:800;color:#ff8c90}
+.iphone-guide a{color:inherit}.iphone-guide a:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.iphone-guide .iphone-back{display:inline-block;padding:.65rem .9rem;border-radius:.65rem;background:#ffe0dc;color:#28161c;font-weight:800;text-decoration:none}
+.iphone-guide nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.iphone-guide nav a{padding:.35rem .65rem;min-height:26px;border:1px solid #665260;border-radius:.55rem;text-decoration:none}.iphone-guide nav a[aria-current]{background:#463043}
+@media (display-mode:standalone){.store-footer{display:none!important}}
+.iphone-hero-link{display:inline-block;margin-top:12px;padding:8px 0;color:#ffdbd9;text-decoration:underline;text-underline-offset:.25em;font-weight:700}
+@media (display-mode:standalone){[data-iphone-install]{display:none!important}}
