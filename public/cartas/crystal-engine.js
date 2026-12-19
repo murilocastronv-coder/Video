@@ -70,6 +70,40 @@
    return makePiece(shapeFor(pool[pick(random,pool.length)]),random);
   });
  }
+ // Oversized pieces are only introduced on newly dealt Endless trays. Campaign
+ // and Daily still use their original seeded witnesses and exact shape tables.
+ const XL=Object.freeze({
+  6:[['###','###'],['##','##','##'],['####','#...','#...'],['####','...#','...#'],['#..','#..','#..','###'],['..#','..#','..#','###']],
+  8:[['####','####'],['##','##','##','##'],['.##','###','###'],['##.','###','###'],['###','###','.##'],['###','###','##.']],
+  9:[['###','###','###']]
+ });
+ function xlShape(pattern){
+  const cells=[];
+  for(let y=0;y<pattern.length;y++)for(let x=0;x<pattern[y].length;x++)if(pattern[y][x]==='#')cells.push([x,y]);
+  return {cells};
+ }
+ function endlessBatch(seed,board,number,legacy=false){
+  const stock=legacy?randomBatchLegacy(seed):randomBatch(seed);
+  if(!Array.isArray(board)||board.length!==SIDES||!Number.isInteger(number)||number<1)return stock;
+  const preferred=[6,8,9,0][(number-1)%4];
+  if(!preferred)return stock;
+  const random=rng((Number(seed)>>>0)^Math.imul(number,0x68e31da4));
+  const slot=pick(random,3);
+  const helpers=stock.map((p,i)=>i===slot||p.cells.length<=5?p:makePiece(BLOCKS[pick(random,9)],random));
+  const remaining=helpers.filter((_,i)=>i!==slot);
+  const sizes=[6,8,9].filter(n=>n<=preferred).reverse();
+  for(const size of sizes){
+   const options=shuffle(XL[size].slice(),random).map(pattern=>makePiece(xlShape(pattern),random));
+   for(const p of options)for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+    const move=apply(board,p,x,y);
+    if(move&&anyFit(move.board,remaining)){
+     helpers[slot]=p;
+     return helpers;
+    }
+   }
+  }
+  return stock;
+ }
  function fits(board,piece,x,y){
   if(!piece?.cells?.length||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0)return false;
   for(const [dx,dy] of piece.cells){
@@ -205,5 +239,5 @@
   }
   return clinical(n,random);
  }
- return Object.freeze({SIZE,TOTAL,makeLevel,apply,fits,anyFit,randomBatch,makeLevelLegacy,randomBatchLegacy});
+ return Object.freeze({SIZE,TOTAL,makeLevel,apply,fits,anyFit,randomBatch,makeLevelLegacy,randomBatchLegacy,endlessBatch});
 });

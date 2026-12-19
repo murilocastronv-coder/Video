@@ -150,7 +150,7 @@ function launch(target='campaign',n=save.open,restore=false){
   state.rack=opening();
   if(!save.guideSeen)state={...state,...intro(),guide:true};
  }
- if(matching&&Array.isArray(s.board)&&s.board.length===64&&s.board.every(x=>Number.isInteger(x)&&x>=0&&x<=7)&&Array.isArray(s.rack)&&s.rack.length<=3&&s.rack.every(x=>x===null||Number.isInteger(x?.color)&&x.color>=1&&x.color<=7&&Array.isArray(x.cells)&&x.cells.length<=9&&x.cells.every(c=>Array.isArray(c)&&c.length===2&&c.every(y=>Number.isInteger(y)&&y>=0&&y<=7))))state={board:s.board,lines:s.lines|0,score:s.score|0,combo:s.combo|0,guide:!gen&&!save.guideSeen&&s.guide===true,placed:s.placed|0,seed:s.seed|0,rackFrom:s.rackFrom|0,rack:s.rack};
+ if(matching&&Array.isArray(s.board)&&s.board.length===64&&s.board.every(x=>Number.isInteger(x)&&x>=0&&x<=7)&&Array.isArray(s.rack)&&s.rack.length<=3&&s.rack.every(x=>x===null||Number.isInteger(x?.color)&&x.color>=1&&x.color<=7&&Array.isArray(x.cells)&&x.cells.length<=9&&x.cells.every(c=>Array.isArray(c)&&c.length===2&&c.every(y=>Number.isInteger(y)&&y>=0&&y<=7))))state={board:s.board,lines:s.lines|0,score:s.score|0,combo:s.combo|0,guide:!gen&&!save.guideSeen&&s.guide===true,placed:s.placed|0,seed:s.seed>>>0,rackFrom:s.rackFrom|0,rack:s.rack};
  document.querySelectorAll('button[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.mode===mode)));
  say(tr(0));update();musicSync();store();
 }
@@ -271,7 +271,7 @@ function move(x,y){
   state.rackFrom+=3;
   if(gen)state.rack=gen.pieces.slice(state.rackFrom,state.rackFrom+3).map(x=>x||null);
   else if(fromGuide)state.rack=opening();
-  else {state.seed=(Math.imul(state.seed,1664525)+1013904223)>>>0;state.rack=rules===1&&E.randomBatchLegacy?E.randomBatchLegacy(state.seed):E.randomBatch(state.seed);}
+  else {state.seed=(Math.imul(state.seed,1664525)+1013904223)>>>0;state.rack=E.endlessBatch(state.seed,state.board,Math.floor(state.placed/3),rules===1);}
  }
  if(!state.rack.some(Boolean)||!E.anyFit(state.board,state.rack.filter(Boolean))){finish(false);return true;}
  

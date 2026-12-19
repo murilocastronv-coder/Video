@@ -57,3 +57,45 @@ test('determinism, sensitivity and three-piece endless rack',()=>{
  const empty=Array(64).fill(0);
  for(let i=0;i<64;i++){const rack=randomBatch(Math.imul(i,1234567));assert.equal(rack.length,3);for(const p of rack)assert.ok(fits(empty,p,0,0));}
 });
+test('new Endless draws offer connected, fixed 6-, 8- and 9-cell pieces on open boards',()=>{
+ const {endlessBatch}=require('../public/cartas/crystal-engine.js'), empty=Array(64).fill(0);
+ for(let seed=1;seed<=35;seed++){
+  for(const [number,target] of [[1,6],[2,8],[3,9],[5,6],[6,8],[7,9]]){
+   const r=endlessBatch(seed*27255,empty,number);
+   assert.deepEqual(endlessBatch(seed*27255,empty,number),r);
+   assert.equal(r.length,3); assert.ok(r.every(p=>fits(empty,p,0,0)));
+   const large=r.filter(p=>p.cells.length>5);assert.equal(large.length,1);assert.equal(large[0].cells.length,target);
+   const coords=new Set(large[0].cells.map(c=>c.join(','))), visited=new Set(), pending=[large[0].cells[0]];
+   assert.equal(coords.size,target);
+   while(pending.length){
+    const [x,y]=pending.pop(), key=x+','+y;
+    if(visited.has(key)||!coords.has(key))continue;
+    visited.add(key);pending.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+   }
+   assert.equal(visited.size,target,'piece must be one connected shape');
+  }
+  assert.deepEqual(endlessBatch(seed,empty,4),randomBatch(seed));
+ }
+ assert.ok(empty.every(v=>v===0));
+});
+test('oversized deal requires an actual footprint and room for at least one following piece',()=>{
+ const {endlessBatch}=require('../public/cartas/crystal-engine.js');
+ for(let seed=1;seed<=24;seed++){
+  const board=Array.from({length:64},(_,i)=>(i+Math.floor(i/8)*3+seed)%7<2?2:0), copy=board.slice();
+  for(const n of [1,2,3]){
+   const r=endlessBatch(seed*16389,board,n);
+   if(JSON.stringify(r)===JSON.stringify(randomBatch(seed*16389)))continue;
+   const large=r.find(p=>p.cells.length>5);
+   const others=r.filter(p=>p!==large);
+   let path=false;
+   for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    const moved=apply(board,large,x,y);
+    if(moved&&anyFit(moved.board,others))path=true;
+   }
+   assert.ok(path);
+  }
+  assert.deepEqual(board,copy);
+ }
+ const crowded=Array.from({length:64},(_,i)=>(i+Math.floor(i/8))%2?7:0);
+ assert.deepEqual(endlessBatch(9123,crowded,3),randomBatch(9123));
+});
