@@ -1,0 +1,13 @@
+// Painel: conta quem jogou com conta e sem conta. Precisa do servidor local (porta 4200) e de um Postgres de teste vazio de visitas.
+const B='http://localhost:4200',O={'Content-Type':'application/json',Origin:B,'User-Agent':'Mozilla/5.0 Teste'};let ok=0,ruim=0;const t=(n,c,x)=>{if(c)ok++;else{ruim++;console.log('FALHOU',n,JSON.stringify(x)||'')}};
+const ip=()=>'10.7.'+Math.floor(Math.random()*250)+'.'+Math.floor(Math.random()*250);
+(async()=>{const L=await fetch(B+'/api/admin/entrar',{method:'POST',headers:O,body:JSON.stringify({senha:'senha-de-teste-123'})}),ck=L.headers.getSetCookie()[0].split(';')[0];
+ const ve=async()=>{await new Promise(r=>setTimeout(r,300));const d=await(await fetch(B+'/api/admin/dados',{headers:{Cookie:ck}})).json();return{h:d.dias[d.dias.length-1],s:d.semana,d}},p=(u,b,i,c,ua)=>fetch(B+u,{method:'POST',headers:{...O,'cf-connecting-ip':i,...(c?{Cookie:c}:{}),...(ua?{'User-Agent':ua}:{})},body:JSON.stringify(b)});
+ const novo=async()=>{const i=ip(),r=await p('/api/cadastro',{name:'Teste',email:'p'+Math.random()+'@t.com',password:'senha-teste-1234'},i);return[i,r.headers.getSetCookie()[0].split(';')[0]]};
+ const a=await ve();let i=ip();await p('/api/uso',{p:'site'},i);let b=await ve();t('visita não é jogador',b.h.visitas===a.h.visitas+1&&b.h.jogaram===a.h.jogaram,b.h);
+ await p('/api/uso',{p:'jogo',e:'jogo'},i);await p('/api/uso',{p:'jogo',e:'jogo'},i);let c=await ve();t('sem conta conta 1 vez',c.h.sem===b.h.sem+1&&c.h.com===b.h.com&&c.h.abriu===b.h.abriu+2,c.h);
+ const[j,k]=await novo();await p('/api/uso',{p:'jogo',e:'jogo'},j,k);await p('/api/uso',{p:'jogo',e:'fase'},j,k);let d=await ve();t('com conta',d.h.com===c.h.com+1&&d.h.sem===c.h.sem&&d.h.fases===c.h.fases+1,d.h);t('semana',d.s.com===c.s.com+1&&d.s.sem===c.s.sem,d.s);
+ await p('/api/uso',{p:'jogo',e:'jogo'},ip(),k);let e=await ve();t('mesma conta em outra rede não repete',e.s.com===d.s.com,e.s);
+ await p('/api/vila/entrar',{ch:0},ip());let f=await ve();t('cidade marca sem o navegador avisar',f.h.sem===e.h.sem+1,f.h);const[m,n]=await novo();await p('/api/vila/entrar',{ch:0},m,n);let g=await ve();t('cidade com conta',g.h.com===f.h.com+1&&g.h.sem===f.h.sem,g.h);
+ await p('/api/uso',{p:'jogo',e:'jogo'},ip(),null,'Googlebot/2.1');let h=await ve();t('robô fora',h.h.visitas===g.h.visitas,h.h);const x=ip();await p('/api/uso',{p:'jogo',e:'jogo'},x);const[,y]=await novo();await p('/api/uso',{p:'jogo'},x,y);let z=await ve();t('criou conta depois de jogar: sai do sem conta',z.h.sem===h.h.sem,z.h);
+ t('14 dias',z.d.dias.length===14);console.log(ok+' certos, '+ruim+' falhas');process.exit(ruim?1:0)})().catch(e=>{console.error(e);process.exit(1)});
