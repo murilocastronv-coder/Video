@@ -1,5 +1,5 @@
 'use strict';
-const links=new Set(['/jogo','/en/game','/guardioes-do-ceu-quebrado','/en/guardians-of-the-broken-sky','/fr/gardiens-du-ciel-brise','/es/guardianes-del-cielo-roto']);
+const links=new Set(['/','/en','/fr','/es','/jogo','/en/game','/guardioes-do-ceu-quebrado','/en/guardians-of-the-broken-sky','/fr/gardiens-du-ciel-brise','/es/guardianes-del-cielo-roto']);
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('push',event=>{
  let msg;try{msg=event.data?.json();}catch{return;}

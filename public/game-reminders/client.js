@@ -38,8 +38,8 @@ function activation(registration){
 function prepare(){
  if(!webCap)return Promise.resolve();
  return prepareTask??=(async()=>{
-  config=await call('GET');registered=config.registered;active=config.active&&Notification.permission==='granted';
-  if(played||registered){
+  config=await call('GET');registered=config.registered&&config.kind!=='site';active=registered&&config.active&&Notification.permission==='granted';
+  if(played||config.registered){
    reg=await activation(await navigator.serviceWorker.register('/game-reminders/sw.js',{scope:'/game-reminders/'}));
    if(registered&&!await reg.pushManager.getSubscription())active=false;
   }
