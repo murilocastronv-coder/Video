@@ -70,3 +70,24 @@
 .world-stage.em-in-battle .game-controls{visibility:hidden}
 @media(min-height:600px){.battle-actions button{min-height:44px}}
 @media(orientation:landscape) and (max-height:520px){.battle-dialog{width:min(52vw,520px);margin-left:auto;margin-right:max(10px,env(safe-area-inset-right));max-height:88dvh}.adventure-tools{max-width:31%}}
+
+/* Keep the fighters fully clear of the command sheet, including short WebViews. */
+.world-stage.em-in-battle{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;z-index:10001;border:0;border-radius:0;background:#101b25}
+.world-stage.em-in-battle #em-canvas{position:absolute;inset:0 0 auto;height:max(130px,calc(100% - 245px));mask-image:linear-gradient(to bottom,#000 90%,transparent)}
+.world-stage.em-in-battle .world-top,.world-stage.em-in-battle .adventure-tools,.world-stage.em-in-battle .world-tools,.world-stage.em-in-battle #em-world-message{visibility:hidden}
+.battle-dialog{max-height:min(56dvh,244px);overflow:auto;border-color:#789f9c;background:linear-gradient(145deg,#172e30,#111f2a);overscroll-behavior:contain}
+.battle-dialog::backdrop{background:transparent}
+.battle-meter progress{transition:none}
+.battle-actions button:disabled{opacity:.42}
+@media(min-height:755px) and (orientation:portrait){.world-stage.em-in-battle #em-canvas{height:calc(100% - 245px)}}
+@media(orientation:landscape) and (max-height:520px){
+ .world-stage.em-in-battle #em-canvas{width:53%;height:100%;mask-image:linear-gradient(to right,#000 87%,transparent)}
+ .battle-dialog{width:min(47vw - 12px,520px);max-height:calc(100dvh - 16px)}
+}
+
+.battle-dialog .battle-meter{padding:4px 7px;line-height:1.26}
+.battle-dialog .battle-status,.battle-dialog .battle-round{margin:.16rem 0}
+.battle-dialog .battle-round{line-height:1.23}
+.battle-dialog .battle-events{line-height:1.12}
+
+.battle-dialog .battle-events{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -16,10 +16,11 @@ const webglFile=path.join(source,'eternal3d/world.js.gz');
  });
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const base='http://127.0.0.1:'+server.address().port;
- const sp=(await import('@sparticuz/chromium')).default;
+ const sp=process.env.CHROMIUM_PATH?null:(await import('@sparticuz/chromium')).default;
+ const until=async(fn,ms=15000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await fn())return;await new Promise(r=>setTimeout(r,45));}throw Error('Condition did not become true');};
  let browser;
  try{
- browser=await chromium.launch({executablePath:await sp.executablePath(),args:[...sp.args.filter(x=>x!=='--disable-web-security'),'--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||await sp.executablePath(),args:[...(sp?sp.args.filter(x=>x!=='--disable-web-security'):['--no-sandbox','--disable-dev-shm-usage']),'--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const c=await browser.newContext({...devices['Galaxy S9+'],deviceScaleFactor:1});
  const p=await c.newPage(), d=await c.newCDPSession(p);p.setDefaultTimeout(15000);
  let errors=[];
@@ -50,13 +51,21 @@ const webglFile=path.join(source,'eternal3d/world.js.gz');
  const store=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('eternal-monsters-preview-1')));
  assert.equal((await store()).progress.lira,true);
  await bm.getByRole('button',{name:'Pausar automático',exact:true}).tap();
+ await p.locator('#em-stage.em-in-battle').waitFor();
+ await until(()=>bm.getByRole('button',{name:'Ataque',exact:true}).isEnabled());
  const hp=Number(await bm.locator('.wild progress').getAttribute('value'));
+ const box=await p.locator('#em-canvas').boundingBox(), commands=await bm.boundingBox();
+ assert(box.y+box.height<commands.y+14,'3D view must not sit under the controls');
+ if(process.env.EM_QA_SCREENSHOTS)await p.screenshot({path:'/tmp/em-fight-idle.png'});
  await bm.getByRole('button',{name:'Ataque',exact:true}).tap();
- assert(Number(await bm.locator('.wild progress').getAttribute('value'))<hp);
+ assert.equal(await bm.getByRole('button',{name:'Ataque',exact:true}).isDisabled(),true);
+ await until(async()=>Number(await bm.locator('.wild progress').getAttribute('value'))<hp);
+ await bm.getByRole('button',{name:'Ataque',exact:true}).waitFor();
  await bm.getByRole('button',{name:'Defender',exact:true}).tap();
- console.log('PASS automatic intro/pathfinding and wild encounter, plus manual attack and guard');
+
+ console.log('PASS clear mobile battle stage, synchronized HP, manual attack and guard');
  await bm.getByRole('button',{name:'Automático',exact:true}).tap();
- await p.waitForFunction(()=>JSON.parse(localStorage.getItem('eternal-monsters-preview-1')).progress.adventure.region===1,{}, {timeout:45000});
+ await until(async()=>(await store()).progress.adventure?.region===1,45000);
  const result=await store();assert.equal(result.progress.adventure.done[0],0);
  assert(result.progress.adventure.xp>0);assert(result.progress.firstCapture);
  assert(result.profile.creatures.some(c=>c.species==='braseiro'));
@@ -65,6 +74,19 @@ const webglFile=path.join(source,'eternal3d/world.js.gz');
  await p.locator('#em-adventure-summary h2').waitFor();
  assert((await p.locator('#em-adventure-summary h2').innerText()).includes('Mapa 2/30'));
  assert.deepEqual(errors,[]);
+ const landscape=await browser.newContext({viewport:{width:720,height:360},hasTouch:true,deviceScaleFactor:1});
+ const wide=await landscape.newPage();
+ await wide.addInitScript(()=>localStorage.setItem('eternal-monsters-preview-1',JSON.stringify({profile:{name:'Teste',starter:'voltari',x:-18.5,z:-15,cores:5,creatures:[{species:'voltari',quantity:1}]},progress:{lira:true}})));
+ await wide.goto(base+'/eternal-monsters-online',{waitUntil:'domcontentloaded'});
+ await wide.locator('#em-stage.em-in-battle').waitFor();
+ const wideView=await wide.locator('#em-canvas').boundingBox(),wideCommands=await wide.locator('#em-battle-dialog').boundingBox();
+ assert(wideView.x+wideView.width<=wideCommands.x,'landscape combat controls must be beside the stage');
+ const wideDialog=wide.locator('#em-battle-dialog');
+ await wideDialog.getByRole('button',{name:'Ataque',exact:true}).tap();
+ await wideDialog.getByRole('button',{name:'Poder',exact:true}).tap();
+ if(process.env.EM_QA_SCREENSHOTS){await wide.waitForTimeout(300);await wide.screenshot({path:'/tmp/em-fight-wide.png'});}
+ await until(()=>wideDialog.getByRole('button',{name:'Ataque',exact:true}).isEnabled());
+ await landscape.close();
  console.log('PASS automatic victory/capture/travel, save/reload');
 
  }finally{if(browser)await browser.close();await new Promise(ok=>server.close(ok));}

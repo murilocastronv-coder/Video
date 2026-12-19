@@ -37,3 +37,9 @@
 - Faltam 199 episódios além do início jogável. A meta de 500 espécies só conta espécies com modelos originais e atributos completos; nomes de encontros e variações não equivalem a espécies prontas.
 - A meta de 60 FPS e o desempenho no iPhone/Android físico não são garantidos sem medições locais.
 - Redis, CDN especializada, serviços externos para loja e gastos devem ser avaliados mais tarde; nenhuma contratação foi feita.
+
+### Combate 3D cinematográfico
+- A prévia solo agora usa uma arena 3D em tela inteira para o encontro, com os próprios modelos das criaturas. A interface de comandos não cobre a ação em retrato nem em paisagem.
+- Ataques de contato têm preparação, investida, impacto e recuo. Poderes usam efeitos por elemento (fogo, água, natureza, eletricidade e sombra); defesa, cura e finalizações têm animações distintas.
+- As duas criaturas agem na ordem dos eventos do combate. Vida e som mudam no impacto. Os comandos não repetem um turno em andamento; o modo automático espera a animação e segue usando a mesma estratégia e as mesmas recompensas.
+- Não altera o save, os mapas, a lógica de dano ou a disponibilidade do multiplayer. Efeitos e movimento de câmera são reduzidos com a preferência de acessibilidade.

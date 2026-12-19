@@ -46,7 +46,7 @@ function mount({locale,world,targets,profile,progress,position,loc,nameOf,save,c
  const done=new Set(Array.isArray(src.done)?src.done.filter(i=>Number.isInteger(i)&&i>=0&&i<=max):[]);
  let unlocked=0;while(unlocked<max&&done.has(unlocked))unlocked++;
  let region=bounded(src.region,0,unlocked), team=owned(src.team)?src.team:profile.starter;
- let auto=false,battle=null,lastTarget='',pausedUntil=0,nextAction=0,tracer=[],goalKey='',lastPlan=0,lastTrack=null,stuckSince=0;
+ let auto=false,battle=null,turn=null,turnTimer=0,hpView=null,lastTarget='',pausedUntil=0,nextAction=0,tracer=[],goalKey='',lastPlan=0,lastTrack=null,stuckSince=0;
  let lastAmbush='',closeAfter=0,captureUsed=false,localXp=bounded(src.xp,0,1e9),localGold=bounded(src.gold,0,1e9), timer;
  const current=()=>R[region], canAuto=()=>!document.hidden&&auto&&!story.open&&!blocked();
  function owned(id){return typeof id==='string'&&profile.creatures.some(c=>c.species===id&&c.quantity>0);}
@@ -119,6 +119,7 @@ function mount({locale,world,targets,profile,progress,position,loc,nameOf,save,c
    pausedUntil=performance.now()+2300;
    if(auto)setAuto(false);
   }
+  clearTimeout(turnTimer);turn=null;hpView=null;
   battle=null;stopMove();world.setBattle?.(false,lastTarget);syncBattleScreen();
   if(modal.open)modal.close();
   stateOfSound();updateInput();renderSummary();
@@ -128,6 +129,7 @@ function mount({locale,world,targets,profile,progress,position,loc,nameOf,save,c
   stopMove();lastTarget=target;lastAmbush=target;captureUsed=false;closeAfter=0;
   battle=C.newBattle({starter:team,target,region,seed:Math.floor(Math.random()*4294967296)});
   if(!battle)return false;
+  hpView={player:battle.playerHp,enemy:battle.enemyHp};
   nextAction=performance.now()+700;syncBattleScreen();world.setBattle?.(true,target);stateOfSound();
   if(ambush)audio.effect('ambush');
   renderBattle(ambush?L.alarm:'');
@@ -144,19 +146,19 @@ function mount({locale,world,targets,profile,progress,position,loc,nameOf,save,c
   const sheet=mk('div',null,'battle-sheet');
   const title=mk('h2',battle.status==='won'?L.won:battle.status==='lost'?L.lost:L.wild);
   const meters=mk('div',null,'battle-meters');
-  meters.append(meter(nameOf(team),battle.playerHp,battle.playerMaxHp,'allied'),meter(nameOf(lastTarget),battle.enemyHp,battle.enemyMaxHp,'wild'));
+  meters.append(meter(nameOf(team),hpView?.player??battle.playerHp,battle.playerMaxHp,'allied'),meter(nameOf(lastTarget),hpView?.enemy??battle.enemyHp,battle.enemyMaxHp,'wild'));
   sheet.append(title,meters);
   const commands=mk('div',null,'battle-actions');
   if(battle.status==='active'){
    const t=statusNode(message||L[battle.telegraph?.id]||L.choose);t.setAttribute('role','status');
    sheet.append(mk('p',L.round+' '+battle.round+' · '+L.energy+' '+battle.energy+'/'+battle.maxEnergy,'battle-round'),t);
-   if(battle.events?.length){
+   if(!turn&&battle.events?.length){
     const hits=battle.events.filter(e=>e.kind==='damage'||e.kind==='heal').map(e=>(e.actor==='player'?nameOf(team):nameOf(lastTarget))+' · '+(e.kind==='damage'?L.damage:L.healing)+' '+e.amount);
     if(hits.length)sheet.append(mk('small',hits.join('  |  '),'battle-events'));
    }
    for(const action of ['attack','power','guard','heal']){
     const b=textButton(L[action],()=>act(action),action==='power'?'primary':'');
-    if(typeof C.canAct==='function'&&!C.canAct(battle,action))b.disabled=true;
+    if(turn||(typeof C.canAct==='function'&&!C.canAct(battle,action)))b.disabled=true;
     commands.append(b);
    }
    commands.append(textButton(auto?L.pause:L.auto,()=>setAuto(!auto)),textButton(L.run,()=>closeBattle({retreat:true})));
@@ -174,28 +176,52 @@ function mount({locale,world,targets,profile,progress,position,loc,nameOf,save,c
   sheet.append(commands);
   const focus=modal.contains(document.activeElement)?[...modal.querySelectorAll('button')].indexOf(document.activeElement):-1;
   modal.setAttribute('aria-label',title.textContent);modal.replaceChildren(sheet);
-  if(focus>=0)modal.querySelectorAll('button')[focus]?.focus({preventScroll:true});
+  if(focus>=0){
+   const keep=modal.querySelectorAll('button')[focus];
+   if(keep&&!keep.disabled)keep.focus({preventScroll:true});
+  }
  }
  function act(action){
-  if(!battle||battle.status!=='active')return;
+  if(turn||!battle||battle.status!=='active')return;
   const prev=battle,next=C.step(prev,action);if(!next||next===prev)return;
-  battle=next;nextAction=performance.now()+560;audio.effect(action);world.battleImpact?.(action,battle.events);
-  let result='';
-  if(battle.status==='won'){
-   const r=current();
-   if(lastTarget===r.encounter&&!done.has(region)){
-    done.add(region);while(unlocked<max&&done.has(unlocked))unlocked++;
-    localGold+=r.reward.gold;localXp+=r.reward.xp;
-    profile.cores=Math.min(30,(profile.cores||0)+1);
-    result=L.grant+': +'+r.reward.xp+' XP / +'+r.reward.gold;
-    store();renderSummary();
+  const token={};turn=token;nextAction=Infinity;
+  renderBattle('');
+  const finish=()=>{
+   if(turn!==token)return;
+   clearTimeout(turnTimer);turn=null;battle=next;nextAction=performance.now()+105;
+   hpView={player:next.playerHp,enemy:next.enemyHp};
+   let result='';
+   if(next.status==='won'){
+    const r=current();
+    if(lastTarget===r.encounter&&!done.has(region)){
+     done.add(region);while(unlocked<max&&done.has(unlocked))unlocked++;
+     localGold+=r.reward.gold;localXp+=r.reward.xp;
+     profile.cores=Math.min(30,(profile.cores||0)+1);
+     result=L.grant+': +'+r.reward.xp+' XP / +'+r.reward.gold;
+     store();renderSummary();
+    }
+    audio.effect('win');stateOfSound();closeAfter=performance.now()+950;
+   }else if(next.status==='lost'){
+    audio.effect('lose');stateOfSound();closeAfter=performance.now()+1300;
+    if(auto)result=L.care;
    }
-   audio.effect('win');stateOfSound();closeAfter=performance.now()+1100;
-  }else if(battle.status==='lost'){
-   audio.effect('lose');stateOfSound();closeAfter=performance.now()+1600;
-   if(auto)result=L.care;
-  }
-  renderBattle(result);
+   renderBattle(result);
+  };
+  const cue=e=>{
+   if(turn!==token)return;
+   if(e.kind==='damage'||e.kind==='heal'){
+    const idx=e.kind==='heal'?e.actor:e.actor==='player'?'enemy':'player';
+    const side=modal.querySelector(idx==='enemy'?'.wild':'.allied');
+    const bar=side?.querySelector('progress');
+    const amount=e.kind==='damage'?-e.amount:e.amount;
+    hpView[idx]=Math.max(0,Math.min(idx==='enemy'?next.enemyMaxHp:next.playerMaxHp,hpView[idx]+amount));
+    if(bar){bar.value=hpView[idx];side.querySelector('small').textContent=L.hp+' '+bar.value+'/'+bar.max;}
+   }
+   audio.effect(e.kind==='damage'?(e.move==='heavy'||e.move==='power'?'power-hit':'hit'):e.kind);
+  };
+  const duration=world.playBattleTurn?.(next.events,{elements:[prev.playerElement,prev.enemyElement],brace:prev.telegraph?.id==='brace',onCue:cue,onDone:finish});
+  if(duration)turnTimer=setTimeout(finish,duration+420);
+  else {audio.effect(action);finish();}
  }
  modal.addEventListener('cancel',e=>{e.preventDefault();closeBattle({retreat:true});});
  story.addEventListener('close',updateInput);

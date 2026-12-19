@@ -71,6 +71,9 @@ function create(){
   if(key==='attack')note(53,t,.15,.25,'triangle',effects,.52);
   else if(key==='power'){note(57,t,.28,.18,'triangle',effects,2);note(69,t+.07,.19,.09,'sine',effects,1.3);}
   else if(key==='guard')note(76,t,.22,.21,'sine',effects,.86);
+  else if(key==='hit'){note(45,t,.17,.24,'triangle',effects,.42);note(70,t,.055,.10,'square',effects,.57);}
+  else if(key==='power-hit'){note(46,t,.29,.26,'triangle',effects,.44);note(78,t,.16,.10,'sawtooth',effects,.53);note(57,t+.04,.29,.09,'sine',effects,.59);}
+  else if(key==='heal'){note(74,t,.20,.14,'sine',effects,1.3);note(81,t+.10,.23,.12,'sine',effects);}
   else if(key==='ambush'){note(45,t,.36,.19,'triangle',effects,.7);note(58,t+.17,.24,.14,'triangle',effects,.7);}
   else if(key==='win'||key==='capture')for(const [i,p] of [62,69,74,78].entries())note(p,t+i*.085,.44,.17,'sine',effects);
   else if(key==='lose')for(const [i,p] of [61,56,49].entries())note(p,t+i*.12,.3,.11,'sine',effects);

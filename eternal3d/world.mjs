@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createBattleScene} from './battle-scene.mjs';
 export const MAP=Object.freeze({
  spawn:{x:0,z:12},lira:{x:0,z:4},
  braseiro:{x:-20,z:-15,starter:'pyrax'},marujo:{x:18,z:-21,starter:'aquaryn'},
@@ -960,8 +961,8 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
  let w=0,h=0,last=0,shadowNext=0,nextMove=0;
  let portrait=false,portraitTarget='auto',portraitBlend=0;let angle=0,pitch=.54,distance=7.6,angleSmooth=angle,pitchSmooth=pitch,distanceSmooth=distance;
  const pLook=new T.Vector3(),pCamera=new T.Vector3(),sceneLook=new T.Vector3();
- let battleId=null,battleBlend=0;
- const bLook=new T.Vector3(),bCamera=new T.Vector3();
+ let battleId=null,arena;
+ const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
  const portraitLight=new T.PointLight(0xffdfca,0,7,2);scene.add(portraitLight);
  const follow=new T.Vector3(P.x,1.47,P.z),start=performance.now();
  const tintDay=new T.Color(0x94afa4),tintNight=new T.Color(0x232e48),warm=new T.Color(0xfbc58f),white=new T.Color(0xffeed9),blue=new T.Color(0x849bca);
@@ -1009,7 +1010,13 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
    if(typeof active==='object'&&active){target=active.target;active=active.active;}
    const id=typeof target==='string'?target:target?.id??target?.species??near;
    battleId=active&&typeof id==='string'&&MAP[id]?.starter?id:null;
-   if(battleId){portrait=false;input.x=input.z=speed.x=speed.z=0;}
+   if(battleId){
+     portrait=false;input.x=input.z=speed.x=speed.z=0;
+     arena??=createBattleScene(g,(parent,id)=>spirit(parent,g,id,skin),animateSpirit,woodtex);
+     arena.begin(starter,battleId,zone);
+   }else if(arena){
+     arena.end();rr.shadowMap.needsUpdate=true;
+   }
    return !!battleId;
  }
  function motion(dt,t){
@@ -1056,6 +1063,11 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
      const cap=level===0?.95:level===1?1.36:1.70,total=level===0?435000:level===1?737000:1080000;
      const dpr=Math.min(globalThis.devicePixelRatio||1,cap,Math.sqrt(total/(w*h)));
      rr.setPixelRatio(dpr);rr.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+   }
+   if(battleId&&arena){
+     try{arena.tick(stamp,t,w/h,!!reducedMotion?.matches,level);rr.render(arena.scene,arena.camera);}
+     catch(e){lost=true;if(request)cancelAnimationFrame(request);request=0;callback(onError,e);}
+     return;
    }
    motion(dt,t);
    animateAvatar(npc,t+.55,0);
@@ -1114,16 +1126,6 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
      portraitLight.position.copy(pCamera).add(vec(-.4,.7,-.1));portraitLight.intensity=portraitBlend*3.05;
    }else portraitLight.intensity=0;
    creature.group.visible=portraitTarget==='pet'||portraitBlend<.60;
-   battleBlend=lerp(battleBlend,battleId?1:0,1-Math.exp(-dt*5.7));
-   if(battleBlend>.001&&battleId){
-     const enemy=MAP[battleId],dx=enemy.x-P.x,dz=enemy.z-P.z,span=Math.hypot(dx,dz);
-     if(span<6){
-       const midX=lerp(P.x,enemy.x,.53),midZ=lerp(P.z,enemy.z,.53),yaw=Math.atan2(dx,dz)+.92;
-       const zoom=3.0+span*.71+(camera.aspect<1?.85/camera.aspect:0),y=lerp(floorAt(P.x,P.z),floorAt(enemy.x,enemy.z),.55);
-       bLook.set(midX,y+1.00,midZ);bCamera.set(midX+Math.sin(yaw)*zoom,y+2.55,midZ+Math.cos(yaw)*zoom);
-       camera.position.lerp(bCamera,battleBlend);sceneLook.lerp(bLook,battleBlend);
-     }
-   }
    camera.lookAt(sceneLook);
    try{rr.render(scene,camera);}catch(e){lost=true;if(request)cancelAnimationFrame(request);request=0;callback(onError,e);}
  }
@@ -1145,6 +1147,7 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
  }
  const api={
    setRegion,canWalk,moveToward,setBattle,
+   playBattleTurn(events,settings){return arena?.play(events,settings)||0;},
    setInput({x=0,z=0,run=false}={}){input.x=clamp(Number(x)||0,-1,1);input.z=clamp(Number(z)||0,-1,1);input.run=!!run;},
    jump(){if(P.h<=.02&&P.v<=0)P.v=6.75;},
    setQuality(q){
@@ -1181,7 +1184,7 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
    dispose(){
      if(dead)return;dead=true;if(request)cancelAnimationFrame(request);observer?.disconnect();
      canvas.removeEventListener('webglcontextlost',fail);canvas.removeEventListener('webglcontextrestored',restore);document.removeEventListener('visibilitychange',vis);
-     clearTerrain();
+     arena?.dispose();clearTerrain();
      const geometry=new Set(),mats=new Set(fixedMaterials),textures=new Set([skin,woodtex,soil]);
      scene.traverse(o=>{
        if(o.isInstancedMesh)o.dispose();
