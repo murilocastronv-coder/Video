@@ -4,7 +4,7 @@ const scope=new URL(self.registration.scope);
 const allowedPages=new Set(['/forja-de-cristal','/en/crystal-forge','/fr/forge-de-cristal','/es/forja-de-cristal']);
 const page=scope.pathname.replace(/\/$/,'');
 const namespace='murilo-crystal-offline:'+page+':';
-const cacheName=namespace+'v1';
+const cacheName=namespace+'v3';
 const staticPath=/^\/cartas\/crystal-(?:engine|game|3d|music)\.js$|^\/cartas\/crystal\.css$|^\/cartas\/crystal-cover\.svg$/;
 function asset(u){return u.origin===scope.origin&&staticPath.test(u.pathname)&&(!u.search||/^\?v=[a-z0-9]+$/i.test(u.search));}
 function allAssets(html){
@@ -54,3 +54,4 @@ self.addEventListener('fetch',event=>{
   return await cache.match(event.request.url)||await fetch(event.request);
  })());
 });
+

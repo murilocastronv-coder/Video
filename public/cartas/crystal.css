@@ -2,3 +2,38 @@
 @media(max-width:680px){.cr-head{height:49px}.cr-main{padding:13px 10px 24px}.cr-layout{display:flex;flex-direction:column;gap:9px}.cr-copy{width:100%}.cr-brandrow{margin-bottom:5px}.cr-copy h1{font-size:clamp(31px,9vw,54px);margin:0 0 6px;line-height:1.01}.cr-copy h1 em{display:inline}.cr-copy>p{font-size:12px;max-width:none;margin-bottom:7px}.cr-modes{grid-template-columns:1fr 1fr 1fr;gap:5px}.cr-mode{padding:5px 6px;text-align:center;justify-content:center;min-height:37px;font-size:12px}.cr-mode span:last-child{display:none}.cr-instructions,.cr-deco{display:none}.cr-play{padding:8px;border-radius:16px}.cr-meta{gap:4px}.cr-meta>div{border-radius:9px;padding:4px 6px}.cr-board{border-radius:11px}.cr-rack{margin-top:8px;gap:5px}.cr-piece{height:57px}.cr-foot{margin-top:15px}.cr-dialog .cr-grid{grid-template-columns:repeat(6,1fr)}}@media(prefers-reduced-motion:reduce){.cr-spark{animation:none;display:none}}
 
 .cr-float{position:fixed;z-index:3000;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 11px 9px #080f2788);opacity:.87}.cr-float .cr-mini{--sz:inherit}.cr-float .cr-mini i.cr-filled{border-radius:8px;box-shadow:inset 0 -7px 9px #1a284a90,0 3px 4px #0007}.cr-tool[aria-pressed=true]{color:#aaffeb;border-color:#76dfb9aa;background:#194036}.cr-float[hidden]{display:none}
+
+/* Portrait play surface */
+body{background:linear-gradient(180deg,#324b8c,#40599f 62%,#344b8a);min-height:100dvh;overscroll-behavior:none}
+.arena{width:min(90vw,56dvh,530px);margin:auto;padding-top:max(3dvh,env(safe-area-inset-top));user-select:none;-webkit-user-select:none}
+.bar{display:flex;align-items:center;justify-content:space-between;font-size:clamp(18px,3dvh,28px);color:#ffc539;text-shadow:0 2px 2px #172448}
+#cr-gear{color:#d1e5ff;background:none;border:none;width:46px;height:46px;font:32px/1 system-ui}
+.arena .cr-play,.arena .cr-meta>div,.arena .cr-piece{background:none;border:none;box-shadow:none;padding:0}
+.arena .cr-meta{display:flex;align-items:center;justify-content:center;position:relative;height:14dvh;margin:0}
+.arena .cr-meta>div:first-child,.arena .cr-meta>div:nth-child(2){position:absolute;left:0;max-width:24%}
+.arena .cr-meta>div:nth-child(2){left:auto;right:0;text-align:right}
+body[data-mode=endless] .cr-meta>div:not(:last-child),.cr-meta>div:last-child span{display:none}
+.arena #cr-score{font:bold min(14vw,8dvh) system-ui;letter-spacing:-.04em;text-shadow:0 3px 1px #253c7c}
+.arena .cr-board{border-radius:7px;box-shadow:0 2px 1px #8198d7,0 -2px 4px #243566}
+.arena .cr-rack{margin:4dvh 0 1dvh;gap:0}
+.arena .cr-piece{height:16dvh}
+.cr-mini{gap:0;--sz:min(5vw,3dvh,30px)}
+.cr-float .cr-mini{--sz:inherit}
+.cr-mini i.cr-filled,.cr-float .cr-mini i.cr-filled{background:var(--tile);border:min(.74vw,.46dvh,4px) solid;border-color:#ffffff75 #15153840 #10104155 #ffffff30;border-radius:1px;box-shadow:0 2px 2px #11264970}
+.cr-float .cr-mini i.cr-filled{border-width:calc(var(--sz)*.14)}
+.cr-piece[aria-pressed=true] .cr-mini{filter:drop-shadow(0 0 6px #bdefff)}
+.moving .cr-piece[aria-pressed=true] .cr-mini{visibility:hidden}
+.arena .cr-status{color:#dae5ff;text-align:center;font-size:13px;margin:0}
+#cr-options .cr-close{float:right}
+#cr-options .cr-head,#cr-options .cr-brandrow,#cr-options .cr-copy,#cr-options .cr-foot{display:flex;flex-wrap:wrap;width:100%;margin:8px 0;padding:0;gap:8px}
+#cr-options h1{font-size:28px;margin:0}
+#cr-options .cr-modes{width:100%;display:grid;grid-template-columns:1fr}
+#cr-options .cr-tools{grid-template-columns:repeat(3,1fr)}
+.reward{position:absolute;z-index:5;pointer-events:none;top:44%;left:0;width:100%;text-align:center;font:italic 950 min(7vw,34px) system-ui;color:#fff4af;text-shadow:0 3px 0 #1253c1,0 0 9px #102051;animation:reward .92s both}
+@keyframes reward{0%{transform:scale(.6)}24%{transform:scale(1.09)}70%{opacity:1}100%{opacity:0;transform:translateY(-32px)}}
+@media(prefers-reduced-motion:reduce){.reward{animation:none}}
+.cr-board canvas[hidden]{display:none!important}
+#cr-options .cr-head{height:auto;min-height:48px}
+#cr-options .cr-tool{padding:5px 2px;overflow-wrap:anywhere}
+#cr-options .cr-mode span:last-child{display:block}
+#cr-options .cr-mode{justify-content:space-between}
