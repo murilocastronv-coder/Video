@@ -2,6 +2,7 @@
 const T=require('three');
 const {createSkyModels}=require('./sky3d_models.cjs');
 const {createSkyWorld}=require('./sky3d_world.cjs');
+const {createSoftware}=require('./sky3d_software.cjs');
 
 const S=24, baseY=470;
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
@@ -14,7 +15,7 @@ function create(canvas){
  let renderer;
  try{
   renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'high-performance',stencil:false,depth:true,failIfMajorPerformanceCaveat:false});
- }catch{return null;}
+ }catch{return createSoftware(T,canvas,createSkyModels(T),createSkyWorld(T));}
  const view=canvas.parentElement;
  renderer.domElement.className='sky-webgl';renderer.domElement.setAttribute('aria-hidden','true');
  view.insertBefore(renderer.domElement,view.querySelector('.toast'));

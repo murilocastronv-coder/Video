@@ -113,5 +113,5 @@ function draw(g,w,h,view,state,t){
  if(me.inv<=0||Math.floor(t*13)%2===0)character(g,me,t,false);
  g.restore();
 }
-globalThis.SKY_ART={draw};
+globalThis.SKY_ART={draw,background,cell};
 })();

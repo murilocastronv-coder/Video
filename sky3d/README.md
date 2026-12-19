@@ -9,5 +9,5 @@ From a directory containing these sources with those npm packages installed:
 
     esbuild sky3d_renderer.cjs --bundle --platform=browser --target=es2020 --format=iife --minify --legal-comments=inline --outfile=../public/cartas/sky-3d.js
 
-Browsers without usable WebGL 2 keep the Canvas renderer. Low frame rates
+Browsers without usable WebGL 2 use a CPU projection of the same 3D geometry, with cached tiles and character poses. Low frame rates
 automatically lower the render buffer resolution without changing game state.
