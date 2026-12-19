@@ -132,7 +132,7 @@ for(const n of['compras','jogo'])routes['/cartas/'+n+'.en.js']=[tipos.js,i18n.js
 const marcas=new Map,marca=p=>{if(!marcas.has(p))marcas.set(p,routes[p]?require('node:crypto').createHash('sha256').update(routes[p][1]).digest('hex').slice(0,10):'0');return marcas.get(p)};
 const visitorNotice=(html,req)=>{
  const path=(req.url||'/').split('?')[0].replace(/\/$/,'')||'/';
- if(!(path==='/'||homeByPath.has(path)||byPath.has(path)||videoLocaleByPath.has(path)||studioCalls.localesByPath.has(path)||skyPage.byPath.has(path)||path==='/jogo'||path==='/en/game'))return html;
+ if(!(path==='/'||path==='/android'||homeByPath.has(path)||byPath.has(path)||videoLocaleByPath.has(path)||studioCalls.localesByPath.has(path)||skyPage.byPath.has(path)||path==='/jogo'||path==='/en/game'))return html;
  const h=String(html);
  if(!/<\/body>/i.test(h)||h.includes('data-site-reminders'))return h;
  const css=h.includes('/game-reminders/style.css')?'':'<link rel="stylesheet" href="/game-reminders/style.css?v=1">';
@@ -168,8 +168,8 @@ if(req.method==='GET'||req.method==='HEAD'){
  if(to){res.writeHead(308,{Location:to+url.search,'Cache-Control':'no-store'});return res.end();}
 }
 if(path==='/android'&&(req.method==='GET'||req.method==='HEAD')){
- res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff'});
- return res.end(req.method==='HEAD'?undefined:fs.readFileSync(__dirname+'/public/cartas/murilo-arts-android.html'));
+ for(const [name,value] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff'}))res.setHeader(name,value);
+ return req.method==='HEAD'?res.end():aperta(fs.readFileSync(__dirname+'/public/cartas/murilo-arts-android.html'),req,res);
 }
 if((path==='/excluir-conta'||path==='/en/delete-account')&&(req.method==='GET'||req.method==='HEAD')){
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"object-src 'none'; base-uri 'none'; frame-ancestors 'self'",'X-Content-Type-Options':'nosniff'});
@@ -325,7 +325,8 @@ if(homeByPath.has(path)||byPath.has(path)||shopByPath.has(path)||dashboardByPath
    const rows=shop.body.replace(/<button\b[^>]*\bdata-add="([^"]+)"[^>]*>[\s\S]*?<\/button>/g,(button,id)=>loja.ITENS[id]?.g?button:'');
    shop={...shop,body:rows};
   }
-  const home=renderCatalog({locale,approved,dashboard,kind:category?.kind,shop,workLanguage:shopLocale?null:url.searchParams.get('idioma')}).replace('</head>',()=>verif+'</head>');
+  const inApp=/(?:^|\s)MuriloArtsAndroid\/1(?:\s|$)/.test(String(req.headers['user-agent']||''));
+  const home=renderCatalog({locale,approved,dashboard,kind:category?.kind,shop,inApp,workLanguage:shopLocale?null:url.searchParams.get('idioma')}).replace('</head>',()=>verif+'</head>');
   aperta(home,req,res);
  }).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end(en?'Temporarily unavailable':'Temporariamente indisponível')});
 }

@@ -36,6 +36,7 @@
   }
   function supported() {
     const b = bridge();
+    try { if (/^1\.0\.2(?:$|\s)/.test(String(b?.getAppVersion?.()||''))) return false; } catch {}
     return !!(b && precision(b) && list(b) !== null);
   }
   function matching(entry, hour) {
@@ -133,5 +134,16 @@
     finally{busy=false;}
   }
   async function disableSite(){const b=bridge();return b&&remove(b,siteIds)?result(true,'disabled'):result(false,'unverified');}
-  w.MuriloNativeReminders = Object.freeze({ supported, scheduled, enabled, enable, disable, siteScheduled, enableSite, disableSite });
+  function chromeLink(lang) {
+    if(!w.WebToApk)return null;
+    const label={pt:'Abrir no Chrome',en:'Open in Chrome',fr:'Ouvrir dans Chrome',es:'Abrir en Chrome'};
+    const path=w.location.pathname;
+    const safe=/^\/(?:[A-Za-z0-9-]+(?:\/[A-Za-z0-9-]+)*)?$/.test(path)&&path!=='/android'?path:'/';
+    const a=w.document.createElement('a');
+    a.className='murilo-chrome-link';
+    a.href='intent://muriloarts.art'+safe+'#Intent;scheme=https;package=com.android.chrome;end';
+    a.textContent=label[lang]||label.pt;a.hidden=true;
+    return a;
+  }
+  w.MuriloNativeReminders = Object.freeze({ chromeLink, supported, scheduled, enabled, enable, disable, siteScheduled, enableSite, disableSite });
 })(window);

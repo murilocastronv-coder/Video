@@ -1,5 +1,6 @@
 (()=>{
 'use strict';
+if(window.WebToApk)for(const card of document.querySelectorAll('.store-footer'))card.remove();
 const ui=document.querySelector('[data-site-reminders]');if(!ui)return;
 const lang=(document.documentElement.lang||'pt').slice(0,2);
 const strings={
@@ -15,7 +16,7 @@ const panel=document.createElement('section'),title=document.createElement('stro
 panel.className='murilo-reminders murilo-invite';panel.setAttribute('aria-label',copy[4]);
 opener.className='murilo-reminders-opener';opener.type=action.type=skip.type='button';
 title.textContent=copy[0];about.textContent=copy[1];opener.textContent=copy[4];skip.textContent=copy[3];status.setAttribute('role','status');
-row.className='murilo-reminders-actions';row.append(action,skip);panel.append(title,about,row,status);ui.append(opener,panel);ui.hidden=false;
+row.className='murilo-reminders-actions';row.append(action,skip);panel.append(title,about,row,status);const chrome=b?.chromeLink?.(locale);if(chrome)panel.append(chrome);ui.append(opener,panel);ui.hidden=false;
 let choice='',config=null,reg=null,busy=false,registered=!!b?.siteScheduled?.(),gameActive=!!b?.scheduled?.(),initialized=false;
 try{choice=localStorage.getItem(decisionKey)||'';}catch{}
 panel.hidden=!!choice;opener.hidden=!choice;
@@ -23,6 +24,7 @@ function mark(v){choice=v;try{localStorage.setItem(decisionKey,v);}catch{}}
 function refresh(message){
  action.textContent=registered?copy[5]:copy[2];
  action.disabled=busy||gameActive||!registered&&!((nativeCap)||(webCap&&config&&reg));
+ if(chrome)chrome.hidden=nativeCap&&message!==copy[9]&&message!==copy[10];
  status.textContent=message??(gameActive?copy[11]:registered?copy[6]:!nativeCap&&!webCap?copy[9]:'');
 }
 function open(){panel.hidden=false;opener.hidden=true;}

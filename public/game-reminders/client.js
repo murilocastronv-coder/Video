@@ -13,6 +13,7 @@ const title=document.createElement('strong'),about=document.createElement('p'),b
 title.textContent=copy[0];about.textContent=copy[3];status.setAttribute('role','status');button.type='button';
 ui.append(title,about,button,status);ui.hidden=false;
 const native=window.MuriloNativeReminders,app=Boolean(window.WebToApk),nativeCap=!!native?.supported();
+const chrome=native?.chromeLink?.(locale);if(chrome)ui.append(chrome);
 const webCap=!app&&Boolean(window.isSecureContext&&navigator.serviceWorker&&window.PushManager&&window.Notification);
 const keyName='murilo-played-for-reminders';
 let played=false,busy=false,active=nativeCap&&native.enabled(),registered=!!native?.scheduled?.(),config=null,reg=null,prepareTask=null;
@@ -20,6 +21,7 @@ try{played=Date.now()-Number(localStorage.getItem(keyName))<14*86400000;}catch{}
 function refresh(message){
  button.textContent=registered?copy[2]:copy[1];
  button.disabled=busy||!registered&&(!played||!(nativeCap||(webCap&&config&&reg)));
+ if(chrome)chrome.hidden=nativeCap&&message!==copy[8]&&message!==copy[9];
  status.textContent=message??(active?copy[5]:!nativeCap&&!webCap?copy[8]:!played?copy[4]:'');
 }
 function payload(action){return {action,game,lang:locale,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Paris'};}

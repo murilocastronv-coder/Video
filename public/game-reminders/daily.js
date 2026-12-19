@@ -12,7 +12,7 @@ const locale=Object.hasOwn(strings,lang)?lang:'pt',copy=strings[locale],game=Num
 const b=window.WebToApk,hasNative=!!window.MuriloNativeReminders?.supported(),hasWeb=!b&&Boolean(window.isSecureContext&&navigator.serviceWorker&&window.PushManager&&window.Notification);
 const keyName='murilo-daily-enabled-v1',dayMarker='murilo-daily-claimed-';
 const button=document.createElement('button'),status=document.createElement('small'),box=document.createElement('div');
-button.type='button';status.setAttribute('role','status');box.className='murilo-daily-reminder';box.hidden=true;box.append(button,status);ui.append(box);
+button.type='button';status.setAttribute('role','status');box.className='murilo-daily-reminder';box.hidden=true;box.append(button,status);const chrome=window.MuriloNativeReminders?.chromeLink?.(locale);if(chrome)box.append(chrome);ui.append(box);
 const localDay=()=>new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function get(k){try{return localStorage.getItem(k);}catch{return null;}}
 function put(k,v){try{localStorage.setItem(k,v);return true;}catch{return false;}}
@@ -28,6 +28,7 @@ function render(message){
  box.hidden=!played&&!(daily&bit);
  button.textContent=daily&bit?copy[1]:copy[0];
  button.disabled=busy||!played&&!(daily&bit)||!(hasNative||hasWeb&&config&&(reg||daily&bit));
+ if(chrome)chrome.hidden=hasNative&&message!==copy[5]&&message!==copy[7];
  status.textContent=message??(!hasNative&&!hasWeb?copy[5]:copy[2]);
 }
 function activated(r){
