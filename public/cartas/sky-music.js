@@ -78,7 +78,7 @@
    const length=dur*dt,attack=Math.min(length*.24,dur>8?.21:.018),last=at+length;
    osc.type=wave;osc.frequency.setValueAtTime(hz(midi),at);
    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(amp,at+attack);
-   if(dur>8)gain.gain.setTargetAtTime(amp*.64,at+attack,length*.4);
+   gain.gain.exponentialRampToValueAtTime(amp*.62,at+length*(dur>8?.74:.50));
    gain.gain.exponentialRampToValueAtTime(.0001,last);
    osc.connect(gain);let p=null;
    if(pan&&typeof ac.createStereoPanner==='function'){p=ac.createStereoPanner();p.pan.setValueAtTime(pan,at);gain.connect(p);p.connect(bus);}
@@ -98,7 +98,7 @@
    stop();track=arrangement(chapter);if(!track)return;
    try{
     bus=ac.createGain();bus.gain.value=.0001;bus.connect(ac.destination);
-    bus.gain.setTargetAtTime(.53,ac.currentTime,.075);
+    bus.gain.setTargetAtTime(.66,ac.currentTime,.075);
     step=0;next=ac.currentTime+.060;
     if(ac.state==='suspended')ac.resume().catch(()=>{});
     run();timer=clock.setInterval(()=>{try{run();}catch{stop();}},55);
