@@ -7,8 +7,8 @@ const {createHash,randomBytes}=require('node:crypto');
 const {pipeline}=require('node:stream/promises');
 
 const UNIT=1024**2;
-const LIMITS=Object.freeze({music:20*UNIT,film:100*UNIT,series:100*UNIT,short:100*UNIT,long:100*UNIT});
-const MIME=Object.freeze({music:['audio/mpeg'],film:['video/mp4','video/webm'],series:['video/mp4','video/webm'],short:['video/mp4','video/webm'],long:['video/mp4','video/webm']});
+const LIMITS=Object.freeze({music:20*UNIT,film:100*UNIT,series:100*UNIT,short:100*UNIT,long:100*UNIT,call:100*UNIT});
+const MIME=Object.freeze({music:['audio/mpeg'],film:['video/mp4','video/webm'],series:['video/mp4','video/webm'],short:['video/mp4','video/webm'],long:['video/mp4','video/webm'],call:['audio/mpeg','video/mp4']});
 const GLOBAL_LIMIT=768*UNIT, OWNER_LIMIT=240*UNIT;
 const ID=/^[a-f0-9]{32}$/;
 const USER=/^[1-9][0-9]{0,17}$/;
@@ -31,13 +31,22 @@ const schema=`
  CREATE INDEX IF NOT EXISTS sol_community_media_state_time ON sol_community_media(state,created_at);
 DO $community_kind_v2$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='sol_community_media'::regclass AND conname='sol_community_media_kind_v2_check') THEN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='sol_community_media'::regclass AND conname IN ('sol_community_media_kind_v2_check','sol_community_media_kind_v3_check')) THEN
    ALTER TABLE sol_community_media ADD CONSTRAINT sol_community_media_kind_v2_check CHECK (kind IN ('music','film','series','short','long'));
  END IF;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END;
 $community_kind_v2$;
 ALTER TABLE sol_community_media DROP CONSTRAINT IF EXISTS sol_community_media_kind_check;
+DO $media_call_v3$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='sol_community_media'::regclass AND conname='sol_community_media_kind_v3_check') THEN
+   ALTER TABLE sol_community_media DROP CONSTRAINT IF EXISTS sol_community_media_kind_v2_check,
+     ADD CONSTRAINT sol_community_media_kind_v3_check CHECK (kind IN ('music','film','series','short','long','call'));
+ END IF;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END;
+$media_call_v3$;
  ALTER TABLE sol_community_media ADD COLUMN IF NOT EXISTS video_sha256 char(64);
  CREATE INDEX IF NOT EXISTS sol_community_media_video_sha256 ON sol_community_media(video_sha256)
    WHERE video_sha256 IS NOT NULL AND state='ready';
@@ -83,7 +92,7 @@ async function mp3(fd,size){
  const first=mpegHeader(prefix,0),second=first&&mpegHeader(prefix,first.len);
  return !!second&&second.version===first.version&&second.rate===first.rate&&start+first.len+second.len<=size;
 }
-async function mp4(fd,size){
+async function mp4(fd,size,allowAudio=false){
  let count=0;
  async function boxes(start,end,at){
   for(let off=start;off<end;){
@@ -114,7 +123,7 @@ async function mp4(fd,size){
     if(!await boxes(a,b,async(t2,c,d)=>{
      if(t2!=='mdia')return;
      if(!await boxes(c,d,async(t3,e,f)=>{
-      if(t3==='hdlr'&&f-e>=12&&(await read(fd,e+8,4)).toString('ascii')==='vide')video=true;
+      if(t3==='hdlr'&&f-e>=12){const track=(await read(fd,e+8,4)).toString('ascii');if(track==='vide'||(allowAudio&&track==='soun'))video=true;}
      }))malformed=true;
     }))malformed=true;
    });
@@ -182,9 +191,9 @@ async function webm(fd,size){
  }
  return video&&cluster;
 }
-async function signature(fd,mime,size){
+async function signature(fd,mime,size,kind){
  if(!Object.values(MIME).flat().includes(mime)||!Number.isSafeInteger(size)||size<32)return false;
- try{return mime==='audio/mpeg'?await mp3(fd,size):mime==='video/mp4'?await mp4(fd,size):await webm(fd,size);}
+ try{return mime==='audio/mpeg'?await mp3(fd,size):mime==='video/mp4'?await mp4(fd,size,kind==='call'):await webm(fd,size);}
  catch(e){if(e instanceof RangeError)return false;throw e;}
 }
 function byteRange(header,length){
@@ -282,7 +291,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
   const declared=String(req.headers['x-upload-length']||req.headers['content-length']||'');
   if(!/^[1-9][0-9]{0,8}$/.test(declared))return json(res,400,{error:'bad'});
   const length=Number(declared);
-  if(length<32||length>LIMITS[kind])return json(res,413,{error:'size'});
+  if(length<32||length>(kind==='call'&&mime==='audio/mpeg'?50*UNIT:LIMITS[kind]))return json(res,413,{error:'size'});
   if(req.headers['content-length']!==undefined&&req.headers['content-length']!==declared)return json(res,400,{error:'bad'});
   const folder=await init();
   if(typeof fsp.statfs==='function'){
@@ -307,7 +316,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
     fingerprint.update(chunk);
    }
    if(seen!==length)throw error('bad');
-   if(!await signature(file,mime,seen))throw error('mime');
+   if(!await signature(file,mime,seen,kind))throw error('mime');
    await file.sync();
    await file.close();file=null;
    // link() is atomic and refuses to replace even a path pre-existing by collision.
@@ -342,7 +351,7 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
     AND ($3::boolean OR owner_id=$2::bigint)`,[id,user,admin]):
    await q(`SELECT m.mime,m.size FROM sol_community_media m
     JOIN sol_community_works w ON w.work_url=$2 AND w.owner_id=m.owner_id AND w.kind=m.kind
-    WHERE m.id=$1 AND m.state='ready' AND w.status='approved' AND w.published_at IS NOT NULL AND w.ai_confirmed AND w.rights_confirmed`,[id,receipt(id)]);
+    WHERE m.id=$1 AND m.state='ready' AND w.status='approved' AND w.published_at IS NOT NULL AND (w.kind='call' OR w.ai_confirmed) AND w.rights_confirmed`,[id,receipt(id)]);
   const row=result.rows[0];
   if(!row||!['audio/mpeg','video/mp4','video/webm'].includes(row.mime))return json(res,404,{error:'missing'});
   const size=Number(row.size);
@@ -427,6 +436,6 @@ function createMedia({pool,currentUser,isAdmin,ensureUsersSchema,ensureWorksSche
   finally{sweeping=false;}
  }
  if(enabled&&auto){timer=setInterval(sweep,60*60*1000);timer.unref?.();}
- return {handle,enabled,owns,isLocalURL,duplicatesForReview,sweep,stop:()=>clearInterval(timer)};
+ return {handle,enabled,init,owns,isLocalURL,duplicatesForReview,sweep,stop:()=>clearInterval(timer)};
 }
 module.exports={createMedia,signature,byteRange,LIMITS,UPLOAD,ENTRY};

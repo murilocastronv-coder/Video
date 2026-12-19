@@ -41,6 +41,20 @@ test('cold filesystem verifies actual synthetic codec formats from ffmpeg',async
  }
 });
 
+test('audio-only MP4 is a valid Telegram call but not a catalog video',async t=>{
+ try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});}catch{return t.skip('ffmpeg unavailable');}
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'murilo-call-mp4-'));
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'call.mp4');
+ execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=330','-t','1','-c:a','aac',file]);
+ const fd=await fs.open(file,'r');
+ try{
+  const {size}=await fd.stat();
+  assert.equal(await signature(fd,'video/mp4',size,'call'),true);
+  assert.equal(await signature(fd,'video/mp4',size,'short'),false);
+ }finally{await fd.close();}
+});
+
 async function fixture(t,{enabled=true}={}){
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'murilo-native-upload-'));
  const rows=new Map(),approved=new Set(), calls=[];
@@ -57,7 +71,7 @@ async function fixture(t,{enabled=true}={}){
   if(text.includes('JOIN sol_community_works w')){
    const row=rows.get(a[0]);const show=row?.state==='ready'&&approved.has(a[0]);
    assert.match(text,/w\.owner_id=m\.owner_id AND w\.kind=m\.kind/);
-   assert.match(text,/w\.status='approved' AND w\.published_at IS NOT NULL AND w\.ai_confirmed AND w\.rights_confirmed/);
+   assert.match(text,/w\.status='approved' AND w\.published_at IS NOT NULL AND \(w\.kind='call' OR w\.ai_confirmed\) AND w\.rights_confirmed/);
    return {rows:show?[row]:[]};
   }
   if(text.includes('SELECT mime,size FROM sol_community_media')){
@@ -121,4 +135,20 @@ test('rejects cross-origin, unsigned, executable/game, MIME spoof and oversized 
  assert.equal((await f.send({body:Buffer.from('<html><script>this is not real audio</script></html>')})).status,415);
  assert.equal(f.rows.size,0);
  assert.deepEqual(await fs.readdir(path.join(f.dir,'.murilo-community-media')),[]);
+});
+
+test('Telegram recordings accept MP3/MP4 only, honor per-type limits and private receipts',async t=>{
+ const f=await fixture(t);
+ assert.equal((await f.send({kind:'call',mime:'video/webm'})).status,415);
+ assert.equal((await f.send({kind:'call',headers:{'x-upload-length':String(50*1024**2+1)}})).status,413);
+ assert.equal((await f.send({kind:'call',mime:'video/mp4',body:mp3Fixture()})).status,415);
+ const upload=await f.send({kind:'call'});assert.equal(upload.status,201);
+ const sent=await upload.json();
+ assert.equal(sent.kind,'call');
+ assert.equal(await f.media.owns('1',sent.url,'call'),true);
+ assert.equal(await f.media.owns('1',sent.url,'music'),false);
+ assert.equal(await f.media.owns('2',sent.url,'call'),false);
+ assert.equal((await f.req(new URL(sent.url).pathname)).status,404);
+ f.approved.add(sent.id);
+ assert.equal((await f.req(new URL(sent.url).pathname,{headers:{range:'bytes=0-8'}})).status,206);
 });

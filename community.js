@@ -8,12 +8,13 @@ const {codes,locales,copy}=require('./community_locale');
 const {region,regionChoices}=require('./video_regions');
 const {quickSubmit}=require('./studio_video_submit');
 const coverSetup=require('./studio_video_covers');
+const {renderCallSubmit,copy:callCopy}=require('./studio_calls');
 const paths=/^\/(?:enviar|en\/submit|fr\/proposer|es\/enviar|produtor|en\/producer|fr\/producteur|es\/productor|painel\/curadoria)$/;
 const REVIEW='/painel/curadoria';
 const legacyKinds=['game','series','film','music'];
 const videoKinds=['short','long'];
-const kinds=[...legacyKinds,...videoKinds];
-const labelsPT=copy.pt.categories;
+const kinds=[...legacyKinds,...videoKinds,'call'];
+const labelsPT={...copy.pt.categories,call:callCopy.pt.title};
 const validLanguage=code=>codes.includes(code);
 const TABLE='sol_community_works';
 const SCHEMA=`
@@ -26,7 +27,7 @@ CREATE TABLE IF NOT EXISTS ${TABLE} (
   work_url text NOT NULL UNIQUE CHECK (length(work_url) BETWEEN 12 AND 500 AND work_url LIKE 'https://%'),
   ai_description text NOT NULL CHECK (length(ai_description) BETWEEN 15 AND 700),
   rights_confirmed boolean NOT NULL CHECK (rights_confirmed),
-  ai_confirmed boolean NOT NULL CHECK (ai_confirmed),
+  ai_confirmed boolean NOT NULL,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','unpublished')),
   review_note text NOT NULL DEFAULT '' CHECK (length(review_note)<=400),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -36,13 +37,24 @@ CREATE TABLE IF NOT EXISTS ${TABLE} (
 );
 DO $community_kind_v2$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='sol_community_works'::regclass AND conname='sol_community_works_kind_v2_check') THEN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='sol_community_works'::regclass AND conname IN ('sol_community_works_kind_v2_check','sol_community_works_kind_v3_check')) THEN
    ALTER TABLE sol_community_works ADD CONSTRAINT sol_community_works_kind_v2_check CHECK (kind IN ('game','series','film','music','short','long'));
  END IF;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END;
 $community_kind_v2$;
 ALTER TABLE sol_community_works DROP CONSTRAINT IF EXISTS sol_community_works_kind_check;
+DO $community_call_v3$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='sol_community_works'::regclass AND conname='sol_community_works_kind_v3_check') THEN
+   ALTER TABLE sol_community_works DROP CONSTRAINT IF EXISTS sol_community_works_kind_v2_check,
+     ADD CONSTRAINT sol_community_works_kind_v3_check CHECK (kind IN ('game','series','film','music','short','long','call')),
+     DROP CONSTRAINT IF EXISTS sol_community_works_ai_confirmed_check,
+     ADD CONSTRAINT sol_community_works_ai_scope_check CHECK (kind='call' OR ai_confirmed);
+ END IF;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END;
+$community_call_v3$;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS owner_id bigint REFERENCES sol_users(id) ON DELETE CASCADE;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS title_key text;
 ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS work_key text;
@@ -119,8 +131,8 @@ function field(value,min,max,multiline=false){
 }
 function validate(p,simpleKind=null,alias=null){
   const kind=simpleKind||p.get('kind'),language=p.get('language'),title=field(p.get('title'),2,100),description=field(p.get('description'),10,500,true),
-    creatorName=simpleKind?alias:field(p.get('creatorName'),2,80),url=workURL(p.get('url')),ai=simpleKind?'Criador declarou uso de IA e aceitou as regras ao enviar o vídeo.':field(p.get('ai'),15,700,true);
-  if(!category(kind)||!validLanguage(language)||!title||!description||!creatorName||!url||!ai||(simpleKind?p.get('confirm')!=='yes':p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes')||p.get('website'))return null;
+    creatorName=simpleKind?alias:field(p.get('creatorName'),2,80),url=workURL(p.get('url')),ai=simpleKind==='call'?'Envio de gravação; licença e autorização dos participantes declaradas.':simpleKind?'Criador declarou uso de IA e aceitou as regras ao enviar o vídeo.':field(p.get('ai'),15,700,true);
+  if((kind==='call'&&simpleKind!=='call')||!category(kind)||!validLanguage(language)||!title||!description||!creatorName||!url||!ai||(simpleKind?p.get('confirm')!=='yes':p.get('rights')!=='yes'||p.get('madeWithAI')!=='yes')||p.get('website'))return null;
   if(p.get('videoRegion')&&!region(p.get('videoRegion')))return null;
   const cover=simpleKind?(p.get('cover')||null):null;
   if(cover&&!/^[a-f0-9]{32}$/.test(cover))return null;
@@ -227,11 +239,11 @@ function producerHtml(locale,rows,sent){
   return page(c.producer,'<div class="measure">'+localizedNav(locale,'producer')+'<header><span class="over">Murilo Arts · '+E('privateArea')+'</span><h1>'+E('producer')+'</h1><p>'+E('ownerIntro')+'</p></header>'+
     '<p><a href="'+locales[locale].submit+'">'+E('newWork')+'</a></p>'+
     (sent?'<p class="feedback notice" role="status">'+E('submitted')+'</p>':'')+
-    (rows.length?rows.map(r=>'<article class="item"><span class="tag">'+esc(c.categories[r.kind])+'</span><span class="tag">'+esc(c.statuses[r.status])+'</span><span class="tag">'+esc(Object.hasOwn(c.languages,r.work_language)?c.languages[r.work_language]:c.unspecified)+'</span><h2>'+esc(r.title)+'</h2><p class="detail">'+esc(r.description)+'</p></article>').join(''):
+    (rows.length?rows.map(r=>'<article class="item"><span class="tag">'+esc((r.kind==='call'?callCopy[locale].title:c.categories[r.kind]))+'</span><span class="tag">'+esc(c.statuses[r.status])+'</span><span class="tag">'+esc(Object.hasOwn(c.languages,r.work_language)?c.languages[r.work_language]:c.unspecified)+'</span><h2>'+esc(r.title)+'</h2><p class="detail">'+esc(r.description)+'</p></article>').join(''):
       '<p class="feedback">'+E('noWorks')+'</p>')+'</div>',locale,true);
 }
 function reviewHtml(rows,token,filter,message=''){
-  const loc=f=>REVIEW+'?estado='+encodeURIComponent(f), approvedNote='Antes de aprovar: verifique se o link funciona sem login, a obra é da categoria certa, o uso de IA está descrito, há indicação razoável de direitos e a obra é adequada para publicação. Declaração do criador não é comprovação automática.';
+  const loc=f=>REVIEW+'?estado='+encodeURIComponent(f), approvedNote='Antes de aprovar: verifique se o link funciona sem login, a obra é da categoria certa, o uso de IA está descrito quando exigido, há indicação razoável de direitos e a obra é adequada para publicação. Declaração do criador não é comprovação automática.';
   return page('Curadoria IA','<nav><a href="/admin">← Painel</a><a href="/">Catálogo</a><a href="/painel/comentarios">Comentários e denúncias</a></nav><header><span class="over">Murilo Arts · Privado</span><h1>Curadoria IA</h1><p class="measure">'+approvedNote+'</p></header>'+
     '<nav aria-label="Estados">'+Object.keys(statusLabel).map(s=>'<a href="'+loc(s)+'"'+(s===filter?' aria-current="page"':'')+'>'+statusLabel[s]+'</a>').join('')+'</nav>'+
     (message?'<p class="feedback notice" role="status">'+esc(message)+'</p>':'')+
@@ -247,11 +259,11 @@ function reviewHtml(rows,token,filter,message=''){
       const assessment=ai&&Object.hasOwn(aiLevels,ai.level)?
         '<aside class="feedback notice"><strong>Triagem IA: '+esc(aiLevels[ai.level])+'</strong><p>'+esc(ai.summary)+'</p><p>O que conferir: '+esc(ai.check)+'</p><small>Avaliação de texto, não é prova de autoria nem aprovação.</small></aside>':
         '<p class="hint">'+esc(aiStatus)+'</p>';
-      const approval=(isVideo(row.kind)?'<p class="hint">Confirme também que o vídeo está na categoria certa e, no YouTube, permite reprodução incorporada.</p>':'')+'<label><input type="checkbox" name="reviewed" value="yes">Conferi a obra, a declaração de IA e os direitos declarados.</label><button name="action" value="approve">Aprovar e publicar ficha</button>';
+      const approval=(isVideo(row.kind)?'<p class="hint">Confirme também que o vídeo está na categoria certa e, no YouTube, permite reprodução incorporada.</p>':'')+'<label><input type="checkbox" name="reviewed" value="yes">'+(row.kind==='call'?'Conferi a gravação e as autorizações declaradas dos participantes.':'Conferi a obra, a declaração de IA e os direitos declarados.')+'</label><button name="action" value="approve">Aprovar e publicar ficha</button>';
       return '<article class="item">'+previewLink+coverLink+'<span class="tag">'+esc(labelsPT[row.kind])+'</span><span class="tag">'+esc(statusLabel[current])+'</span>'+
         '<h2>'+esc(row.title)+'</h2><p>Criação: '+esc(row.creator_name)+' · Idioma da obra: '+esc(Object.hasOwn(copy.pt.languages,row.work_language)?copy.pt.languages[row.work_language]:copy.pt.unspecified)+'</p><p class="detail">'+esc(row.description)+'</p>'+
         (row.same_native_media?'<p class="feedback notice"><strong>Arquivo idêntico em outra ficha.</strong> Confira a autoria e o contexto antes de decidir.</p>':'')+
-        '<h3>Uso de IA declarado</h3><p class="detail">'+esc(row.ai_description)+'</p>'+assessment+
+        '<h3>'+(row.kind==='call'?'Autorização declarada':'Uso de IA declarado')+'</h3><p class="detail">'+esc(row.ai_description)+'</p>'+(row.kind==='call'?'':assessment)+
         (row.same_work||row.same_title?'<p class="feedback notice"><strong>Sinal de possível duplicidade.</strong> '+
           (row.same_work?'Outra conta enviou o mesmo identificador de obra. ':'')+
           (row.same_title?'Outra conta enviou um título equivalente nesta categoria. ':'')+
@@ -338,11 +350,26 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,a
       return result;
     }catch(error){console.error('Curadoria vídeos:',error?.code||error?.name||'erro');return []}
   }
+  async function approvedCalls(){
+    if(!pool||!media?.()?.enabled)return [];
+    try{
+      await media().init();
+      const {rows}=await query(`SELECT w.title,w.description,w.work_url,m.mime
+        FROM ${TABLE} w JOIN sol_community_media m ON w.work_url=$1||m.id::text AND w.owner_id=m.owner_id AND w.kind=m.kind
+        WHERE w.kind='call' AND w.status='approved' AND w.rights_confirmed AND w.published_at IS NOT NULL AND m.state='ready'
+        ORDER BY w.published_at DESC,w.id DESC LIMIT 50`,[trustedOrigin+'/midia/']);
+      return rows.flatMap(r=>{
+        const url=workURL(r.work_url),play=url&&videoPlayback(url,trustedOrigin);
+        return play?.type==='native'?[{title:r.title,description:r.description,path:play.url,mime:r.mime}]:[];
+      });
+    }catch(error){console.error('Curadoria gravações:',error?.code||error?.name||'erro');return [];}
+  }
   async function handle(req,res,url){
     const path=url.pathname.replace(/\/$/,'');
     if(!paths.test(path))return output(res,404,page('Não encontrado','<h1>Não encontrado</h1>'));
     const locale=codes.includes(path.split('/')[1])?path.split('/')[1]:'pt', loc=locales[locale], c=copy[locale];
-    const videoKind=isVideo(url.searchParams.get('tipo'))?url.searchParams.get('tipo'):null;
+    const type=url.searchParams.get('tipo');
+    const videoKind=isVideo(type)||type==='call'?type:null;
     const method=req.method,head=method==='HEAD',get=method==='GET'||head,priv=path===REVIEW,producer=path===loc.producer;
     if(priv&&!(typeof isAdmin==='function'&&isAdmin(req)))return output(res,403,page('Acesso restrito','<h1>Acesso restrito</h1><p><a href="/admin">Entre no painel</a> e volte para a curadoria.</p>',false,true),true,head);
     if(!get&&(method!=='POST'||producer))return output(res,405,page(c.method,'<h1>'+esc(c.method)+'</h1>',locale,priv),priv,false,{'Allow':producer?'GET, HEAD':'GET, HEAD, POST'});
@@ -379,7 +406,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,a
         }
         await init();
         const result=await query(`UPDATE ${TABLE} SET status=$1,review_note=$2,decided_at=now(),
-          published_at=CASE WHEN $1='approved' THEN now() ELSE NULL END WHERE id=$3::bigint AND status=$4 AND ai_confirmed AND rights_confirmed`,[rule[0],note,id,expected]);
+          published_at=CASE WHEN $1='approved' THEN now() ELSE NULL END WHERE id=$3::bigint AND status=$4 AND (kind='call' OR ai_confirmed) AND rights_confirmed`,[rule[0],note,id,expected]);
         if(result.rowCount!==1)return output(res,409,page('Ficha mudou','<h1>A ficha já mudou</h1><a href="'+REVIEW+'">Recarregar a fila</a>',false,true),true);
         res.writeHead(303,{'Location':REVIEW+'?estado='+rule[0]+'&ok='+action,'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();
       }
@@ -397,6 +424,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,a
       const showSubmit=(status=200,notice='',values,headers={})=>{
         const capabilities={media:media?.()?.enabled===true,games:games?.()?.enabled===true};
         const nonce=(videoKind||capabilities.media||capabilities.games)?randomBytes(18).toString('base64'):null;
+        if(videoKind==='call')return output(res,status,renderCallSubmit({locale,loc,nonce,page,notice,values,enabled:capabilities.media}),true,head,headers,nonce);
         if(videoKind)return output(res,status,quickSubmit({locale,kind:videoKind,loc,c,notice,values,nonce,caps:capabilities,page,esc}),true,head,headers,nonce);
         return output(res,status,submitHTML(locale,notice,values,nonce,capabilities),true,head,headers,nonce);
       };
@@ -410,6 +438,7 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,a
       if(!item)return showSubmit(400,c.fields,b);
       await init();
       const hostMedia=media?.();
+      if(item.kind==='call'&&(!videoPlayback(item.url,trustedOrigin)||!hostMedia?.isLocalURL(item.url)))return showSubmit(400,c.fields,b);
       if(isVideo(item.kind)){
         const playback=videoPlayback(item.url,trustedOrigin);
         if(!playback||(playback.type==='native'&&!hostMedia?.isLocalURL(item.url)))return showSubmit(400,c.videoURL,b);
@@ -422,14 +451,15 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,a
       if(item.cover&&!(await covers?.()?.owns(item.cover,owner)))return showSubmit(400,c.fields,b);
       await notifier.prepare().catch(()=>{});
       const result=await query(`INSERT INTO ${TABLE} (kind,title,description,creator_name,work_url,ai_description,rights_confirmed,ai_confirmed,owner_id,title_key,work_key,automated_review_consent,work_language,video_region,cover_id)
-        SELECT $1,$2,$3,$4,$5,$6,true,true,$7::bigint,$8,$9,$10,$11,$12,$13
+        SELECT $1,$2,$3,$4,$5,$6,true,($1<>'call'),$7::bigint,$8,$9,$10,$11,$12,$13
         WHERE $13::varchar IS NULL OR EXISTS (SELECT 1 FROM sol_video_covers WHERE id=$13 AND owner_id=$7)
         ON CONFLICT DO NOTHING RETURNING id`,
-        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),item.aiConsent,item.language,item.region,item.cover]);
+        [item.kind,item.title,item.description,item.creatorName,item.url,item.ai,owner,normalizeTitle(item.title),workKey(item.url),(item.kind!=='call'&&item.aiConsent),item.language,item.region,item.cover]);
       if(result.rowCount!==1)return showSubmit(409,c.duplicate,b);
       res.writeHead(303,{'Location':loc.producer+'?enviado=1','Cache-Control':'no-store'});return res.end();
     }catch(error){
       if(error?.communityCode){const status=error.communityCode==='size'?413:error.communityCode==='type'?415:400;
+        if(!priv&&videoKind==='call'){const nonce=randomBytes(18).toString('base64');return output(res,status,renderCallSubmit({locale,loc,nonce,page,notice:c.formError,enabled:media?.()?.enabled===true}),true,head,{},nonce);}
         if(!priv&&videoKind){const nonce=randomBytes(18).toString('base64');return output(res,status,quickSubmit({locale,kind:videoKind,loc,c,notice:c.formError,nonce,caps:{media:media?.()?.enabled===true},page,esc}),true,head,{},nonce);}
         return output(res,status,priv?page('Envio inválido','<h1>Envio inválido</h1><a href="'+REVIEW+'">Voltar</a>',false,true):
           submitHTML(locale,c.formError),priv,head);}
@@ -440,6 +470,6 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,a
   }
   const notifier=notify.start({pool,init,mail:require('./correio')});
   communityAI.start({pool,init});
-  return {paths,handle,approved,approvedVideos,init};
+  return {paths,handle,approved,approvedVideos,approvedCalls,init};
 }
 module.exports=create;
