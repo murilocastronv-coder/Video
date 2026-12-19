@@ -61,7 +61,7 @@ action.addEventListener('click',async()=>{
    if(result.ok){mark(registered||gameActive?'enabled':'later');msg=gameActive?copy[11]:registered?copy[6]:copy[7];}
    else{if(result.status==='denied')mark('later');msg=result.status==='denied'?copy[8]:result.status==='unsupported'?copy[9]:copy[10];}
   }else if(webCap&&registered){
-   await call('DELETE');const sub=await reg?.pushManager.getSubscription();if(sub)await sub.unsubscribe().catch(()=>false);registered=false;mark('later');msg=copy[7];
+   const result=await call('DELETE');const sub=!result.remaining&&await reg?.pushManager.getSubscription();if(sub)await sub.unsubscribe().catch(()=>false);registered=false;mark('later');msg=copy[7];
   }else if(webCap&&config?.key&&reg){
    if(await Notification.requestPermission()!=='granted'){mark('later');msg=copy[8];}
    else{

@@ -10,3 +10,5 @@
 .murilo-reminders .murilo-reminders-actions button:first-child{background:#ff716e;color:#171015;border-color:#ff716e;font-weight:700}
 .murilo-reminders-opener{font:600 13px/1.4 system-ui,sans-serif;cursor:pointer;background:transparent;color:inherit;text-decoration:underline;text-underline-offset:3px;border:0;padding:10px 13px}
 [data-site-reminders]{text-align:center;padding:0 12px}
+.murilo-daily-reminder{border-top:1px solid #354359;margin-top:8px;padding-top:8px}
+.murilo-daily-reminder[hidden]{display:none}

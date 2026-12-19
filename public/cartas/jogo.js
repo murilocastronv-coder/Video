@@ -19,7 +19,7 @@ const C3=new Proxy({},{get:(o,k)=>o[k]||(o[k]=rgb(COR[k]||'#62d8ff'))});
 const CEL={Metal:'#ffb25a',Cristal:'#8fe8f4',Fogo:'#ff7a2a',Terra:'#d9a45a',Ar:'#bfeaff',Sombra:'#a06cff',Eclipse:'#9a4cff',Pedra:'#e0b070',Gelo:'#bfe8ff',Som:'#8fc4ff',Tempo:'#ffe08a',Vento:'#c8f4ff',Raio:'#ffe14a',Mente:'#ff7ad8',Espelho:'#ffa8e0',Ferrugem:'#e08a4a',Luz:'#fff0a8',Sal:'#e8f2ff',Veneno:'#8ff05a',Teia:'#d8c8ff',Culpa:'#ff4a6a',Água:'#4ac8f0'};
 
 /* em inglês, a história chega com a tradução e tudo que aparece na tela é trocado na hora; conversa e apelidos ficam como a pessoa escreveu */
-const TR=new Map,trM=new Map;let trR=null;const LIVRE='.r-log,.r-lista,.r-quem,.r-nomes,input,textarea';
+const TR=new Map,trM=new Map;let trR=null;const LIVRE='.r-log,.r-lista,.r-quem,.r-nomes,#rDailyGift,input,textarea';
 function aprende(o){let n=0;for(const k in o)if(!TR.has(k)){TR.set(k,o[k]);n++}if(n){trR=null;trM.clear()}}
 function trad(t){const x=t.trim();if(x.length<2||!/[a-zà-ú]/i.test(x))return t;const v=TR.get(x);if(v)return t.replace(x,()=>v);if(!TR.size)return t;
  if(!trR)trR=new RegExp('(?<![\\p{L}\\d])(?:'+[...TR.keys()].filter(k=>k.length>2).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\d])','gu');let r=trM.get(t);if(r===undefined){r=t.replace(trR,m=>TR.get(m));if(trM.size>800)trM.clear();trM.set(t,r)}return r}
@@ -28,11 +28,79 @@ if(ingles){const um=n=>{if(n.parentElement&&n.parentElement.closest(LIVRE))retur
 
 /* ---------- progresso ---------- */
 const hojeS=()=>new Date().toLocaleDateString('sv');
-const novo=()=>({v:1,nv:1,xp:0,ep:0,tot:0,tm:['kael','naia','doran'],form:{},cl:'',conf:0,sv:0,mat:0,k:{},com:null,forja:0,obra:{},fx:{d:'',n:0},sala:{d:'',n:0},last:Date.now(),auto:0,vel:1,som:1,mus:1,tr:1,hr:'kael',dia:'',idl:0});
+// Daily prize uses the device's civil date, independently of the raid reward.
+const dailyDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const dailyDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:'';
+const DAILY_MAT=12,DAILY_XP=30;
+
+const novo=()=>({v:1,nv:1,xp:0,ep:0,tot:0,tm:['kael','naia','doran'],form:{},cl:'',conf:0,sv:0,mat:0,k:{},com:null,forja:0,obra:{},fx:{d:'',n:0},sala:{d:'',n:0},last:Date.now(),auto:0,vel:1,som:1,mus:1,tr:1,hr:'kael',dia:'',dailyGift:'',idl:0});
 const nn=(x,a,b,d=a)=>Number.isFinite(+x)?cl(+x,a,b):d;
-function limpa(o){if(!o||typeof o!=='object'||o.v!==1)return null;const b=novo();b.nv=Math.floor(nn(o.nv,1,400));b.xp=nn(o.xp,0,1e7);b.ep=Math.floor(nn(o.ep,0,200));b.tot=nn(o.tot,0,1e12);b.tm=Array.isArray(o.tm)?o.tm.filter(x=>typeof x==='string').slice(0,4):b.tm;if(o.form&&typeof o.form==='object')for(const k in o.form)if(typeof o.form[k]==='string')b.form[k]=o.form[k];b.cl=M.CL[o.cl]?o.cl:'';b.conf=nn(o.conf,-5,30);b.sv=Math.floor(nn(o.sv,0,1e6));b.mat=Math.floor(nn(o.mat,0,1e7));for(const k in o.k||{})b.k[k]=Math.floor(nn(o.k[k],0,1e6));b.com=o.com&&M.COM[o.com.k]?{k:o.com.k,n:Math.floor(nn(o.com.n,0,9))}:null;b.forja=Math.floor(nn(o.forja,0,60));for(const k of['casas','oficina','escola','cozinha'])b.obra[k]=Math.floor(nn(o.obra&&o.obra[k],0,5));for(const k of['fx','sala'])if(o[k])b[k]={d:String(o[k].d||'').slice(0,10),n:Math.floor(nn(o[k].n,0,1e4))};b.last=nn(o.last,0,Date.now(),Date.now());b.auto=o.auto?1:0;b.vel=[1,2,3].includes(o.vel)?o.vel:1;b.som=o.som===0?0:1;b.mus=o.mus===0?0:1;b.tr=o.tr===0?0:1;b.idl=o.idl?1:0;b.hr=/^[a-z]{3,8}$/.test(o.hr)?o.hr:'kael';b.dia=/^\d{4}-\d\d-\d\d$/.test(o.dia)?o.dia:'';return b}
+function limpa(o){if(!o||typeof o!=='object'||o.v!==1)return null;const b=novo();b.nv=Math.floor(nn(o.nv,1,400));b.xp=nn(o.xp,0,1e7);b.ep=Math.floor(nn(o.ep,0,200));b.tot=nn(o.tot,0,1e12);b.tm=Array.isArray(o.tm)?o.tm.filter(x=>typeof x==='string').slice(0,4):b.tm;if(o.form&&typeof o.form==='object')for(const k in o.form)if(typeof o.form[k]==='string')b.form[k]=o.form[k];b.cl=M.CL[o.cl]?o.cl:'';b.conf=nn(o.conf,-5,30);b.sv=Math.floor(nn(o.sv,0,1e6));b.mat=Math.floor(nn(o.mat,0,1e7));for(const k in o.k||{})b.k[k]=Math.floor(nn(o.k[k],0,1e6));b.com=o.com&&M.COM[o.com.k]?{k:o.com.k,n:Math.floor(nn(o.com.n,0,9))}:null;b.forja=Math.floor(nn(o.forja,0,60));for(const k of['casas','oficina','escola','cozinha'])b.obra[k]=Math.floor(nn(o.obra&&o.obra[k],0,5));for(const k of['fx','sala'])if(o[k])b[k]={d:String(o[k].d||'').slice(0,10),n:Math.floor(nn(o[k].n,0,1e4))};b.last=nn(o.last,0,Date.now(),Date.now());b.auto=o.auto?1:0;b.vel=[1,2,3].includes(o.vel)?o.vel:1;b.som=o.som===0?0:1;b.mus=o.mus===0?0:1;b.tr=o.tr===0?0:1;b.idl=o.idl?1:0;b.hr=/^[a-z]{3,8}$/.test(o.hr)?o.hr:'kael';b.dia=/^\d{4}-\d\d-\d\d$/.test(o.dia)?o.dia:'';b.dailyGift=dailyDate(o.dailyGift);return b}
 const semCt=(k,v)=>k==='ct'||k==='eq'?undefined:v;
 let s=null;try{s=limpa(JSON.parse(localStorage.getItem('sol-jogo')||'null'))}catch{}s=s||novo();
+/* A single shared device lock serializes even two simultaneously opened game tabs. */
+function dailyLock(run){
+ if(navigator.locks?.request)return navigator.locks.request('murilo-flame-daily-v1',run);
+ return new Promise((ok,no)=>{
+  const req=indexedDB.open('murilo-flame-daily-v1',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('lock');
+  req.onerror=req.onblocked=()=>no(Error('daily-lock'));
+  req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction('lock','readwrite');let result,failed=false;
+   tx.oncomplete=()=>{db.close();if(!failed)ok(result)};
+   tx.onabort=()=>{db.close();no(Error('daily-lock'))};
+   const read=tx.objectStore('lock').get('claim');
+   read.onsuccess=()=>{try{result=run()}catch(e){failed=true;no(e);tx.abort()}};
+  };
+ });
+}
+function dailyLocal(){
+ try{return dailyDate(JSON.parse(localStorage.getItem('sol-jogo')||'null')?.dailyGift)}catch{return ''}
+}
+function dailyMerge(day){
+ if(day<=s.dailyGift)return;
+ s.dailyGift=day;s.mat=Math.min(1e7,s.mat+DAILY_MAT);ganhaXp(DAILY_XP,true);
+}
+const giftCopy=ingles?{
+ title:'Daily bonus',claim:'Claim +12 materials and 30 XP',done:'Bonus already claimed today',saved:'Daily bonus collected: +12 materials and 30 XP.',error:'Could not save your bonus. Try again.'
+}:{
+ title:'Bônus diário',claim:'Resgatar +12 materiais e 30 XP',done:'Bônus de hoje já resgatado',saved:'Bônus diário resgatado: +12 materiais e 30 XP.',error:'Não deu para salvar o bônus. Tente novamente.'
+};
+let dailyBusy=false,dailyRenderedDay='';
+function dailyDraw(){
+ const el=$('rDailyGift'),btn=$('rDailyClaim');
+ if(!el||!btn)return;
+ const today=dailyDay(),local=dailyLocal(),marker=s.dailyGift>=local?s.dailyGift:local,done=marker>=today;
+ if(dailyRenderedDay&&dailyRenderedDay!==today)$('rDailyStatus').textContent='';
+ dailyRenderedDay=today;
+ if(el.dataset.dailyClaimed!==marker)el.dataset.dailyClaimed=marker;
+ const title=$('rDailyTitle');if(title.textContent!==giftCopy.title)title.textContent=giftCopy.title;
+ btn.disabled=done||dailyBusy;
+ const label=done?giftCopy.done:giftCopy.claim;if(btn.textContent!==label)btn.textContent=label;
+}
+async function claimDaily(){
+ if(!ligado||dailyBusy)return;
+ dailyBusy=true;dailyDraw();
+ const status=$('rDailyStatus');status.textContent='';
+ try{
+  const claimed=await dailyLock(()=>{
+   const day=dailyDay(),latest=dailyLocal();
+   if(latest>s.dailyGift)dailyMerge(latest);
+   if(s.dailyGift>=day)return false;
+   const before={dailyGift:s.dailyGift,mat:s.mat,nv:s.nv,xp:s.xp,last:s.last};
+   dailyMerge(day);s.last=Date.now();
+   try{localStorage.setItem('sol-jogo',JSON.stringify(s,semCt))}
+   catch(error){Object.assign(s,before);topo();throw error}
+   salvar(true);
+   return true;
+  });
+  if(claimed){
+   status.textContent=giftCopy.saved;
+   window.dispatchEvent(new CustomEvent('murilo:daily-claimed',{detail:{game:0}}));
+  }
+ }catch{status.textContent=giftCopy.error}
+ finally{dailyBusy=false;dailyDraw()}
+}
 /* o progresso do antigo RPG idle vira nível, episódios e materiais, uma vez só */
 function trazIdle(o){if(s.idl||!o||typeof o!=='object'||o.v!==1||!(+o.tot>5))return null;const n=(x,b)=>Number.isFinite(+x)?cl(Math.floor(+x),0,b):0,cn=Math.max(n(o.cena,13),n(o.max,13)),vt=Math.max(1,n(o.volta,99)),up=Object.values(o.up||{}).reduce((a,x)=>a+n(x,5000),0),pr=Object.values(o.pr||{}).reduce((a,x)=>a+n(x,9999),0)+n(o.pts,9999);
  const ep=cn>=13||o.sr&&vt>1?2:cn>=7||vt>1?1:0,nv=cl(1+Math.floor(cn*.7)+2*(vt-1)+Math.floor(up/60),1,15),mat=Math.min(400,3*cn+4*pr+Math.floor(up/10));s.idl=1;s.ep=Math.max(s.ep,ep);if(nv>s.nv){s.nv=nv;s.xp=0}s.mat+=mat;s.tot=Math.max(s.tot,+o.tot||0)+1;if(s.hr==='kael')s.hr={8:'doran',10:'naia',11:'sira'}[o.hr]||'kael';return{ep,nv,mat}}
@@ -42,7 +110,7 @@ fetch('/api/loja/minhas').then(r=>r.ok?r.json():null).then(d=>{if(d){cartas=[...
 /* poder das cartas compradas e dos itens da cidade somado ao resto */
 const BON={a:.04,b:.08,c:.12,d:.18,e:.25},ITB={1:['esp',1],2:['vida',1],3:['vel',.5],4:['xp',1],5:['dano',1]},CTB=[['dano',.3],['chefe',.3],['vida',.3],['xp',.2],['esp',.3],['xp',.1],['dano',.1],['vel',.1],['eco',.2],['fora',.5]];
 function bon(){const b=M.bonus(s,W?W.it:[]);for(const i of cartas)b[CTB[i][0]]=(b[CTB[i][0]]||0)+CTB[i][1];for(const c of meuEq)b[ITB[c[1]][0]]+=BON[c[0]]*ITB[c[1]][1];return b}
-function salvar(nuvem){s.last=Date.now();try{localStorage.setItem('sol-jogo',JSON.stringify(s,semCt))}catch{}if(nuvem&&logado)fetch('/api/jogo/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s,semCt),keepalive:true}).catch(()=>{})}
+function salvar(nuvem){dailyMerge(dailyLocal());s.last=Date.now();try{localStorage.setItem('sol-jogo',JSON.stringify(s,semCt))}catch{}if(nuvem&&logado)fetch('/api/jogo/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s,semCt),keepalive:true}).catch(()=>{})}
 const pega=async(u,o)=>{const ct=new AbortController,tm=setTimeout(()=>ct.abort(),15000),r=await fetch('/api/jogo/'+u,{...o,signal:ct.signal}).catch(()=>{throw Error('Não deu para carregar. Veja sua internet e tente de novo.')}).finally(()=>clearTimeout(tm)),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.erro||'Não deu para carregar. Veja sua internet e tente de novo.');if(ingles&&j.tr&&j.tr!==1)aprende(j.tr);return j};
 const posta=(u,d)=>pega(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
 async function mundo(){W=await pega('mundo?n='+Math.min(200,s.ep+1))}
@@ -682,19 +750,21 @@ $('rSo').onclick=()=>{const c=app.classList.toggle('so');$('rSo').setAttribute('
 $('bMus').onclick=()=>{const b=$('som');if(!b.dataset.on){b.dataset.on=1;$('somF').innerHTML='<iframe title="'+esc('Músicas do Murilo no SoundCloud')+'" allow="autoplay; encrypted-media" src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/murilo-796420468&color=%2362d8ff&auto_play=true&hide_related=true&show_comments=false&show_reposts=false&visual=false"></iframe>'}b.hidden=false;b.classList.toggle('ab');sc=true;mus.pause()};
 $('somX').onclick=()=>$('som').classList.remove('ab');
 function fora(seg){if(seg<120||!W)return;const t=Math.min(seg,8*3600),v=taxa()*t*(cartas.includes(9)?1.5:1),n=ganhaXp(v);salvar(true);if(!jan.open)janela('<small>'+esc('Enquanto você estava fora')+'</small><h2>'+esc('Kael continuou treinando')+'</h2><p class="gx">+'+num(v)+' '+esc('de experiência')+'</p>'+(n?'<p>'+esc('Subiu para o nível')+' '+s.nv+'!</p>':'')+'<button type="button" class="go" data-x>'+esc('Continuar')+'</button>')}
-let tick=Date.now();setInterval(()=>{const n=Date.now(),d=Math.min(5,(n-tick)/1000);tick=n;if(document.hidden||!W||!ligado)return;s.tot+=d;if(s.tr){const k=ganhaXp(taxa()*d);if(k)subiu()}nuvemT+=d;if(nuvemT>45){nuvemT=0;salvar(true)}else if(Math.random()<.1)salvar()},1000);
+let tick=Date.now();setInterval(()=>{const n=Date.now(),d=Math.min(5,(n-tick)/1000);tick=n;if(document.hidden||!W||!ligado)return;s.tot+=d;if(dailyRenderedDay!==dailyDay())dailyDraw();if(s.tr){const k=ganhaXp(taxa()*d);if(k)subiu()}nuvemT+=d;if(nuvemT>45){nuvemT=0;salvar(true)}else if(Math.random()<.1)salvar()},1000);
 let saiu=0;document.addEventListener('visibilitychange',()=>{if(!ligado)return;if(document.hidden){saiu=Date.now();salvar(true);mus.pause()}else{tick=Date.now();ant=performance.now();musica(musN);if(saiu&&W&&!ocupado&&!raid)fora((Date.now()-saiu)/1000)}});
 addEventListener('pagehide',()=>{if(ligado)salvar(true);const tc=(u,t)=>{try{navigator.sendBeacon('/api/'+u+'/sair',new Blob([JSON.stringify({t})],{type:'application/json'}))}catch{}};if(vila&&vila.t)tc('vila',vila.t);if(raid&&raid.t)tc('raid',raid.t);if(G&&G.t)tc('grupo',G.t)});
 let trouxe=null,pronto=null,abrindo=false;
-function carrega(){return pronto||(pronto=(async()=>{const n=await pega('save').catch(()=>null);let vi=null;if(n){logado=!!n.conta;const r=limpa(n.save);if(r&&r.tot>s.tot)s=r;vi=n.idle}let lo=null;try{lo=JSON.parse(localStorage.getItem('sol-idle')||'null')}catch{}const m=vi&&(!lo||!(+lo.tot>+vi.tot))?vi:lo;trouxe=trazIdle(m);if(trouxe)salvar(true);await mundo();if(!disp().some(h=>h.id===s.hr))s.hr='kael';capa();if(tem3&&!economia())S3.need([iH(s.hr)],horaTema()).then(()=>S3.need([DO,NA],horaTema())).catch(()=>{})})().catch(e=>{pronto=null;throw e}))}
+function carrega(){return pronto||(pronto=(async()=>{const n=await pega('save').catch(()=>null);let vi=null;if(n){logado=!!n.conta;const r=limpa(n.save);if(r){const gift=r.dailyGift>s.dailyGift?r.dailyGift:s.dailyGift;if(r.tot>s.tot)s=r;dailyMerge(gift)}vi=n.idle}let lo=null;try{lo=JSON.parse(localStorage.getItem('sol-idle')||'null')}catch{}const m=vi&&(!lo||!(+lo.tot>+vi.tot))?vi:lo;trouxe=trazIdle(m);if(trouxe)salvar(true);await mundo();if(!disp().some(h=>h.id===s.hr))s.hr='kael';capa();if(tem3&&!economia())S3.need([iH(s.hr)],horaTema()).then(()=>S3.need([DO,NA],horaTema())).catch(()=>{})})().catch(e=>{pronto=null;throw e}))}
 function capa(){if(s.ep||s.nv>1){$('rCont').hidden=false;$('rCont').textContent='Nível'+' '+s.nv+' · '+'Episódio'+' '+atual()+(W&&W.t[atual()-1]?': '+W.t[atual()-1]:'')}if(conviteG||convite){$('rCont').hidden=false;$('rCont').textContent='Convite para jogar junto'+' '+(conviteG||convite)}}
 carrega().catch(()=>{});
 async function comeca(tc,onde,bt){if(ligado||abrindo)return;abrindo=true;const bo=$(bt||'rIr'),bs=bo.querySelector('span')||bo,bx=bs.textContent;bs.textContent='Abrindo o jogo…';liga();if(tc&&podeCheia)entraCheia();for(const b of['rIr','rIr2','rIr3'])$(b).disabled=true;guarda1('sol-abre',Date.now());try{await carrega()}catch(e){guarda1('sol-abre');abrindo=false;bs.textContent=bx;erro1('abrir: '+e.message);for(const b of['rIr','rIr2','rIr3'])$(b).disabled=false;$('rCont').hidden=false;$('rCont').textContent=e.message;return}
- setTimeout(()=>guarda1('sol-abre'),9000);ligado=true;$('rIni').hidden=true;scrollTo(0,0);app.hidden=false;window.dispatchEvent(new Event('murilo:played'));const seg=(Date.now()-s.last)/1000;tick=Date.now();icones();if(window.solUso)solUso('jogo');ant=performance.now();if(!teste)requestAnimationFrame(quadro);aba(onde||'cidade');
+ setTimeout(()=>guarda1('sol-abre'),9000);ligado=true;$('rIni').hidden=true;scrollTo(0,0);app.hidden=false;dailyDraw();window.dispatchEvent(new Event('murilo:played'));const seg=(Date.now()-s.last)/1000;tick=Date.now();icones();if(window.solUso)solUso('jogo');ant=performance.now();if(!teste)requestAnimationFrame(quadro);aba(onde||'cidade');
  if(convite){aba('online');raidEntra('sala',convite);return}await vilaEntra();if(conviteG){aba('online');grupoEntra('sala',conviteG)}else if(conviteP){aba('pvp');pvpEntra('sala',conviteP)}
  if(trouxe&&(trouxe.ep||trouxe.mat>5))janela('<h2>'+esc('Seu progresso veio junto!')+'</h2><p>'+esc('O RPG idle virou o jogo completo. Você entra com:')+'</p><p class="gx">'+esc('Nível')+' '+s.nv+'</p><p>+'+trouxe.mat+' '+esc('materiais')+(trouxe.ep?' · '+esc('Episódios feitos:')+' '+s.ep:'')+'</p><p>'+esc('Seus itens, cartas, amigos e apelido continuam iguais.')+'</p><button type="button" class="go" data-x>'+esc('Continuar')+'</button>');else fora(seg);
  if(onde&&onde!=='cidade')aba(onde)}
 addEventListener('pagehide',()=>guarda1('sol-abre'));document.addEventListener('visibilitychange',()=>{if(document.hidden)guarda1('sol-abre')});
+$('rDailyClaim').addEventListener('click',claimDaily);
+addEventListener('storage',e=>{if(e.key==='sol-jogo'&&ligado){dailyMerge(dailyLocal());dailyDraw()}});
 const BOT={rIr:()=>comeca(true,'','rIr'),rIr2:()=>comeca(false,'','rIr2'),rIr3:()=>comeca(true,'historia','rIr3')};for(const k in BOT)$(k).onclick=BOT[k];
 if(leve){const p=$('rLeve');p.hidden=false;p.querySelector('button').onclick=()=>{guarda1('sol-leve');location.reload()}}
 window.__pronto=1;if(window.__quer)BOT[window.__quer]();

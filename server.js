@@ -125,7 +125,7 @@ const videoMetrics=require('./studio_video_metrics').createVideoMetrics({pool:au
 /* partes só da versão em português, como o tutorial em vídeo */
 function soPt(h){return h.replace(/<!--pt-->[\s\S]*?<!--\/pt-->/g,'')}
 for(const f of fs.readdirSync(__dirname+'/public/cartas')){const t=tipos[f.split('.').pop()];if(t)routes['/cartas/'+f]=[t,fs.readFileSync(__dirname+'/public/cartas/'+f),'public, max-age=86400']}
-for(const f of ['client.js','native.js','site.js','style.css','sw.js']) routes['/game-reminders/'+f]=[tipos[f.split('.').pop()],fs.readFileSync(__dirname+'/public/game-reminders/'+f),'no-cache'];
+for(const f of ['client.js','native.js','site.js','daily.js','style.css','sw.js']) routes['/game-reminders/'+f]=[tipos[f.split('.').pop()],fs.readFileSync(__dirname+'/public/game-reminders/'+f),'no-cache'];
 for(const n of['compras','jogo'])routes['/cartas/'+n+'.en.js']=[tipos.js,i18n.js(String(routes['/cartas/'+n+'.js'][1])).replace("'/cartas/carta-'","'/cartas/carta-en-'"),'public, max-age=86400'];
 
 /* a versão de cada js e css sai do próprio conteúdo: mudou o arquivo, muda o endereço, e ninguém fica com versão velha */
@@ -137,7 +137,8 @@ const visitorNotice=(html,req)=>{
  if(!/<\/body>/i.test(h)||h.includes('data-site-reminders'))return h;
  const css=h.includes('/game-reminders/style.css')?'':'<link rel="stylesheet" href="/game-reminders/style.css?v=1">';
  const native=h.includes('/game-reminders/native.js')?'':'<script src="/game-reminders/native.js?v=1" defer></script>';
- return h.replace(/<\/head>/i,css+native+'<script src="/game-reminders/site.js?v=1" defer></script></head>').replace(/<\/body>/i,'<div data-site-reminders hidden></div></body>');
+ const daily=h.includes('data-game-reminders')?'<script src="/game-reminders/daily.js?v=1" defer></script>':'';
+ return h.replace(/<\/head>/i,css+native+daily+'<script src="/game-reminders/site.js?v=1" defer></script></head>').replace(/<\/body>/i,'<div data-site-reminders hidden></div></body>');
 };
 const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js|css))\?v=\w+/g,(m,p)=>p+'?v='+marca(p));
 /* textos saem comprimidos: o jogo chega cerca de três vezes menor no celular */

@@ -66,7 +66,7 @@ function renderCatalog({en=false,locale=en?'en':'pt',kind=null,approved=[],workL
  const cats={game:[{title:t('A Chama Desperta','The Flame Awakens','La flamme s’éveille','La llama despierta'),description:t('RPG idle 3D gratuito para jogar no navegador.','A free 3D idle RPG you can play in your browser.','Un RPG idle 3D gratuit à jouer dans votre navigateur.','Un RPG idle 3D gratuito para jugar en tu navegador.'),url:game,image:'/cartas/jogo-capa.webp',language:native,badge:t('Jogo oficial','Official game','Jeu officiel','Juego oficial')}],series:[],film:[],music:[]};
  const sky=require('./studio_sky_page');
  cats.game.unshift({title:sky.title[locale],url:sky.paths[locale],image:sky.cover,language:locale,
-   badge:t('NOVO · COOP','NEW · CO-OP','NOUVEAU · COOP','NUEVO · COOP'),
+   badge:t('Jogo oficial · Murilo Arts','Murilo Arts official game','Jeu officiel · Murilo Arts','Juego oficial · Murilo Arts'),
    description:t('Ação em ilhas flutuantes. 200 capítulos, no navegador, solo ou em dupla online.','Floating-island action. 200 browser chapters, solo or online co-op.','Aventure dans les îles flottantes. 200 chapitres, en solo ou en coop.','Acción en islas flotantes. 200 capítulos, en solitario o cooperativo.')});
  const track=(title,slug,file,creator,description,badge)=>cats.music.push({title,url:loc('music')+'#track-'+slug,id:'track-'+slug,player:{type:'audio',src:'/cartas/'+file},creator,description,badge});
  for(const [name,slug] of mncTracks)track(name,slug,'mnc-'+slug+'.mp3','MNC Forja',t('Faixa completa.','Full track.','Titre complet.','Pista completa.'),'MNC Forja');

@@ -38,7 +38,7 @@ function activation(registration){
 function prepare(){
  if(!webCap)return Promise.resolve();
  return prepareTask??=(async()=>{
-  config=await call('GET');registered=config.registered&&config.kind!=='site';active=registered&&config.active&&Notification.permission==='granted';
+  config=await call('GET');registered=config.registered&&config.kind==='game';active=registered&&config.active&&Notification.permission==='granted';
   if(played||config.registered){
    reg=await activation(await navigator.serviceWorker.register('/game-reminders/sw.js',{scope:'/game-reminders/'}));
    if(registered&&!await reg.pushManager.getSubscription())active=false;
@@ -52,8 +52,8 @@ async function onPlay(){
  refresh();
  if(!webCap||sentPlay)return;sentPlay=true;
  if(!reg){prepareTask=null;await prepare();}
- if(registered){
-  try{await call('POST',payload('played'));active=Notification.permission==='granted'&&!!(await reg?.pushManager.getSubscription());refresh();}catch{}
+ if(config?.registered){
+  try{await call('POST',payload('played'));active=registered&&Notification.permission==='granted'&&!!(await reg?.pushManager.getSubscription());refresh();}catch{}
  }
 }
 window.addEventListener('murilo:played',onPlay);
@@ -66,7 +66,7 @@ button.addEventListener('click',async()=>{
    active=native.enabled();registered=native.scheduled();
    msg=result.ok?(active?copy[5]+(result.precision==='inexact'?' '+copy[10]:''):copy[6]):result.status==='denied'?copy[7]:result.status==='unsupported'?copy[8]:copy[9];
   }else if(webCap&&registered){
-   await call('DELETE');const sub=await reg?.pushManager.getSubscription();if(sub)await sub.unsubscribe().catch(()=>false);registered=active=false;msg=copy[6];
+   const result=await call('DELETE');const sub=!result.remaining&&await reg?.pushManager.getSubscription();if(sub)await sub.unsubscribe().catch(()=>false);registered=active=false;msg=copy[6];
   }else if(webCap&&reg&&config?.key){
    if(await Notification.requestPermission()!=='granted')msg=copy[7];
    else{
