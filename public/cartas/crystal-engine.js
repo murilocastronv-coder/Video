@@ -25,6 +25,27 @@
   rows.forEach((row,y)=>[...row].forEach((value,x)=>{if(value==='#')cells.push(Object.freeze([x,y]));}));
   return {cells:Object.freeze(cells),w:rows[0].length,h:rows.length};
  });
+ // Canonical familiar pieces. Orientations are dealt as separate pieces; there is no rotation action.
+ const SHAPES=Object.freeze({
+  dot:[0],short:[1,2],straight3:[3,4],corner3:[5,6,7,8],straight4:[9,10],square2:[11],
+  tee:[16,17,18,19],el:[20,21,22,23,44,45,46,47],zig:[24,25,26,27],longEl:[28,29,30,31],
+  rectangle:[32,33],straight5:[34,35],square3:[37]
+ });
+ const MODERN_ZIG=[
+  {cells:[[0,0],[0,1],[1,1],[1,2]],w:2,h:3},
+  {cells:[[1,0],[0,1],[1,1],[0,2]],w:2,h:3}
+ ];
+ const VERTICAL_EL=[
+  {cells:[[0,0],[1,0],[0,1],[0,2]],w:2,h:3},
+  {cells:[[0,0],[1,0],[1,1],[1,2]],w:2,h:3},
+  {cells:[[0,0],[0,1],[0,2],[1,2]],w:2,h:3},
+  {cells:[[1,0],[1,1],[0,2],[1,2]],w:2,h:3}
+ ];
+ const shapeFor=id=>id>=44?VERTICAL_EL[id-44]:id===26?MODERN_ZIG[0]:id===27?MODERN_ZIG[1]:BLOCKS[id];
+ const TRADITIONAL=Object.values(SHAPES).flat();
+ const EASY=[...SHAPES.dot,...SHAPES.short,...SHAPES.straight3,...SHAPES.corner3];
+ const STANDARD=[...EASY,...SHAPES.straight4,...SHAPES.square2,...SHAPES.tee,...SHAPES.el,...SHAPES.zig];
+ const ADVANCED=[...STANDARD,...SHAPES.longEl,...SHAPES.rectangle,...SHAPES.straight5];
  const pick=(random,n)=>Math.floor(random()*n);
  function rng(seed){
   let s=(Number(seed)>>>0)||0x9e3779b9;
@@ -35,11 +56,18 @@
   return values;
  }
  function makePiece(shape,random){return {cells:shape.cells.map(c=>[c[0],c[1]]),color:1+pick(random,7)};}
- function randomBatch(seed){
+ function randomBatchLegacy(seed){
   const random=rng(seed);
   return Array.from({length:3},()=>{
    const r=random(),max=r<.12?3:r<.43?12:r<.9?35:BLOCKS.length;
    return makePiece(BLOCKS[pick(random,max)],random);
+  });
+ }
+ function randomBatch(seed){
+  const random=rng(seed);
+  return Array.from({length:3},()=>{
+   const r=random(),pool=r<.16?SHAPES.short.concat(SHAPES.dot):r<.37?EASY:r<.82?STANDARD:r<.94?ADVANCED:TRADITIONAL;
+   return makePiece(shapeFor(pool[pick(random,pool.length)]),random);
   });
  }
  function fits(board,piece,x,y){
@@ -88,22 +116,29 @@
   }
   return {board,pieces:holes.map(()=>makePiece(BLOCKS[0],random)),goal,witness:holes.map(([x,y],index)=>({index,x,y})),world:Math.floor((n-1)/96)};
  }
- function candidate(n,random){
+ function candidate(n,random,modern=false,retry=0){
   const world=Math.floor((n-1)/96),local=(n-1)%96,progress=(world+local/96)/24;
-  const rackCount=progress<.22?1:progress<.53?(random()<.63?1:2):progress<.84?2:(random()<.64?2:3);
+  const tier=Math.min(5,Math.floor(world/4));
+  const rackCount=modern?(tier<=1?1:tier===2?(local<48?1:2):tier===3?2:tier===4?(local<72?2:3):3):progress<.22?1:progress<.53?(random()<.63?1:2):progress<.84?2:(random()<.64?2:3);
   const count=rackCount*3;
   const roll=random();
-  const targetCount=n===1?1:progress<.18?(roll<.65?1:2):progress<.5?(roll<.82?2:3):progress<.8?(roll<.78?3:4):(roll<.72?4:5);
+  const targetCount=modern?(tier===0?(world<2||local<66?1:2):tier===1?(world===4&&local<26?1:2):tier===2?(rackCount===1?2:3):tier===3?3:tier===4?(local<12?3:4):(local<56?4:5)):n===1?1:progress<.18?(roll<.65?1:2):progress<.5?(roll<.82?2:3):progress<.8?(roll<.78?3:4):(roll<.72?4:5);
   const vertical=n>2&&random()<(n<96?.32:.5);
   const targets=shuffle([0,1,2,3,4,5,6,7],random).slice(0,targetCount);
   const marked=new Set(targets),fill=Array(SIZE).fill(0),reserved=new Uint8Array(SIDES),chosen=[];
   const shapeLimit=n<=2?3:progress<.09?10:progress<.31?25:BLOCKS.length;
+  const basePool=tier===0?(world===0&&local<16?SHAPES.dot.concat(SHAPES.short):EASY):tier===1?STANDARD:ADVANCED;
+  // Feature the 3×3 square occasionally, leaving enough room for it by reserving it first.
+  const forceSquare=modern&&tier>=4&&n%17===0&&retry<14;
   for(let i=0;i<count;i++){
    let best,bestScore=-Infinity;
    // Small shortlist rather than 44×64 scanned each time; size/geometry is part of the seeded difficulty.
-   const ideas=i===0&&n<=2?[1,2]:Array.from({length:8},()=>pick(random,shapeLimit));ideas.push(0);
+   const square=forceSquare&&i===0;
+   const pool=modern&&tier>=4&&i>=6?EASY:modern&&i<3&&tier>=4&&random()<.12?TRADITIONAL:basePool;
+   const ideas=modern?(square?[37]:Array.from({length:8},()=>pool[pick(random,pool.length)])):i===0&&n<=2?[1,2]:Array.from({length:8},()=>pick(random,shapeLimit));
+   if(!square)ideas.push(0);
    for(const id of ideas){
-    const shape=BLOCKS[id];
+    const shape=modern?shapeFor(id):BLOCKS[id];
     for(let y=0;y<=SIZE-shape.h;y++)for(let x=0;x<=SIZE-shape.w;x++){
      let hits=0,newTargets=0,clear=true;const touched=new Set();
      for(const [dx,dy] of shape.cells){
@@ -115,7 +150,7 @@
       }
      }
      if(!clear||hits===0)continue;
-     const score=hits*.37+newTargets*1.24+(shape.cells.length-1)*(.13+.12*progress)+random()*2.9;
+     const score=hits*(modern?.21:.37)+newTargets*1.24+(shape.cells.length-1)*(modern?(i>=6?-.10:.11):.13+.12*progress)+random()*2.9;
      if(score>bestScore){best={shape,x,y};bestScore=score;}
     }
    }
@@ -126,7 +161,7 @@
   // Denser worlds can carry non-objective terrain. Because witnesses never overlap it,
   // the simulation below detects and rejects accidental perpendicular line removals.
   if(targets.some(y=>fill[y]===0||fill[y]===SIZE))return null;
-  const board=Array(SIDES).fill(0),noise=n<6?0:.048+progress*.18;
+  const board=Array(SIDES).fill(0),noise=modern?(forceSquare?.04:[.025,.105,.20,.31,.43,.53][tier]):n<6?0:.048+progress*.18;
   for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
    const k=y*SIZE+x,v=vertical?x:y;
    if(!reserved[k]&&(marked.has(v)||random()<noise))board[k]=1+pick(random,7);
@@ -138,12 +173,14 @@
    for(const relative of order){positions[relative]=pieces.length;pieces.push(makePiece(chosen[i+relative].shape,random));}
    for(let j=0;j<3;j++){const {x,y}=chosen[i+j];witness.push({x,y,index:positions[j]});}
   }
-  let now=board,lines=0;
+  let now=board,lines=0,clearTurns=0,largestClear=0;
   for(const {index,x,y} of witness){
    const move=apply(now,pieces[index],x,y);if(!move)return null;
-   now=move.board;lines+=move.lines;
+   now=move.board;lines+=move.lines;if(move.lines){clearTurns++;largestClear=Math.max(largestClear,move.lines);}
   }
   if(lines<targetCount)return null;
+  if(modern&&retry<15&&tier>=3&&clearTurns<2)return null;
+  if(modern&&retry<10&&tier>=4&&n%5===0&&largestClear<2)return null;
   if(n>128){
    for(const piece of pieces.slice(0,3))for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
     if((apply(board,piece,x,y)?.lines||0)>=targetCount)return null;
@@ -151,7 +188,7 @@
   }
   return {board,pieces,goal:targetCount,witness,world};
  }
- function makeLevel(level){
+ function makeLevelLegacy(level){
   const n=Math.max(1,Math.min(TOTAL,Math.trunc(Number(level))||1));
   const random=rng((Math.imul(n,0x85ebca6b)^0x4eaf2317)>>>0);
   for(let retry=0;retry<24;retry++){
@@ -159,5 +196,14 @@
   }
   return clinical(n,random);
  }
- return Object.freeze({SIZE,TOTAL,makeLevel,apply,fits,anyFit,randomBatch});
+ function makeLevel(level){
+  const n=Math.max(1,Math.min(TOTAL,Math.trunc(Number(level))||1));
+  if(n<=2)return makeLevelLegacy(n);
+  const random=rng((Math.imul(n,0x85ebca6b)^0x26d3c98f)>>>0);
+  for(let retry=0;retry<40;retry++){
+   const result=candidate(n,random,true,retry);if(result)return result;
+  }
+  return clinical(n,random);
+ }
+ return Object.freeze({SIZE,TOTAL,makeLevel,apply,fits,anyFit,randomBatch,makeLevelLegacy,randomBatchLegacy});
 });
