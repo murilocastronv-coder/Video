@@ -20,8 +20,13 @@ const campaignVersion=2;
 const clearedText=n=>n===1?A[4]:tr(10,n);
 const colors=['','#1bbfe9','#ac52ef','#ee4139','#ffbf21','#50d32d','#426aff','#ff821e'], blank=()=>Array(64).fill(0);
 const canvas=el('canvas'), boardEl=el('board'), rack=el('rack'), result=el('result'), map=el('map-dialog'), scoreOut=el('score'), levelOut=el('level'), linesOut=el('lines'), status=el('status');
-let save={open:1,stars:{},best:0,daily:{},mode:'campaign',active:null,sound:false,music:false};
+let save={open:1,stars:{},best:0,daily:{},mode:'campaign',active:null,rounds:{},guideSeen:null,sound:false,music:false};
 try{const p=JSON.parse(localStorage.getItem(key));if(p&&Number.isInteger(p.open)&&p.open>=1&&p.open<=E.TOTAL){save={...save,...p,stars:p.stars&&typeof p.stars==='object'?p.stars:{},daily:p.daily&&typeof p.daily==='object'?p.daily:{}};}}catch{}
+const modes=['campaign','endless','daily'];
+const storedRounds=save.rounds&&typeof save.rounds==='object'?save.rounds:{};
+save.rounds=Object.fromEntries(modes.filter(m=>storedRounds[m]?.mode===m).map(m=>[m,storedRounds[m]]));
+if(modes.includes(save.active?.mode)&&!save.rounds[save.active.mode])save.rounds[save.active.mode]=save.active;
+if(typeof save.guideSeen!=='boolean')save.guideSeen=Boolean(save.best>0||save.rounds.endless);
 const today=()=>new Date().toISOString().slice(0,10), dailyNumber=()=>1+(Math.floor(Date.parse(today())/86400000)*1693)%E.TOTAL;
 const format=n=>nums.format(n);
 let mode='campaign', level=1, rules=campaignVersion, gen=null, state=null, selected=-1, cursor={x:3,y:3}, ghost=blank(), undo=null, ended=false, won=false, sound=!!save.sound,musicOn=!!save.music, audio=null,musicPlayer=null, pointer=null, mapPage=0, deferredResize=false;
@@ -54,6 +59,9 @@ function paint(){
   const base=state.board[i],hint=ghost[i];
   ctx.save();ctx.translate(i%8*size,Math.floor(i/8)*size);ctx.scale(size,size);
   ctx.fillStyle='#202e55';ctx.fillRect(.014,.014,.972,.972);
+  if(state.guide&&(i%8===3||i%8===4)&&(Math.floor(i/8)===3||Math.floor(i/8)===4)){
+   ctx.fillStyle='#b9daff27';ctx.fillRect(.028,.028,.944,.944);
+  }
   if(base||hint){
    ctx.globalAlpha=base?1:.42;
    const color=hint<0?'#ff5362':colors[base||hint];
@@ -101,12 +109,22 @@ function playSound(kind){
 function store(){
  try{
   save.mode=mode;save.sound=sound;save.music=musicOn;
-  save.active=state&&!ended?{mode,level,day:today(),board:state.board,lines:state.lines,score:state.score,combo:state.combo,placed:state.placed,rackFrom:state.rackFrom,rack:state.rack,seed:state.seed,version:rules}:null;
+  save.active=state&&!ended?{mode,level,day:today(),board:state.board,lines:state.lines,score:state.score,combo:state.combo,guide:state.guide,placed:state.placed,rackFrom:state.rackFrom,rack:state.rack,seed:state.seed,version:rules}:null;
+  if(save.active)save.rounds[mode]=save.active;else delete save.rounds[mode];
   localStorage.setItem(key,JSON.stringify(save));
  }catch{}
 }
 function say(s,kind=''){status.textContent=s;status.dataset.kind=kind;}
 function newSeed(){return Math.floor(Math.random()*2147483647)+1;}
+function intro(){
+ const board=blank();
+ for(let i=0;i<8;i++)if(i<3||i>4){
+  const inner=i===2||i===5;
+  board[3*8+i]=board[4*8+i]=inner?4:i<3?3:2;
+  board[i*8+3]=board[i*8+4]=inner?4:i<3?2:3;
+ }
+ return {board,rack:[null,{cells:[[0,0],[1,0],[0,1],[1,1]],color:6},null]};
+}
 function opening(){
  const piece=(cells,color,tiles)=>({cells,color,tiles});
  return [
@@ -123,13 +141,16 @@ function launch(target='campaign',n=save.open,restore=false){
  if(result.open)result.close();if(map.open)map.close();
  pointer=null;dragOff();selected=-1;ghost=blank();undo=null;ended=false;won=false;flash=[];cursor={x:3,y:3};
  document.body.dataset.mode=target;mode=target;level=target==='daily'?dailyNumber():Math.max(1,Math.min(E.TOTAL,n|0));
- const s=save.active,matching=restore&&s&&s.mode===mode&&s.level===level&&(mode!=='daily'||s.day===today());
+ const s=save.rounds[mode],matching=restore&&s&&s.mode===mode&&s.level===level&&(mode!=='daily'||s.day===today());
  rules=matching&&(s.version!==campaignVersion)&&E.makeLevelLegacy?1:campaignVersion;
  gen=target==='endless'?null:rules===1?E.makeLevelLegacy(level):E.makeLevel(level);
  const seed=newSeed();
- state={board:gen?gen.board.slice():blank(),lines:0,score:0,combo:0,placed:0,seed,rackFrom:0,rack:(gen?gen.pieces.slice(0,3):(rules===1&&E.randomBatchLegacy?E.randomBatchLegacy(seed):E.randomBatch(seed))).map(x=>x||null)};
- if(!gen&&!matching)state.rack=opening();
- if(matching&&Array.isArray(s.board)&&s.board.length===64&&s.board.every(x=>Number.isInteger(x)&&x>=0&&x<=7)&&Array.isArray(s.rack)&&s.rack.length<=3&&s.rack.every(x=>x===null||Number.isInteger(x?.color)&&x.color>=1&&x.color<=7&&Array.isArray(x.cells)&&x.cells.length<=9&&x.cells.every(c=>Array.isArray(c)&&c.length===2&&c.every(y=>Number.isInteger(y)&&y>=0&&y<=7))))state={board:s.board,lines:s.lines|0,score:s.score|0,combo:s.combo|0,placed:s.placed|0,seed:s.seed|0,rackFrom:s.rackFrom|0,rack:s.rack};
+ state={board:gen?gen.board.slice():blank(),lines:0,score:0,combo:0,guide:false,placed:0,seed,rackFrom:0,rack:(gen?gen.pieces.slice(0,3):(rules===1&&E.randomBatchLegacy?E.randomBatchLegacy(seed):E.randomBatch(seed))).map(x=>x||null)};
+ if(!gen){
+  state.rack=opening();
+  if(!save.guideSeen)state={...state,...intro(),guide:true};
+ }
+ if(matching&&Array.isArray(s.board)&&s.board.length===64&&s.board.every(x=>Number.isInteger(x)&&x>=0&&x<=7)&&Array.isArray(s.rack)&&s.rack.length<=3&&s.rack.every(x=>x===null||Number.isInteger(x?.color)&&x.color>=1&&x.color<=7&&Array.isArray(x.cells)&&x.cells.length<=9&&x.cells.every(c=>Array.isArray(c)&&c.length===2&&c.every(y=>Number.isInteger(y)&&y>=0&&y<=7))))state={board:s.board,lines:s.lines|0,score:s.score|0,combo:s.combo|0,guide:!gen&&!save.guideSeen&&s.guide===true,placed:s.placed|0,seed:s.seed|0,rackFrom:s.rackFrom|0,rack:s.rack};
  document.querySelectorAll('button[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.mode===mode)));
  say(tr(0));update();musicSync();store();
 }
@@ -224,6 +245,7 @@ function finish(success){
 }
 function move(x,y){
  if(ended)return false;const p=state.rack[selected];if(!p){say(tr(1),'bad');return false;}
+ if(state.guide&&(x!==3||y!==3)){say(tr(21));return false;}
  const m=E.apply(state.board,p,x,y);
  if(!m){say(tr(2),'bad');playSound('invalid');hintAt(x,y);return false;}
  const before={...state,board:state.board.slice(),rack:state.rack.slice()};if(!undo?.spent)undo={state:before,spent:false};
@@ -231,8 +253,11 @@ function move(x,y){
   const at=(y+dy)*8+x+dx;
   if(m.board[at])m.board[at]=tile(p,i);
  });
+ const fromGuide=state.guide;
+ if(fromGuide){state.guide=false;save.guideSeen=true;}
  state.board=m.board;state.rack[selected]=null;state.placed++;
- state.combo=m.lines?state.combo+1:0;state.lines+=m.lines;state.score+=p.cells.length+m.lines*30+Math.max(0,m.lines-1)*25+Math.max(0,state.combo-1)*15;
+ state.combo=m.lines?state.combo+1:0;state.lines+=m.lines;
+ state.score+=p.cells.length+(fromGuide?120:m.lines*30+Math.max(0,m.lines-1)*25+Math.max(0,state.combo-1)*15);
  selected=-1;ghost=blank();
  if(m.lines){
   streak(m.cleared);
@@ -245,6 +270,7 @@ function move(x,y){
  if(!state.rack.some(Boolean)){
   state.rackFrom+=3;
   if(gen)state.rack=gen.pieces.slice(state.rackFrom,state.rackFrom+3).map(x=>x||null);
+  else if(fromGuide)state.rack=opening();
   else {state.seed=(Math.imul(state.seed,1664525)+1013904223)>>>0;state.rack=rules===1&&E.randomBatchLegacy?E.randomBatchLegacy(state.seed):E.randomBatch(state.seed);}
  }
  if(!state.rack.some(Boolean)||!E.anyFit(state.board,state.rack.filter(Boolean))){finish(false);return true;}
@@ -281,10 +307,13 @@ boardEl.addEventListener('keydown',e=>{
 el('lang').addEventListener('change',e=>{store();location.assign(e.target.value);});
 el('undo').addEventListener('click',()=>{
  if(!undo?.state||won)return;
- state=undo.state;undo={spent:true};ended=false;selected=-1;ghost=blank();if(result.open)result.close();say(tr(12));update();store();
+ state=undo.state;
+ if(state.guide)save.guideSeen=false;
+ undo={spent:true};ended=false;selected=-1;ghost=blank();if(result.open)result.close();say(tr(12));update();store();
 });
 el('hint').addEventListener('click',()=>{
  if(ended)return;
+ if(state.guide){select(1);hintAt(3,3);say(tr(14),'good');return;}
  let cand=null;
  if(gen&&gen.witness[state.placed]){
   const o=gen.witness[state.placed],i=o.index-state.rackFrom,p=state.rack[i];
@@ -307,7 +336,7 @@ window.addEventListener('pagehide',()=>musicPlayer?.stop());
 window.addEventListener('pageshow',musicSync);
 for(const event of ['click','keydown'])window.addEventListener(event,()=>{if(musicOn){try{useAudio();musicSync();}catch{}}},{once:true,passive:true});
 
-document.querySelectorAll('button[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(mode===b.dataset.mode&&!ended)return;launch(b.dataset.mode);}));
+document.querySelectorAll('button[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(mode===b.dataset.mode&&!ended)return;const next=b.dataset.mode;launch(next,save.rounds[next]?.level??save.open,true);}));
 document.querySelectorAll('[data-dismiss]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.dismiss).close()));
 const perPage=36,maxPage=Math.ceil(E.TOTAL/perPage)-1;
 function renderMap(){
@@ -315,7 +344,7 @@ function renderMap(){
  el('map-count').textContent=format(mapPage+1)+' / '+format(maxPage+1);
  el('map-prev').disabled=mapPage===0;el('map-next').disabled=mapPage===maxPage;const grid=el('map-grid');grid.replaceChildren();
  for(let i=mapPage*perPage+1;i<=Math.min(E.TOTAL,(mapPage+1)*perPage);i++){
-  const b=document.createElement('button');b.type='button';b.textContent=format(i)+(save.stars[i]?' ★':'');b.disabled=i>save.open;b.setAttribute('aria-label',tr(18,i));if(save.stars[i])b.className='cr-completed';b.addEventListener('click',()=>launch('campaign',i));grid.append(b);
+  const b=document.createElement('button');b.type='button';b.textContent=format(i)+(save.stars[i]?' ★':'');b.disabled=i>save.open;b.setAttribute('aria-label',tr(18,i));if(save.stars[i])b.className='cr-completed';b.addEventListener('click',()=>launch('campaign',i,true));grid.append(b);
  }
 }
 function openMap(){if(result.open)result.close();mapPage=Math.floor((save.open-1)/perPage);renderMap();map.showModal();}
@@ -325,11 +354,11 @@ el('map-next').addEventListener('click',()=>{mapPage=Math.min(maxPage,mapPage+1)
 el('result-next').addEventListener('click',()=>launch(mode,won&&mode==='campaign'&&level<E.TOTAL?level+1:level));
 el('result-retry').addEventListener('click',()=>launch(mode,level));
 el('result-undo').addEventListener('click',()=>el('undo').click());
-el('reset').addEventListener('click',()=>{launch(mode,level);say(tr(23));});
+el('reset').addEventListener('click',()=>{if(state.guide)save.guideSeen=true;launch(mode,level);say(tr(23));});
 boardEl.addEventListener('contextmenu',e=>e.preventDefault());
 new ResizeObserver(queuePaint).observe(boardEl);
-const activeMode=['campaign','endless','daily'].includes(save.active?.mode)?save.active.mode:'endless';
-launch(activeMode,save.active?.level??save.open,true);
+const activeMode=modes.includes(save.active?.mode)?save.active.mode:'endless';
+launch(activeMode,save.rounds[activeMode]?.level??save.open,true);
 if(window.navigator?.serviceWorker&&window.isSecureContext&&document.getElementById('cr-offline-worker')){
  const worker=document.getElementById('cr-offline-worker').getAttribute('href');
  navigator.serviceWorker.register(worker,{scope:location.pathname.replace(/\/$/,'')}).then(reg=>{

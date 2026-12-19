@@ -105,6 +105,11 @@ const {renderVideoFeed}=require('./studio_video_feed');
 const studioCalls=require('./studio_calls');
 const skyPage=require('./studio_sky_page');
 const crystalPage=require('./studio_crystal_page');
+const eternalPage=require('./studio_eternal_page');
+const eternalApi=require('./studio_eternal_api').create({pool:auth.pool,currentUser:auth.quem});
+const eternalAllowed=req=>process.env.ETERNAL_PREVIEW!=='off'&&(admin.dono(req)||
+ (process.env.ETERNAL_PREVIEW==='local'&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&!req.headers['x-forwarded-for']));
+
 const skyRooms=require('./studio_sky_rooms').createSkyRooms({origin:base});
 const gamePush=require('./studio_game_push').createGamePush({pool:auth.pool,origin:new URL(base).origin});
 const profileSetup=require('./studio_video_profiles');
@@ -126,6 +131,7 @@ const videoMetrics=require('./studio_video_metrics').createVideoMetrics({pool:au
 /* partes só da versão em português, como o tutorial em vídeo */
 function soPt(h){return h.replace(/<!--pt-->[\s\S]*?<!--\/pt-->/g,'')}
 for(const f of fs.readdirSync(__dirname+'/public/cartas')){const t=tipos[f.split('.').pop()];if(t)routes['/cartas/'+f]=[t,fs.readFileSync(__dirname+'/public/cartas/'+f),'public, max-age=86400']}
+routes['/cartas/eternal-world.js']=[tipos.js,require('node:zlib').gunzipSync(fs.readFileSync(__dirname+'/eternal3d/world.js.gz')),'private, no-store'];
 for(const f of ['client.js','native.js','site.js','daily.js','style.css','sw.js']) routes['/game-reminders/'+f]=[tipos[f.split('.').pop()],fs.readFileSync(__dirname+'/public/game-reminders/'+f),'no-cache'];
 for(const n of['compras','jogo'])routes['/cartas/'+n+'.en.js']=[tipos.js,i18n.js(String(routes['/cartas/'+n+'.js'][1])).replace("'/cartas/carta-'","'/cartas/carta-en-'"),'public, max-age=86400'];
 
@@ -237,6 +243,24 @@ if(path==='/cartas/crystal-offline.js'&&(req.method==='GET'||req.method==='HEAD'
  res.setHeader('Cache-Control','no-cache');
  res.setHeader('X-Content-Type-Options','nosniff');
  return req.method==='HEAD'?res.end():aperta(routes[path][1],req,res);
+}
+if(path.startsWith('/cartas/eternal-')){
+ if(!eternalAllowed(req)){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
+ if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD','Cache-Control':'private, no-store'});return res.end();}
+ const asset=routes[path];
+ if(!asset){res.writeHead(404,{'Cache-Control':'private, no-store'});return res.end();}
+ res.writeHead(200,{'Content-Type':asset[0],'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow','X-Content-Type-Options':'nosniff'});
+ return req.method==='HEAD'?res.end():aperta(asset[1],req,res);
+}
+if(eternalPage.byPath.has(path)||path.startsWith('/api/eternal/')){
+ if(!eternalAllowed(req)){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
+ if(path.startsWith('/api/eternal/'))return Promise.resolve(eternalApi(req,res,url)).then(handled=>{
+  if(handled===false&&!res.writableEnded){res.writeHead(404);res.end();}
+ }).catch(()=>{if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});if(!res.writableEnded)res.end();});
+ if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
+ for(const [name,value] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"}))res.setHeader(name,value);
+ if(req.method==='HEAD')return res.end();
+ return aperta(eternalPage.render(eternalPage.byPath.get(path)),req,res);
 }
 if(crystalPage.byPath.has(path)){
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
