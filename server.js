@@ -224,11 +224,15 @@ if(skyPage.byPath.has(path)){
 }
 if(studioCalls.localesByPath.has(path)){
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
- return community.approvedCalls().then(rows=>{
- res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
-  'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; media-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'"});
- return res.end(req.method==='HEAD'?undefined:studioCalls.renderCalls(studioCalls.localesByPath.get(path),rows));
- });
+ const reply=(status,html)=>{res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; media-src 'self'; style-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
+  return res.end(html);};
+ if(req.method==='HEAD')return reply(200);
+ const locale=studioCalls.localesByPath.get(path);
+ return Promise.all([community.approvedCalls(), videoRelations.feedAudience(req,{own:true})]).then(async ([rows,audience])=>{
+  const cards=await studioCalls.resolveAuthors(rows,audience,videoProfiles.read);
+  return reply(200,studioCalls.renderCalls(locale,cards,{ownKey:audience.me?.id,relationships:videoRelations.enabled}));
+ }).catch(e=>{console.error('Perfis de gravações:',e?.code||e?.name);if(!res.headersSent)reply(503);else res.end();});
 }
 if(videoLocaleByPath.has(path)){
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}

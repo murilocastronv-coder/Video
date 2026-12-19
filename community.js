@@ -354,14 +354,26 @@ function create({pool,isAdmin,currentUser,ensureUsersSchema,media,games,covers,a
     if(!pool||!media?.()?.enabled)return [];
     try{
       await media().init();
-      const {rows}=await query(`SELECT w.title,w.description,w.work_url,m.mime
+      const {rows}=await query(`SELECT w.title,w.description,w.work_url,w.owner_id,m.mime
         FROM ${TABLE} w JOIN sol_community_media m ON w.work_url=$1||m.id::text AND w.owner_id=m.owner_id AND w.kind=m.kind
         WHERE w.kind='call' AND w.status='approved' AND w.rights_confirmed AND w.published_at IS NOT NULL AND m.state='ready'
         ORDER BY w.published_at DESC,w.id DESC LIMIT 50`,[trustedOrigin+'/midia/']);
-      return rows.flatMap(r=>{
+      const recordings=rows.flatMap(r=>{
         const url=workURL(r.work_url),play=url&&videoPlayback(url,trustedOrigin);
-        return play?.type==='native'?[{title:r.title,description:r.description,path:play.url,mime:r.mime}]:[];
+        return play?.type==='native'?[{title:r.title,description:r.description,path:play.url,mime:r.mime,owner:r.owner_id}]:[];
       });
+      const owners=new Map();
+      for(const row of recordings){
+        if(row.owner!=null&&!owners.has(row.owner)) owners.set(row.owner, null);
+      }
+      const ownerIds=[...owners.keys()];
+      if(typeof authorIdentity==='function')for(let i=0;i<ownerIds.length;i+=8){
+        await Promise.all(ownerIds.slice(i,i+8).map(async owner=>{
+          const profile=await Promise.resolve().then(()=>authorIdentity(owner)).catch(()=>null);
+          if(typeof profile?.id==='string'&&/^[a-f0-9]{32}$/.test(profile.id))owners.set(owner,profile.id);
+        }));
+      }
+      return recordings.map(({owner,...row})=>({...row,authorKey:owners.get(owner)||null}));
     }catch(error){console.error('Curadoria gravações:',error?.code||error?.name||'erro');return [];}
   }
   async function handle(req,res,url){

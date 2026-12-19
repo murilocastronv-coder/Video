@@ -1,4 +1,5 @@
 'use strict';
+const {renderQuickHandle,initQuickHandle}=require('./studio_video_profile_form');
 const {regionChoices}=require('./video_regions');
 const urls={pt:'/videos',en:'/en/videos',fr:'/fr/videos',es:'/es/videos'};
 const words={
@@ -7,8 +8,9 @@ const words={
  fr:['Publier une vidéo','Court','Long','Titre','Description','Miniature','Facultatif · JPG, PNG ou WebP','Fichier vidéo','Ou collez un lien YouTube','Plus d’options','Langue de la vidéo','Pays de la vidéo','Aucun pays','Autoriser OpenAI à examiner la fiche (sans envoyer la vidéo ni la miniature).','En envoyant cette vidéo, vous confirmez avoir utilisé l’IA, disposer des droits nécessaires et accepter les règles de la communauté.','Règlement de la communauté','Envoyer pour validation','La vidéo reste privée avant validation.','Envoi…','Échec de l’envoi. Vérifiez vos fichiers et réessayez.','Choisissez un MP4 ou WebM de 100 Mo maximum, ou collez un lien YouTube.','Retour aux vidéos'],
  es:['Publicar un vídeo','Corto','Largo','Título','Descripción','Miniatura','Opcional · JPG, PNG o WebP','Archivo de vídeo','O pega un enlace de YouTube','Más opciones','Idioma del vídeo','País del vídeo','Sin país','Permitir que OpenAI revise la ficha (sin enviar el vídeo ni la miniatura).','Al enviar, confirmas que usaste IA, tienes derecho a compartir la obra y aceptas las reglas de la comunidad.','Reglas de la comunidad','Enviar para revisión','El vídeo permanece privado hasta su aprobación.','Subiendo…','No se pudo enviar. Revisa los archivos e inténtalo otra vez.','Elige un archivo MP4 o WebM de hasta 100 MB, o pega un enlace de YouTube.','Volver a los vídeos']
 };
-const css=`body main{max-width:660px}.quick-head{margin-bottom:14px}.quick-head h1{margin-top:12px}.quick-modes{display:flex;gap:7px;margin:12px 0}.quick-modes a{padding:7px 14px;border:1px solid #49414b;border-radius:20px;text-decoration:none}.quick-modes a[aria-current]{background:#ffd8d2;color:#261619;border-color:transparent}.quick-form label{margin-top:12px}.quick-form input,.quick-form textarea{padding:.55rem}.quick-form textarea{min-height:84px}.quick-form input[type=file]{font-size:14px}.quick-form details{margin-top:14px}.quick-form details summary{cursor:pointer;color:#ffc77b}.quick-cover{margin:8px 0 0;width:150px;aspect-ratio:16/9;object-fit:contain;background:#0b0b10;border:1px solid #49414b;border-radius:5px}.quick-form button{width:100%;margin-right:0}.quick-form .hint{font-size:.87rem;margin:.25rem 0}.quick-form [role=status]:empty{display:none}`;
+const css=`body main{max-width:660px}.quick-head{margin-bottom:14px}.quick-head h1{margin-top:12px}.quick-modes{display:flex;gap:7px;margin:12px 0}.quick-modes a{padding:7px 14px;border:1px solid #49414b;border-radius:20px;text-decoration:none}.quick-modes a[aria-current]{background:#ffd8d2;color:#261619;border-color:transparent}.quick-form label{margin-top:12px}.quick-form input,.quick-form textarea{padding:.55rem}.quick-form textarea{min-height:84px}.quick-form input[type=file]{font-size:14px}.quick-form details{margin-top:14px}.quick-form details summary{cursor:pointer;color:#ffc77b}.quick-cover{margin:8px 0 0;width:150px;aspect-ratio:16/9;object-fit:contain;background:#0b0b10;border:1px solid #49414b;border-radius:5px}.quick-form button{width:100%;margin-right:0}.quick-form .hint{font-size:.87rem;margin:.25rem 0}.quick-form [role=status]:empty,.quick-profile-handle [role=status]:empty,.quick-profile-handle[hidden]{display:none}.quick-profile-handle{padding:.75rem;margin:.75rem 0;border:1px solid #49414b;border-radius:10px}.quick-profile-handle summary{cursor:pointer;color:#ffc77b}.quick-profile-handle .feed-profile-help{color:#d9cfd9;font-size:.86rem}.quick-profile-handle input{margin:.5rem 0;max-width:100%;box-sizing:border-box}`;
 function quickSubmit({locale,kind,loc,c,notice,values,nonce,caps,page,esc}){
+ const t=(...entries)=>entries[{pt:0,en:1,fr:2,es:3}[locale]||0];
  const w=words[locale],E=n=>esc(w[n]),pick=(n)=>esc(values?.get(n)||'');
  const lang=values?.get('language')||locale,country=values?.get('videoRegion')||'';
  const opts=(entries,selected)=>entries.map(([key,label])=>'<option value="'+esc(key)+'"'+(selected===key?' selected':'')+'>'+esc(label)+'</option>').join('');
@@ -16,7 +18,7 @@ function quickSubmit({locale,kind,loc,c,notice,values,nonce,caps,page,esc}){
  const modes=choices.map(([key,label])=>'<a href="'+loc.submit+'?tipo='+key+'"'+(key===kind?' aria-current="page"':'')+'>'+esc(label)+'</a>').join('');
  const cover='<label for="quick-cover">'+E(5)+'</label><input id="quick-cover" type="file" accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp"><p class="hint">'+E(6)+'</p><img class="quick-cover" data-cover-preview hidden alt="">';
  const video=caps.media?'<label for="quick-video">'+E(7)+'</label><input id="quick-video" type="file" accept="video/mp4,video/webm,.mp4,.webm"><p class="hint">MP4 / WebM · 100 MB</p>':'';
- return page(w[0],'<style>'+css+'</style><header class="quick-head"><a href="'+urls[locale]+'">'+E(21)+'</a><h1>'+E(0)+'</h1><nav class="quick-modes">'+modes+'</nav></header>'+
+ return page(w[0],'<style>'+css+'</style><header class="quick-head"><a href="'+urls[locale]+'">'+E(21)+'</a><h1>'+E(0)+'</h1><nav class="quick-modes">'+modes+'</nav></header>'+renderQuickHandle(t)+
    (notice?'<p role="status" class="feedback notice">'+esc(notice)+'</p>':'')+
    '<form method="post" class="quick-form" action="'+loc.submit+'?tipo='+kind+'" data-kind="'+kind+'" data-wait="'+E(18)+'" data-error="'+E(19)+'" data-source-error="'+E(20)+'">'+
    '<label for="quick-title">'+E(3)+'</label><input id="quick-title" name="title" minlength="2" maxlength="100" required value="'+pick('title')+'">'+
@@ -28,6 +30,7 @@ function quickSubmit({locale,kind,loc,c,notice,values,nonce,caps,page,esc}){
    '<label><input type="checkbox" name="aiReviewConsent" value="yes"'+(values?.get('aiReviewConsent')==='yes'?' checked':'')+'>'+E(13)+'</label></details>'+
    '<p class="hint">'+E(14)+' <a href="/regras-da-comunidade?lang='+locale+'">'+E(15)+'</a>.</p><p class="hint">'+E(17)+'</p>'+
    '<p data-upload-status role="status"></p><button name="confirm" value="yes" type="submit">'+E(16)+'</button></form>'+
+   '<script nonce="'+nonce+'">document.addEventListener("DOMContentLoaded",'+initQuickHandle.toString()+')</script>'+
    '<script src="/cartas/quick-video-submit.js?v=1" nonce="'+nonce+'" defer></script>',locale,true);
 }
 module.exports={quickSubmit,videoPaths:urls};

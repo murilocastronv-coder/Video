@@ -14,7 +14,19 @@ CREATE TABLE IF NOT EXISTS sol_video_profile_details (
  website varchar(500) NOT NULL DEFAULT '',
  avatar bytea CHECK(avatar IS NULL OR octet_length(avatar) BETWEEN 80 AND 98304),
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);`;
+);
+ALTER TABLE sol_video_profile_details ADD COLUMN IF NOT EXISTS handle varchar(24)
+ CHECK (handle ~ '^[a-z0-9_]{3,24}$' AND handle !~ '^[a-f0-9]{10}$');
+CREATE UNIQUE INDEX IF NOT EXISTS sol_video_profile_handle_uidx ON sol_video_profile_details(handle);`;
+
+const reserved=new Set(['admin','administrator','moderator','moderador','moderateur','support','suporte','soporte','muriloarts','murilo_arts','official','oficial','system','sistema']);
+function normalizeHandle(value){
+ if(typeof value!=='string'||value.length>80)return null;
+ const raw=value.trim().replace(/^@/,'');
+ if(!/^[A-Za-z0-9_]{3,24}$/.test(raw))return null;
+ const handle=raw.toLowerCase();
+ return /^[a-f0-9]{10}$/.test(handle)||reserved.has(handle)?null:handle;
+}
 
 function website(value){
  if(typeof value!=='string')return null;
@@ -70,10 +82,10 @@ function createProfiles({pool,currentUser,relations,origin='https://muriloarts.a
  async function read(id){
   if(!relations.enabled||!KEY.test(id))return null;
   await init();
-  const r=(await q(`SELECT d.display_name,d.bio,d.website,(d.avatar IS NOT NULL) AS has_avatar
+  const r=(await q(`SELECT d.display_name,d.bio,d.website,d.handle,(d.avatar IS NOT NULL) AS has_avatar
     FROM sol_video_profile_details d JOIN sol_video_public_profiles p ON p.user_id=d.user_id
     WHERE p.public_id=$1`,[id])).rows[0];
-  return r?{customName:r.display_name,bio:r.bio,website:website(r.website)||'',hasAvatar:r.has_avatar===true}:null;
+  return r?{customName:r.display_name,handle:r.handle||null,bio:r.bio,website:website(r.website)||'',hasAvatar:r.has_avatar===true}:null;
  }
  function answer(res,code,payload){
   res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'});
@@ -81,9 +93,9 @@ function createProfiles({pool,currentUser,relations,origin='https://muriloarts.a
  }
  async function handle(req,res,url){
   const id=url.pathname.match(PHOTO)?.[1];
-  if(id?!['GET','HEAD'].includes(req.method):req.method!=='POST')return answer(res,405,{error:'method'});
+  if(id?!['GET','HEAD'].includes(req.method):!['GET','POST'].includes(req.method))return answer(res,405,{error:'method'});
   if(!relations.enabled)return answer(res,503,{error:'unavailable'});
-  if(!id&&(req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site')){req.resume();return answer(res,403,{error:'origin'});}
+  if(!id&&((req.method==='POST'&&req.headers.origin!==origin)||req.headers['sec-fetch-site']==='cross-site')){req.resume();return answer(res,403,{error:'origin'});}
   try{
    const viewer=(await currentUser(req))?.id||null;
    if(id){
@@ -98,6 +110,12 @@ function createProfiles({pool,currentUser,relations,origin='https://muriloarts.a
     return res.end(req.method==='HEAD'?undefined:r.image);
    }
    if(!viewer){req.resume();return answer(res,401,{error:'auth'});}
+   if(req.method==='GET'){
+    const own=await relations.identity(viewer);
+    if(!own)return answer(res,403,{error:'auth'});
+    const details=await read(own.id);
+    return answer(res,200,{handle:details?.handle||null,defaultHandle:own.id.slice(0,10)});
+   }
    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){req.resume();return answer(res,415,{error:'invalid'});}
    if(Number(req.headers['content-length']||0)>MAX_BODY){req.resume();return answer(res,413,{error:'size'});}
    const chunks=[];let total=0;
@@ -108,24 +126,34 @@ function createProfiles({pool,currentUser,relations,origin='https://muriloarts.a
    }
    let data;
    try{data=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return answer(res,400,{error:'invalid'});}
-   if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).some(k=>!['name','bio','website','photo','removePhoto'].includes(k)))return answer(res,400,{error:'invalid'});
+   if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).some(k=>!['name','bio','website','photo','removePhoto','handle'].includes(k)))return answer(res,400,{error:'invalid'});
+   const hasHandle=Object.hasOwn(data,'handle'), handle=hasHandle?normalizeHandle(data.handle):null;
+   if(hasHandle&&!handle)return answer(res,400,{error:'handle_invalid'});
+   const handleOnly=hasHandle&&Object.keys(data).length===1;
    const name=cleanText(data.name,60),bio=cleanText(data.bio,240,true),site=website(data.website);
-   if(name===null||bio===null||site===null||('removePhoto' in data&&typeof data.removePhoto!=='boolean')||('photo' in data&&data.removePhoto))return answer(res,400,{error:'invalid'});
+   if(!handleOnly&&(name===null||bio===null||site===null||('removePhoto' in data&&typeof data.removePhoto!=='boolean')||('photo' in data&&data.removePhoto)))return answer(res,400,{error:'invalid'});
    const photo='photo' in data?sanitizePhoto(data.photo):null;
    if('photo' in data&&!photo)return answer(res,415,{error:'image'});
    const own=await relations.identity(viewer);
    if(!own)return answer(res,403,{error:'auth'});
    await init();
-   const r=await q(`INSERT INTO sol_video_profile_details (user_id,display_name,bio,website,avatar)
-    VALUES ($1,$2,$3,$4,$5)
+   if(handleOnly){
+    const changed=await q(`INSERT INTO sol_video_profile_details (user_id,handle) VALUES ($1,$2)
+     ON CONFLICT (user_id) DO UPDATE SET handle=EXCLUDED.handle,updated_at=clock_timestamp()
+     WHERE sol_video_profile_details.updated_at<clock_timestamp()-interval '2 seconds'
+     RETURNING user_id`,[viewer,handle]);
+    return changed.rowCount===1?answer(res,200,{ok:true,handle}):answer(res,429,{error:'rate'});
+   }
+   const r=await q(`INSERT INTO sol_video_profile_details (user_id,display_name,bio,website,avatar,handle)
+    VALUES ($1,$2,$3,$4,$5,$7)
     ON CONFLICT (user_id) DO UPDATE SET display_name=EXCLUDED.display_name,bio=EXCLUDED.bio,website=EXCLUDED.website,
     avatar=CASE WHEN $6::boolean THEN NULL WHEN EXCLUDED.avatar IS NOT NULL THEN EXCLUDED.avatar ELSE sol_video_profile_details.avatar END,
-    updated_at=clock_timestamp()
+    handle=COALESCE(EXCLUDED.handle,sol_video_profile_details.handle),updated_at=clock_timestamp()
     WHERE sol_video_profile_details.updated_at<clock_timestamp()-interval '2 seconds'
-    RETURNING user_id`,[viewer,name,bio,site,photo,data.removePhoto===true]);
+    RETURNING user_id`,[viewer,name,bio,site,photo,data.removePhoto===true,handle]);
    return r.rowCount===1?answer(res,200,{ok:true}):answer(res,429,{error:'rate'});
-  }catch(e){if(!res.headersSent&&!res.destroyed){console.error('Perfil de vídeo:',e?.code||e?.name||'erro');return answer(res,503,{error:'unavailable'});}}
+  }catch(e){if(!res.headersSent&&!res.destroyed){if(e?.code==='23505'&&e?.constraint==='sol_video_profile_handle_uidx')return answer(res,409,{error:'handle_taken'});console.error('Perfil de vídeo:',e?.code||e?.name||'erro');return answer(res,503,{error:'unavailable'});}}
  }
  return {read,handle};
 }
-module.exports={API,PHOTO,createProfiles,website,cleanText,sanitizePhoto};
+module.exports={API,PHOTO,createProfiles,website,cleanText,sanitizePhoto,normalizeHandle};
