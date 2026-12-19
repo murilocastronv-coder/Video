@@ -1,0 +1,5 @@
+.studio-activity-preferences{position:relative;display:table;margin:.65rem auto;max-width:min(19rem,88vw);font:13px/1.45 system-ui;color:#fff4e8;text-align:left;background:#211b2c;border:1px solid #6c586f;border-radius:.65rem;box-shadow:0 6px 25px #0e0a1270}
+.studio-activity-preferences summary{font-size:11px;cursor:pointer;padding:.33rem .5rem;line-height:1.5}.studio-activity-preferences>div{padding:.32rem .6rem .65rem}
+.studio-activity-preferences p{margin:.4rem 0;color:#efe0f1}.studio-activity-preferences button{display:inline-block;margin:.2rem .25rem .25rem 0;padding:.28rem .4rem;color:#fff4e8;background:#3c2b43;border:1px solid #806285;border-radius:.28rem;cursor:pointer}.studio-activity-preferences button:disabled{opacity:.55;cursor:default}.studio-activity-preferences a{display:block;color:#ffdcab}.studio-activity-preferences :focus-visible{outline:2px solid #ffdcab;outline-offset:2px}
+
+.studio-activity-game{position:fixed;z-index:90;top:50%;right:max(env(safe-area-inset-right),6px);margin:0}.studio-activity-game[open]{top:auto;bottom:max(5rem,24vh)}

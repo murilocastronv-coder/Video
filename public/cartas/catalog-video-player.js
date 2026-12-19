@@ -33,6 +33,7 @@
    if(p.player==='widget')el.className='music-widget';
    if(p.player==='game'){el.className='game-frame';el.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock');el.allow='fullscreen';}
   }
+  if(p.player==='native-video'&&p.kind==='series')el.dataset.activityKind='series';
   el.src=p.source;frame.replaceChildren(el);
   if(!dialog.open)dialog.showModal();
   if(p.player==='audio')el.play().catch(()=>{});

@@ -106,6 +106,8 @@ const studioCalls=require('./studio_calls');
 const skyPage=require('./studio_sky_page');
 const crystalPage=require('./studio_crystal_page');
 const eternalPage=require('./studio_eternal_page');
+const activityModule=require('./studio_activity');
+const activity=activityModule.createActivity({pool:auth.pool,isAdmin:admin.dono,origin:base,onError:code=>console.error('Atividade:',code)});
 const eternalApi=require('./studio_eternal_api').create({pool:auth.pool,currentUser:auth.quem});
 const eternalAllowed=req=>process.env.ETERNAL_PREVIEW!=='off'&&(admin.dono(req)||
  (process.env.ETERNAL_PREVIEW==='local'&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&!req.headers['x-forwarded-for']));
@@ -147,10 +149,17 @@ const visitorNotice=(html,req)=>{
  const daily=h.includes('data-game-reminders')?'<script src="/game-reminders/daily.js?v=1" defer></script>':'';
  return h.replace(/<\/head>/i,css+native+daily+'<script src="/game-reminders/site.js?v=1" defer></script></head>').replace(/<\/body>/i,'<div data-site-reminders hidden></div></body>');
 };
+const activityPage=(html,req)=>{
+ const path=(req.url||'/').split('?')[0].replace(/\/$/,'')||'/';
+ const game=Object.hasOwn(activityModule.games,path)?activityModule.games[path]:'';
+ const series=/^\/(?:en\/)?series\/[^/]+\/(?:temporada|season)-\d+\/(?:episodio|episode)-\d+$/.test(path);
+ if(!game&&!series&&path!=='/'&&path!=='/android'&&!homeByPath.has(path)&&!byPath.has(path)&&!videoLocaleByPath.has(path)&&!shopByPath.has(path)&&!studioCalls.localesByPath.has(path))return html;
+ return activityModule.addBrowserControls(html,{game,series});
+};
 const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js|css))\?v=\w+/g,(m,p)=>p+'?v='+marca(p));
 /* textos saem comprimidos: o jogo chega cerca de três vezes menor no celular */
-const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(visitorNotice(b,req))}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';res.setHeader('Vary','Accept-Encoding');if(!m)return res.end(b);let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
-http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);res.en=i18n.en(req,url);if(req.headers.host==='cronicas-do-sol-partido.onrender.com'&&(req.method==='GET'||req.method==='HEAD')&&!/^\/(api\/|checkout\/|healthz$)/.test(path)){res.writeHead(302,{Location:'https://muriloarts.art'+url.pathname+url.search,'Cache-Control':'no-store'});return res.end()}/* o jogo de cartas saiu do site: endereços antigos levam ao RPG *//* o RPG idle virou o jogo completo: o endereço antigo e os convites continuam valendo */if(path==='/idle'||path==='/en/idle'){res.writeHead(301,{Location:(path==='/idle'?'/jogo':'/en/game')+url.search,'Cache-Control':'public, max-age=3600'});return res.end()}if(path==='/favicon.ico'){res.writeHead(302,{Location:'/icon.svg'});return res.end()}if(community.paths.test(path))return community.handle(req,res,url);
+const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(activityPage(visitorNotice(b,req),req))}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';res.setHeader('Vary','Accept-Encoding');if(!m)return res.end(b);let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
+http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);if(activityModule.routes.has(path)){url.pathname=path;return activity.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(503);res.end()});}res.en=i18n.en(req,url);if(req.headers.host==='cronicas-do-sol-partido.onrender.com'&&(req.method==='GET'||req.method==='HEAD')&&!/^\/(api\/|checkout\/|healthz$)/.test(path)){res.writeHead(302,{Location:'https://muriloarts.art'+url.pathname+url.search,'Cache-Control':'no-store'});return res.end()}/* o jogo de cartas saiu do site: endereços antigos levam ao RPG *//* o RPG idle virou o jogo completo: o endereço antigo e os convites continuam valendo */if(path==='/idle'||path==='/en/idle'){res.writeHead(301,{Location:(path==='/idle'?'/jogo':'/en/game')+url.search,'Cache-Control':'public, max-age=3600'});return res.end()}if(path==='/favicon.ico'){res.writeHead(302,{Location:'/icon.svg'});return res.end()}if(community.paths.test(path))return community.handle(req,res,url);
 if(/^\/cartas\/(?:mnc-[a-z-]+|musica-(?:historia|duelo|chefe))\.mp3$/.test(path)&&routes[path]&&(req.method==='GET'||req.method==='HEAD')){
  const body=routes[path][1], size=body.length;
  res.setHeader('Content-Type','audio/mpeg');
