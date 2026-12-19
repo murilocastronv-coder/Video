@@ -15,7 +15,9 @@ const loc=o=>typeof o==='string'?o:o?.[L]??o?.pt??'';
 const say=(t)=>$('em-status').textContent=t;
 let profile=null,encounter=null,stage=0,guest=false,online=false,world=null,near=null,quest=null,progress={};
 let pos={x:0,z:12},peers=[],moving=null,dialogLock=false,run=false,opening=false;
-const keys=new Set(), pointers=new Map();
+const keys=new Set();
+const stick={id:null,x:0,z:0};
+let portrait=false;
 function makeButton(txt,fn){const b=node('button',txt);b.type='button';b.addEventListener('click',fn);return b;}
 function nameOf(id){return S?.starters?.find(s=>s.id===id)?.name??wildNames[id]??id;}
 function avatarName(name){return String(name??'').trim().normalize('NFC').replace(/\s+/gu,' ').slice(0,24);}
@@ -118,8 +120,12 @@ function moveUpdate({x,z}){
 }
 function setNear(id){near=Object.hasOwn(targets,id)?id:null;$('em-interact').disabled=!near;$('em-interact').title=near?nameOf(near):T[7];}
 function updateInput(){
- const a=new Set([...keys,...pointers.values()]), x=(a.has('right')?1:0)-(a.has('left')?1:0),z=(a.has('down')?1:0)-(a.has('up')?1:0);
- world?.setInput({x:dialogLock?0:x,z:dialogLock?0:z,run:!dialogLock&&(run||a.has('run'))});
+ const x=stick.id===null?(keys.has('right')?1:0)-(keys.has('left')?1:0):stick.x;
+ const z=stick.id===null?(keys.has('down')?1:0)-(keys.has('up')?1:0):stick.z;
+ if(portrait&&!dialogLock&&Math.hypot(x,z)>.01){
+  world?.setPortrait(false);portrait=false;paintToggle($('em-portrait'),false);
+ }
+ world?.setInput({x:dialogLock?0:x,z:dialogLock?0:z,run:!dialogLock&&(run||keys.has('run'))});
 }
 function err(e){
  const code=e?.message??'';
@@ -140,18 +146,18 @@ async function bootWorld(){
  $('em-profile').hidden=true;$('em-play').hidden=false;
  try{
   const c=$('em-canvas');if(!window.WebGL2RenderingContext)throw new Error('webgl');
-  const m=await import('/cartas/eternal-world.js');
+  const m=await import('/cartas/eternal-world.js?v=3');
   world=m.mount(c,{onChange:moveUpdate,onNear:setNear,onError:()=>say(T[3])});
   pos={x:profile.x,z:profile.z};world.setPosition(pos.x,pos.z);world.setStarter(profile.starter);world.setQuality($('em-quality').value);updateMap();
   window.addEventListener('pagehide',e=>{saveGuest();if(!e.persisted){try{world?.dispose();}catch{}}});
   $('em-live').textContent=guest?T[22]:'';
   $('em-online').hidden=guest;
-  say(guest?T[0]:T[1]);$('em-canvas').title=T[23];
+  if(!guest||document.body.dataset.eternalMode!=='guest')say(guest?T[0]:T[1]);$('em-canvas').title=T[23];
   collect();bootIdle();
   $('em-play').scrollIntoView({block:'start'});
  }catch(e){say(/webgl/i.test(String(e))?T[3]:T[4]);$('em-profile').hidden=false;$('em-play').hidden=true;}finally{opening=false;}
 }
-function genericDialog(title,text){const d=$('em-dialog');$('em-dialog-title').textContent=title;$('em-dialog-text').textContent=text;$('em-choices').replaceChildren();dialogLock=true;updateInput();if(!d.open)d.showModal();}
+function genericDialog(title,text){const d=$('em-dialog');$('em-dialog-title').textContent=title;$('em-dialog-text').textContent=text;$('em-choices').replaceChildren();dialogLock=true;resetStick();updateInput();if(!d.open)d.showModal();}
 function showQuest(source,nodeId){
  const record=source?.nodes?.[nodeId];if(!record)return;
  quest=source;
@@ -191,21 +197,21 @@ async function bond(action){
    if(action!==encounter.prompt)return;
    if(action==='capture'){
     if(profile.cores<1){profile.cores=3;saveGuest();say(T[20]+': '+profile.cores);captureDialog();return;}
-    profile.cores--;const sp=encounter.species, entry=profile.creatures.find(c=>c.species===sp);if(entry)entry.quantity++;else profile.creatures.push({species:sp,quantity:1});encounter=null;progress.firstCapture=true;saveGuest();collect();$('em-dialog').close();say(T[15]);return;
+    profile.cores--;const sp=encounter.species, entry=profile.creatures.find(c=>c.species===sp);if(entry)entry.quantity++;else profile.creatures.push({species:sp,quantity:1});encounter=null;progress.firstCapture=true;saveGuest();collect();$('em-dialog').close();say(T[15]);fieldNotice(T[15]);return;
    }
    const i=moveNames.indexOf(action);encounter.turn++;encounter.bond=[28,64,100][i];encounter.prompt=moveNames[i+1];
   }else{
    const r=await request('bond',{id:encounter.id,turn:encounter.turn,action});replaceResult(r);
-   if(r.captured){progress.firstCapture=true;collect();$('em-dialog').close();say(T[15]);return;}
+   if(r.captured){progress.firstCapture=true;collect();$('em-dialog').close();say(T[15]);fieldNotice(T[15]);return;}
    if(!encounter){$('em-dialog').close();return;}
   }
   captureDialog();
  }catch(e){say(err(e));if(e.details?.encounter)encounter=e.details.encounter;if(encounter)captureDialog();}finally{stage=0;}
 }
 async function interact(){
- if(!near||stage)return;
+ if(!near||stage||dialogLock)return;
  if(near==='lira'){openLore();return;}
- if(!progress.lira){say(T[17]);return;}
+ if(!progress.lira){say(T[17]);fieldNotice(T[17]);return;}
  const target=near;if(!guest)await sendMove();stage=1;
  try{
   if(guest){encounter={species:target,target,bond:0,prompt:'observe',turn:1};}
@@ -219,11 +225,65 @@ function stopDialog(){
 }
 $('em-dialog').addEventListener('close',stopDialog);
 $('em-close').addEventListener('click',()=>$('em-dialog').close());
-$('em-interact').addEventListener('click',interact);
-$('em-jump').addEventListener('click',()=>world?.jump());
+function gameAction(button,action){
+ // Touch actions use their own pointer, so a second finger can jump or
+ // interact while the first is holding the movement stick.
+ let lastDirect=-Infinity;
+ button.addEventListener('pointerdown',e=>{
+  if((e.pointerType!=='touch'&&e.pointerType!=='pen')||e.button!==0||button.disabled)return;
+  e.preventDefault();lastDirect=performance.now();action();
+ });
+ button.addEventListener('click',e=>{
+  if(e.detail&&performance.now()-lastDirect<550&&(e.pointerType!=='mouse'||e.sourceCapabilities?.firesTouchEvents))return;
+  action();
+ });
+}
+gameAction($('em-interact'),interact);
+gameAction($('em-jump'),()=>world?.jump());
 $('em-near').addEventListener('click',()=>world?.zoom(-220));$('em-far').addEventListener('click',()=>world?.zoom(220));
-$('em-run').addEventListener('click',()=>{run=!run;$('em-run').setAttribute('aria-pressed',String(run));updateInput();});
+gameAction($('em-run'),()=>{run=!run;$('em-run').setAttribute('aria-pressed',String(run));updateInput();});
 $('em-quality').addEventListener('change',e=>world?.setQuality(e.target.value));
+const surface=$('em-stage'), fullButton=$('em-full'), portraitButton=$('em-portrait');
+let fallbackFull=false, fullscreenBusy=false, fieldTimer;
+function fieldNotice(text){
+ const el=$('em-world-message');el.textContent=text;el.hidden=false;
+ clearTimeout(fieldTimer);fieldTimer=setTimeout(()=>{el.hidden=true;},4200);
+}
+function paintToggle(button,enabled){
+ const title=enabled?button.dataset.off:button.dataset.on;
+ button.setAttribute('aria-pressed',String(enabled));button.setAttribute('aria-label',title);button.title=title;
+}
+function realFullscreen(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
+function fullState(){
+ const expanded=fallbackFull||realFullscreen()===surface;
+ document.body.classList.toggle('em-full-open',expanded);
+ surface.classList.toggle('em-screen-fill',fallbackFull);
+ paintToggle(fullButton,expanded);
+}
+async function toggleFullscreen(){
+ if(fullscreenBusy)return;
+ fullscreenBusy=true;
+ try{
+  if(fallbackFull){fallbackFull=false;return;}
+  if(realFullscreen()===surface){
+   if(document.exitFullscreen)await document.exitFullscreen();
+   else document.webkitExitFullscreen?.();
+   return;
+  }
+  if(surface.requestFullscreen){
+   try{await surface.requestFullscreen();if(realFullscreen()===surface)return;}catch{}
+  }
+  // iOS Safari and embedded WebViews may disallow element fullscreen.
+  // Keep the entire game surface in the available viewport instead.
+  fallbackFull=true;
+ }finally{fullscreenBusy=false;fullState();}
+}
+fullButton.addEventListener('click',()=>{toggleFullscreen().catch(fullState);});
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,fullState);
+portraitButton.addEventListener('click',()=>{
+ if(!world?.togglePortrait)return;
+ resetStick();keys.clear();updateInput();portrait=world.togglePortrait();paintToggle(portraitButton,portrait);
+});
 async function presence(active){
  if(guest||!profile)return;
  try{const x=await request('presence',{active});online=active;setPeers(x);$('em-online').textContent=active?$('em-online').dataset.stop:$('em-online').dataset.start;$('em-online').title=T[21];}
@@ -233,19 +293,41 @@ function setPeers(x){peers=x.peers||[];world?.setPeers(peers);$('em-live').textC
 $('em-online').addEventListener('click',()=>presence(!online));
 let dragging=null;
 const cv=$('em-canvas');
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);dragging={id:e.pointerId,x:e.clientX,y:e.clientY};});
+cv.addEventListener('pointerdown',e=>{if(dragging||e.button!==0)return;cv.setPointerCapture(e.pointerId);dragging={id:e.pointerId,x:e.clientX,y:e.clientY};});
 cv.addEventListener('pointermove',e=>{if(dragging?.id===e.pointerId){world?.look(e.clientX-dragging.x,e.clientY-dragging.y);dragging.x=e.clientX;dragging.y=e.clientY;}});
-for(const evt of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(evt,()=>{dragging=null;});
+for(const evt of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(evt,e=>{if(dragging?.id===e.pointerId)dragging=null;});
 cv.addEventListener('wheel',e=>{if(!world)return;e.preventDefault();world.zoom(e.deltaY);},{passive:false});
-for(const b of document.querySelectorAll('[data-dir]')){
- b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.dir);updateInput();});
- for(const evt of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(evt,e=>{pointers.delete(e.pointerId);updateInput();});
+const joystick=$('em-joystick'), thumb=joystick.querySelector('.analog-thumb');
+function stickPosition(e){
+ const bounds=joystick.getBoundingClientRect();
+ const radius=Math.min(bounds.width,bounds.height)*.32;
+ const dx=e.clientX-(bounds.left+bounds.width/2), dy=e.clientY-(bounds.top+bounds.height/2);
+ const dist=Math.hypot(dx,dy), visual=Math.min(1,radius/Math.max(.001,dist));
+ const dead=radius*.16, strength=Math.min(1,Math.max(0,(dist-dead)/(radius-dead)));
+ stick.x=dist>0?dx/dist*strength:0;stick.z=dist>0?dy/dist*strength:0;
+ thumb.style.transform=`translate3d(${dx*visual}px,${dy*visual}px,0)`;
+ updateInput();
 }
+function resetStick(e){
+ if(stick.id===null||(e&&stick.id!==e.pointerId))return;
+ const id=stick.id;stick.id=null;stick.x=stick.z=0;
+ thumb.style.transform='';joystick.classList.remove('engaged');
+ if(joystick.hasPointerCapture(id))joystick.releasePointerCapture(id);
+ updateInput();
+}
+joystick.addEventListener('pointerdown',e=>{
+ if(e.button!==0||stick.id!==null||dialogLock)return;
+ e.preventDefault();stick.id=e.pointerId;joystick.setPointerCapture(e.pointerId);
+ joystick.classList.add('engaged');stickPosition(e);
+});
+joystick.addEventListener('pointermove',e=>{if(stick.id===e.pointerId)stickPosition(e);});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(ev,resetStick);
 const directions={ArrowUp:'up',KeyW:'up',KeyZ:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',KeyQ:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'run',ShiftRight:'run'};
-window.addEventListener('keydown',e=>{if(!world||dialogLock||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&fallbackFull&&!dialogLock){e.preventDefault();toggleFullscreen().catch(fullState);return;}if(!world||dialogLock||/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
  if(directions[e.code]){e.preventDefault();keys.add(directions[e.code]);updateInput();}else if(e.code==='Space'){e.preventDefault();world.jump();}else if(e.code==='KeyE'&&!e.repeat)interact();});
 window.addEventListener('keyup',e=>{keys.delete(directions[e.code]);updateInput();});
-window.addEventListener('blur',()=>{keys.clear();pointers.clear();updateInput();});
+window.addEventListener('blur',()=>{keys.clear();resetStick();updateInput();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();resetStick();updateInput();}});
 setInterval(()=>{if(document.hidden||!world||!profile)return;if(guest)saveGuest();else sendMove();},1000);
 setInterval(()=>{if(online&&!document.hidden)request('presence').then(setPeers).catch(()=>{});},2300);
 setInterval(()=>{if(online&&!document.hidden)presence(true);},9000);

@@ -3,6 +3,8 @@
 - Motor web e dados de aventura separados dos outros jogos do Murilo Arts.
 - Vale das Origens inicial: aldeia, praça, ponte, rio, trilhas e cinco encontros selvagens.
 - Escolha entre Pyrax, Aquaryn, Sylvor, Voltari e Nocthyr; movimentação, câmera e controles para toque.
+- Controle móvel analógico com captura de ponteiro, ações independentes com o segundo dedo, tela cheia nativa com alternativa de viewport para WebViews, rotação de câmera, zoom e qualidade gráfica sem mudança dos saves existentes.
+- Treinador e Élia têm geometria facial, cabelo modelado, roupas e acessórios em 3D; Pyrax tem detalhes próprios de felino. A vista frontal aciona câmera próxima, sem alterar posição, captura ou diálogo.
 - Episódio 1: O Primeiro Vínculo, com dois ramos secundários. Textos em PT-BR, EN, FR e ES. Os capítulos e temporadas posteriores são planejamento, não conteúdo liberado.
 - Captura por ações de leitura e vínculo. No modo convidado, progresso restrito ao dispositivo e separado das contas.
 - API de perfil, coordenadas, captura e presença opcional com validação no servidor e armazenamento PostgreSQL. Presença inicial por consulta periódica, não substitui multiplayer MMORPG em tempo real. Nenhum jogador sintético é contado.
