@@ -9,7 +9,7 @@ const rows=[
  {kind:'game',title:'Jogo da comunidade',url:'https://example.com/game'},
 ];
 for(const locale of ['pt','en','fr','es']){
- const out=renderCatalog({locale,approved:rows,workLanguage:'all'});
+ const out=['film','music','game'].map(kind=>renderCatalog({locale,kind,approved:rows,workLanguage:'all'})).join('');
  assert.equal([...out.matchAll(/data-player="audio" data-source="(.*?)"/g)].length,8);
  for(const [,src] of out.matchAll(/data-player="audio" data-source="(.*?)"/g))assert.ok(fs.statSync(__dirname+'/../public'+src).size>10000);
  assert.match(out,/aria-haspopup="dialog"/);

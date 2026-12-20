@@ -47,37 +47,20 @@ const ep3Card=en=>'<article class="episode" data-category="series" data-search="
 const ep2Card=en=>'<article class="episode" data-category="series" data-search="crônicas sol partido kael naia guardião templo ação fantasia animação português série english blue fire temple guardian"><a class="thumb-button" href="'+(en?ep2EnSlug:ep2Slug)+'" aria-label="'+(en?'Watch episode 2 in English':'Assistir ao episódio 2')+'"><img src="'+(en?ep2EnEntry:ep2Entry).thumbnail+'" alt="'+(en?'Kael faces the Temple Guardian':'Kael enfrenta o Guardião do Templo')+'" loading="lazy"><span class="episode-no">T01 · E02</span><span class="play-circle"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3l15 9L7 21z"/></svg></span><span class="length">14 min</span></a><div class="ep-info"><span class="eyebrow">'+(en?'Original series · English dub':'Série original · Português')+'</span><h3>'+esc(en?'The Path of the Blue Fire':ep2.title)+'</h3><span class="muted">'+(en?'Chronicles of the Broken Sun':'Crônicas do Sol Partido')+' · '+(en?'Episode 2':'Episódio 2')+'</span><p>'+esc(en?'Kael faces the Stone Guardian as Sira closes in.':ep2.description)+'</p><div class="actions"><a class="btn" href="'+(en?ep2EnSlug:ep2Slug)+'">'+(en?'▶ Watch in English':'▶ Assistir')+'</a></div></div></article>';
 
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function watchPage(e){
- const url=base+e.slug,title=e.series+' — Episódio '+e.number+': '+e.title;
- const schema={"@context":"https://schema.org","@type":"TVEpisode",name:e.title,url,episodeNumber:e.number,inLanguage:e.language,description:e.description,partOfSeason:{"@type":"TVSeason",seasonNumber:e.season,partOfSeries:{"@type":"TVSeries",name:e.series}},video:{"@type":"VideoObject",name:title,description:e.description,thumbnailUrl:e.thumbnail,embedUrl:e.embed,inLanguage:e.language,isAccessibleForFree:true,...(e.uploadDate?{uploadDate:e.uploadDate}:{}),...(e.durationISO?{duration:e.durationISO}:{})}};
- return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | Murilo Arts &amp; Studios</title><meta name="description" content="'+esc('Assista online em português. '+e.description)+'"><link rel="canonical" href="'+esc(url)+'"><meta name="robots" content="index,follow,max-image-preview:large,max-video-preview:-1"><meta property="og:type" content="video.episode"><meta property="og:locale" content="pt_BR"><meta property="og:url" content="'+esc(url)+'"><meta property="og:title" content="'+esc(title)+'"><meta property="og:description" content="'+esc(e.description)+'"><meta property="og:image" content="'+esc(e.thumbnail)+'"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/icon.svg"><script type="application/ld+json">'+JSON.stringify(schema).replace(/</g,'\\u003c')+'</script><style>*{box-sizing:border-box}body{margin:0;background:#090a0d;color:#f6f5f2;font:16px/1.6 system-ui,sans-serif}a{color:#f4c178}header{border-bottom:1px solid #ffffff20;padding:16px 0}main,header div,footer{max-width:1000px;width:calc(100% - 32px);margin:auto}header a{text-decoration:none;font-weight:800;letter-spacing:.08em}h1{font-size:clamp(23px,4vw,36px);line-height:1.2;margin:16px 0}.video{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.video iframe{width:100%;height:100%;border:0;display:block}.tag{color:#f4c178;font-size:12px;letter-spacing:.13em;text-transform:uppercase}p{color:#bcbcc5}.crumb{font-size:13px;margin:18px 0 0}.info{padding:18px 0}.btn{display:inline-block;border:1px solid #ffffff30;color:#f6f5f2;background:#181a20;border-radius:8px;padding:10px 15px;text-decoration:none;font:inherit;cursor:pointer;margin:4px 8px 4px 0}footer{margin-top:24px;padding:24px 0;border-top:1px solid #ffffff20;font-size:13px;color:#a6a6b0}</style></head><body><header><div style="display:flex;justify-content:space-between;align-items:center"><a href="/">MURILO ARTS &amp; STUDIOS</a><!--idioma--></div></header><main><nav class="crumb" aria-label="Navegação"><a href="/">Início</a> / <a href="/#catalogo">Séries</a> / '+esc(e.series)+'</nav><h1>'+esc(title)+'</h1><div class="video"><iframe src="'+esc(e.embed)+'" title="'+esc(title)+'" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div class="info"><span class="tag">Temporada '+e.season+' · Episódio '+e.number+' · Português</span><p>'+esc(e.description)+'</p><p>'+esc(e.genre)+' · '+esc(e.duration)+' · Produção original de Murilo Neves Castro.</p><a class="btn" href="/">Explorar produções</a><a class="btn" href="/jogo">Jogar o RPG</a><a class="btn" href="/#cartas">Cartas colecionáveis</a><a class="btn" href="https://youtu.be/'+esc(e.id)+'" target="_blank" rel="noopener">Assistir no YouTube</a></div></main><footer>Murilo Arts &amp; Studios · <a href="/privacidade">Privacidade</a></footer><script src="/cartas/uso.js?v=3" defer></script></body></html>';
+const {renderWatch}=require('./studio_series_watch');
+const ep1EnEntry={...catalog[0],id:ep1EnId,slug:ep1EnPage,title:'The Flame Awakens',
+ series:'Chronicles of the Broken Sun',genre:'Animation, action and fantasy',language:'en',
+ description:ep1EnDesc,thumbnail:'https://i.ytimg.com/vi/'+ep1EnId+'/hqdefault.jpg',
+ embed:'https://www.youtube-nocookie.com/embed/'+ep1EnId};
+function seriesWatch(path,locale){
+ const portuguese=ep2Ready()?[catalog[0],ep2Entry,ep3Entry]:[catalog[0],ep3Entry];
+ const english=ep2Ready()?[ep1EnEntry,ep2EnEntry]:[ep1EnEntry];
+ const entry=[...portuguese,...english].find(e=>e.slug===path);
+ if(!entry)return null;
+ const alternates=[...portuguese,...english].filter(e=>e.number===entry.number);
+ return renderWatch({entry,episodes:entry.language==='en'?english:portuguese,base,locale,alternates});
 }
-function ep2EnglishPage(){
- const translations={
-  'lang="pt-BR"':'lang="en"',
-  ' — Episódio 2:':' — Episode 2:',
-  'Assista online em português.':'Watch online in English.',
-  'content="pt_BR"':'content="en_US"',
-  'aria-label="Navegação"':'aria-label="Navigation"',
-  '>Início<':'>Home<',
-  '>Séries<':'>Series<',
-  'Temporada 1 · Episódio 2 · Português':'Season 1 · Episode 2 · English dub',
-  'Produção original de Murilo Neves Castro.':'An original production by Murilo Neves Castro.',
-  '>Explorar produções<':'>Explore the catalog<',
-  '>Jogar o RPG<':'>Play the RPG<',
-  '>Cartas colecionáveis<':'>Trading cards<',
-  '>Assistir no YouTube<':'>Watch on YouTube<',
-  '>Privacidade<':'>Privacy<',
-  'href="/"':'href="/en"',
-  'href="/#':'href="/en#',
-  'href="/jogo"':'href="/en/game"',
-  'href="/privacidade"':'href="/en/privacy"'
- };
- let h=watchPage(ep2EnEntry);
- for(const [a,b] of Object.entries(translations))h=h.replaceAll(a,b);
- return h.replace('</head>',ep2Alternates+'</head>').replace('<!--idioma-->','<a class="btn" href="'+ep2Slug+'" hreflang="pt-BR" lang="pt-BR">Português</a>').replace('<div class="info">','<div class="info"><a class="btn" href="'+ep1EnPage+'">Watch Episode 1</a>');
-}
-const ep2Alternates='<link rel="alternate" hreflang="en" href="'+base+ep2EnSlug+'"><link rel="alternate" hreflang="pt-BR" href="'+base+ep2Slug+'">';
+
 function sitemap(){return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"><url><loc>'+esc(base+'/')+'</loc><lastmod>'+HOJE+'</lastmod></url><url><loc>'+esc(base+'/jogo')+'</loc><lastmod>'+HOJE+'</lastmod></url><url><loc>'+esc(base+'/personagens')+'</loc><lastmod>'+HOJE+'</lastmod></url>'+(ep2Ready()?[...catalog,ep2Entry,ep3Entry]:[...catalog,ep3Entry]).map(e=>'<url><loc>'+esc(base+e.slug)+'</loc><video:video><video:thumbnail_loc>'+esc(e.thumbnail)+'</video:thumbnail_loc><video:title>'+esc(e.series+' — '+e.title)+'</video:title><video:description>'+esc(e.description)+'</video:description><video:player_loc>'+esc(e.embed)+'</video:player_loc>'+(e.uploadDate?'<video:publication_date>'+esc(e.uploadDate)+'</video:publication_date>':'')+'</video:video></url>').join('')+'</urlset>'}
 const mapa=()=>sitemap().replace(/<url><loc>https:\/\/muriloarts\.art([^<]*)<\/loc>([\s\S]*?)<\/url>/g,(m,p,r)=>{if(p===ep3Slug)return m;if(p===ep2Slug){const alt='<xhtml:link rel="alternate" hreflang="pt-BR" href="'+base+ep2Slug+'"/><xhtml:link rel="alternate" hreflang="en" href="'+base+ep2EnSlug+'"/>';return m.replace('</loc>','</loc>'+alt)+'<url><loc>'+base+ep2EnSlug+'</loc>'+alt+'<video:video><video:thumbnail_loc>'+esc(ep2EnEntry.thumbnail)+'</video:thumbnail_loc><video:title>'+esc(ep2EnEntry.title)+'</video:title><video:description>'+esc(ep2EnEntry.description)+'</video:description><video:player_loc>'+esc(ep2EnEntry.embed)+'</video:player_loc><video:publication_date>'+ep2EnEntry.uploadDate+'</video:publication_date></video:video></url>';}const e=i18n.rota(p),l='<xhtml:link rel="alternate" hreflang="pt-BR" href="'+base+p+'"/><xhtml:link rel="alternate" hreflang="en" href="'+base+e+'"/>';return'<url><loc>'+base+p+'</loc>'+l+r+'</url><url><loc>'+base+e+'</loc>'+l+(e===ep1EnPage?r.replaceAll(episode.id,ep1EnId).replace(/<video:title>[^<]*<\/video:title>/,'<video:title>Chronicles of the Broken Sun — The Flame Awakens</video:title>').replace(/<video:description>[^<]*<\/video:description>/,'<video:description>'+esc(ep1EnDesc)+'</video:description>'):r.replace(/<video:video>[\s\S]*<\/video:video>/,''))+'</url>'}).replace('<urlset ','<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" ');
 
@@ -88,11 +71,8 @@ const routes={'/':['text/html; charset=utf-8',page.replace('</head>',()=>verif+'
 const tipos={png:'image/png',svg:'image/svg+xml',webp:'image/webp',mp3:'audio/mpeg',jpg:'image/jpeg',js:'application/javascript; charset=utf-8',css:'text/css; charset=utf-8',bin:'application/octet-stream'};
 routes['/topidle-verification.txt']=['text/plain; charset=utf-8','topidle-6NJUV2me4sK8cnnsr0cvSwdp','no-store'];
 routes[ep3Poster]=['image/jpeg',fs.readFileSync(__dirname+'/public'+ep3Poster),'public, max-age=86400'];
-routes[ep2EnSlug]=['text/html; charset=utf-8',ep2EnglishPage()];
-routes[ep3Slug]=['text/html; charset=utf-8',watchPage(ep3Entry)];
-for(const e of catalog)routes[e.slug]=['text/html; charset=utf-8',watchPage(e)];
 /* cada página existe em português e em inglês, ligadas entre si (botão EN/PT e hreflang) */
-for(const[pt,ing]of i18n.ROTAS){const h=routes[pt][1],alt='<link rel="alternate" hreflang="pt-BR" href="'+base+pt+'"><link rel="alternate" hreflang="en" href="'+base+ing+'"><link rel="alternate" hreflang="x-default" href="'+base+pt+'">',bt=(u,l,n,r)=>'<a class="btn alt topo-l" href="'+u+'" hreflang="'+l+'" lang="'+l+'" aria-label="'+r+'" onclick="this.href=this.href.split(\'#\')[0]+location.hash">'+n+'</a>',poe=(x,b)=>x.replace('</head>',()=>alt+'</head>').replace('<!--idioma-->',()=>b);routes[pt]=['text/html; charset=utf-8',poe(h,bt(ing,'en','EN','Read in English'))];routes[ing]=['text/html; charset=utf-8',poe((ing==='/en'||ing===ep1EnPage)?ep1DubEN(i18n.html(soPt(h))):i18n.html(ing==='/en/game'?soPt(h):h),bt(pt,'pt-BR','PT','Ler em português'))]}
+for(const[pt,ing]of i18n.ROTAS){if(ing===ep1EnPage)continue;const h=routes[pt][1],alt='<link rel="alternate" hreflang="pt-BR" href="'+base+pt+'"><link rel="alternate" hreflang="en" href="'+base+ing+'"><link rel="alternate" hreflang="x-default" href="'+base+pt+'">',bt=(u,l,n,r)=>'<a class="btn alt topo-l" href="'+u+'" hreflang="'+l+'" lang="'+l+'" aria-label="'+r+'" onclick="this.href=this.href.split(\'#\')[0]+location.hash">'+n+'</a>',poe=(x,b)=>x.replace('</head>',()=>alt+'</head>').replace('<!--idioma-->',()=>b);routes[pt]=['text/html; charset=utf-8',poe(h,bt(ing,'en','EN','Read in English'))];routes[ing]=['text/html; charset=utf-8',poe((ing==='/en'||ing===ep1EnPage)?ep1DubEN(i18n.html(soPt(h))):i18n.html(ing==='/en/game'?soPt(h):h),bt(pt,'pt-BR','PT','Ler em português'))]}
 const {renderCatalog,byPath,homeByPath,shopByPath,dashboardByPath}=require('./studio_catalog');
 const shopContent=require('./studio_shop').createShopContent(page);
 const {createMedia,UPLOAD}=require('./studio_media_upload');
@@ -160,6 +140,18 @@ const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js
 /* textos saem comprimidos: o jogo chega cerca de três vezes menor no celular */
 const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(activityPage(visitorNotice(b,req),req))}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';res.setHeader('Vary','Accept-Encoding');if(!m)return res.end(b);let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
 http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);if(activityModule.routes.has(path)){url.pathname=path;return activity.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(503);res.end()});}res.en=i18n.en(req,url);if(req.headers.host==='cronicas-do-sol-partido.onrender.com'&&(req.method==='GET'||req.method==='HEAD')&&!/^\/(api\/|checkout\/|healthz$)/.test(path)){res.writeHead(302,{Location:'https://muriloarts.art'+url.pathname+url.search,'Cache-Control':'no-store'});return res.end()}/* o jogo de cartas saiu do site: endereços antigos levam ao RPG *//* o RPG idle virou o jogo completo: o endereço antigo e os convites continuam valendo */if(path==='/idle'||path==='/en/idle'){res.writeHead(301,{Location:(path==='/idle'?'/jogo':'/en/game')+url.search,'Cache-Control':'public, max-age=3600'});return res.end()}if(path==='/favicon.ico'){res.writeHead(302,{Location:'/icon.svg'});return res.end()}if(community.paths.test(path))return community.handle(req,res,url);
+if(path===catalog[0].slug||path===ep1EnPage||path===ep2Slug||path===ep2EnSlug||path===ep3Slug){
+ if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
+ const html=seriesWatch(path,url.searchParams.get('ui'));
+ if(!html){res.writeHead(404);return res.end();}
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+ res.setHeader('Content-Security-Policy',"object-src 'none'; base-uri 'none'; frame-ancestors 'self'; frame-src https://www.youtube-nocookie.com");
+ res.setHeader('Content-Type','text/html; charset=utf-8');
+ res.setHeader('Cache-Control','no-store');
+ return req.method==='HEAD'?res.end():aperta(html,req,res);
+}
+
 if(/^\/cartas\/(?:mnc-[a-z-]+|musica-(?:historia|duelo|chefe))\.mp3$/.test(path)&&routes[path]&&(req.method==='GET'||req.method==='HEAD')){
  const body=routes[path][1], size=body.length;
  res.setHeader('Content-Type','audio/mpeg');
@@ -355,6 +347,23 @@ if(path===GAME_UPLOAD||GAME_ENTRY.test(path))return gameCatalog.handle(req,res,u
 if(path===UPLOAD||path.startsWith('/midia/'))return mediaCatalog.handle(req,res,url);
 if(path==='/api/catalogo/lista')return savedCatalog.handle(req,res);
 if(path==='/api/catalogo/social')return socialCatalog.handle(req,res,url);
+const spotlight=require('./studio_stream_spotlight');
+if(spotlight.byPath.has(path)){
+ if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
+ res.setHeader('Content-Type','text/html; charset=utf-8');
+ res.setHeader('Cache-Control','no-store');
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'self'");
+ if(req.method==='HEAD')return res.end();
+ const dub1={...catalog[0],id:ep1EnId,title:'The Flame Awakens',description:ep1EnDesc,series:'Chronicles of the Broken Sun',slug:ep1EnPage};
+ const spotlightEntries=[
+  {...catalog[0],audio:'pt',poster:'/cartas/capa.webp'}, {...dub1,audio:'en',poster:'/cartas/capa.webp'},
+  ...(ep2Ready()?[{...ep2Entry,audio:'pt',poster:'/cartas/guardiao.webp'},{...ep2EnEntry,audio:'en',poster:'/cartas/guardiao.webp'}]:[]),
+  {...ep3Entry,audio:'pt',poster:ep3Poster}
+ ];
+ return aperta(spotlight.renderSpotlight(spotlight.byPath.get(path),spotlightEntries),req,res);
+}
 if(homeByPath.has(path)||byPath.has(path)||shopByPath.has(path)||dashboardByPath.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end()}
  const category=byPath.get(path);
@@ -387,4 +396,4 @@ if((path==='/privacidade'||path==='/en/privacy')&&(req.method==='GET'||req.metho
  res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
  return req.method==='HEAD'?res.end():aperta(renderPrivacy(path==='/en/privacy'),req,res);
 }
-if(loja.paths.test(path))return loja.handle(req,res,url);if(admin.paths.test(path))return admin.handle(req,res,url);if(rpg.paths.test(path))return rpg.handle(req,res);if(jogo.paths.test(path))return jogo.handle(req,res,url);if(senha.paths.test(path))return senha.handle(req,res,path);if(vila.paths.test(path))return vila.handle(req,res,url);if(grupo.paths.test(path))return grupo.handle(req,res,url);if(pvp.paths.test(path))return pvp.handle(req,res,url);if(raid.paths.test(path))return raid.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end()});if(['/api/conta','/api/cadastro','/api/login','/api/sair','/api/favorito','/api/excluir'].includes(path))return auth(req,res,path);const route=path==='/sitemap.xml'?['application/xml; charset=utf-8',mapa().replace('</urlset>',()=>Array.from(['/fr','/es',...byPath.keys(),...shopByPath.keys(),...studioCalls.localesByPath.keys(),...skyPage.byPath.keys(),...crystalPage.byPath.keys()],p=>'<url><loc>'+base+p+'</loc></url>').join('')+'</urlset>'),'no-cache']:path==='/robots.txt'?['text/plain; charset=utf-8','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+base+'/sitemap.xml\n']:path===ep2Slug&&ep2Ready()?['text/html; charset=utf-8',watchPage(ep2Entry).replace('</head>',ep2Alternates+'</head>').replace('<!--idioma-->','<a class="btn" href="'+ep2EnSlug+'" hreflang="en" lang="en">English</a>')]:path==='/api/episodios'?['application/json; charset=utf-8',JSON.stringify(publishedEpisodes()),'no-cache']:routes[path];res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');if(!route){res.writeHead(404);return res.end(res.en?'Not found':'Não encontrado')}res.setHeader('Content-Type',route[0]);if(route[2])res.setHeader('Cache-Control',route[2].includes('86400')&&url.searchParams.has('v')?(/\.(js|css)$/.test(path)?(url.searchParams.get('v')===marca(path)?'public, max-age=2592000, immutable':'no-cache'):'public, max-age=604800'):route[2]);/* modelos 3D ficam gravados em gzip */if(path.endsWith('.bin')){res.setHeader('Vary','Accept-Encoding');if(/\bgzip\b/.test(req.headers['accept-encoding']||''))res.setHeader('Content-Encoding','gzip');else return res.end(require('zlib').gunzipSync(route[1]))}aperta(route[1],req,res);}).listen(process.env.PORT||3000,'0.0.0.0');
+if(loja.paths.test(path))return loja.handle(req,res,url);if(admin.paths.test(path))return admin.handle(req,res,url);if(rpg.paths.test(path))return rpg.handle(req,res);if(jogo.paths.test(path))return jogo.handle(req,res,url);if(senha.paths.test(path))return senha.handle(req,res,path);if(vila.paths.test(path))return vila.handle(req,res,url);if(grupo.paths.test(path))return grupo.handle(req,res,url);if(pvp.paths.test(path))return pvp.handle(req,res,url);if(raid.paths.test(path))return raid.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end()});if(['/api/conta','/api/cadastro','/api/login','/api/sair','/api/favorito','/api/excluir'].includes(path))return auth(req,res,path);const route=path==='/sitemap.xml'?['application/xml; charset=utf-8',mapa().replace('</urlset>',()=>Array.from(['/fr','/es',...byPath.keys(),...shopByPath.keys(),...studioCalls.localesByPath.keys(),...skyPage.byPath.keys(),...crystalPage.byPath.keys()],p=>'<url><loc>'+base+p+'</loc></url>').join('')+'</urlset>'),'no-cache']:path==='/robots.txt'?['text/plain; charset=utf-8','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+base+'/sitemap.xml\n']:path==='/api/episodios'?['application/json; charset=utf-8',JSON.stringify(publishedEpisodes()),'no-cache']:routes[path];res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');if(!route){res.writeHead(404);return res.end(res.en?'Not found':'Não encontrado')}res.setHeader('Content-Type',route[0]);if(route[2])res.setHeader('Cache-Control',route[2].includes('86400')&&url.searchParams.has('v')?(/\.(js|css)$/.test(path)?(url.searchParams.get('v')===marca(path)?'public, max-age=2592000, immutable':'no-cache'):'public, max-age=604800'):route[2]);/* modelos 3D ficam gravados em gzip */if(path.endsWith('.bin')){res.setHeader('Vary','Accept-Encoding');if(/\bgzip\b/.test(req.headers['accept-encoding']||''))res.setHeader('Content-Encoding','gzip');else return res.end(require('zlib').gunzipSync(route[1]))}aperta(route[1],req,res);}).listen(process.env.PORT||3000,'0.0.0.0');

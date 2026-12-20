@@ -104,7 +104,7 @@ test('one reaction per account, public counts, no exposed private identity',asyn
  assert.equal(r.result.myReaction,'like');
  assert.equal(r.result.signedIn,true);
  r=await req('POST',{viewer:'1',body:{key,action:'react',reaction:'smile'}});
- assert.deepEqual(r.result.counts,{like:0,dislike:0,smile:1});
+ assert.deepEqual(r.result.counts,{like:0,dislike:0,smile:1,love:0,laugh:0,wow:0,fire:0,clap:0});
  r=await req('GET');
  assert.equal(r.result.myReaction,null);assert.equal(r.result.signedIn,false);
  assert.equal(r.result.counts.smile,1);assert.equal(r.headers['Cache-Control'],'private, no-store');

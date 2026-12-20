@@ -14,7 +14,7 @@ assert.doesNotMatch(renderCatalog({locale:'pt',dashboard:{user:null,keys:[key]},
 const own=renderCatalog({locale:'fr',dashboard:{user:{name:'<Test>',email:'private@example.invalid'},keys:[key,'z'.repeat(32)]},approved:publicFixture});
 assert.match(own,/Sample Movie/);assert.match(own,/private@example.invalid/);assert.match(own,/noindex,nofollow/);assert.doesNotMatch(own,/<Test>|Sample Game/);
 const page=renderCatalog(options);assert.doesNotMatch(page,/private@example.invalid/);
-assert.match(page,/data-social-key/);assert.match(page,/data-player="game" data-source="https:\/\/itch.io\/embed-upload\/321"/);
+assert.match(page,/data-social-key/);assert.doesNotMatch(page,/Sample Game|Sample Movie/);assert.match(renderCatalog({...options,kind:'game'}),/data-player="game" data-source="https:\/\/itch.io\/embed-upload\/321"/);
 assert.equal(embeddedPlayer('https://bad.example/game','game'),null);
 assert.equal(embeddedPlayer('https://html-classic.itch.zone/html/42/a.html','game'),null);
 assert.equal(embeddedPlayer('https://itch.io/game/abc','game'),null);
