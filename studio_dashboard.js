@@ -14,7 +14,7 @@ function accountDialog(t){
  </form></div></dialog>`;
 }
 function dashboardFeature({t,esc,user,home,label,paths,displayed,unavailable}){
- const title=t('Minha biblioteca','My library','Ma bibliothèque','Mi biblioteca');
+ const title=t('Minha lista','My list','Ma liste','Mi lista');
  const signed=!!user;
  const categories={game:'jogo',series:'series',film:'filmes',music:'musicas'};
  const symbols={game:'✦',series:'▤',film:'◈',music:'♫'};

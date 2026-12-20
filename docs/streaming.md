@@ -13,3 +13,10 @@
 - O simulador roda no aparelho e não usa dados de espectadores, vendas ou conta. Demonstra uma divisão hipotética de 70%/30%, não cria preços, moedas, cobranças ou repasses.
 - O painel autenticado exibe a contagem real por status dos últimos 100 envios da própria conta. Envio manual continua sujeito à curadoria.
 - Não houve alteração no acesso a obras existentes, na loja ou no Android. Próximas dependências: sincronização autorizada do canal, hospedagem privada para episódios pagos, checkout e estornos, integração de repasses e verificação de criadores, gorjetas e políticas específicas para web e Android. Vídeos públicos do YouTube não devem ser usados como fonte de um paywall com promessa de exclusividade.
+
+## Interface móvel, lista e recompensas
+
+- A página inicial exibe busca no topo, cartões em grade e atalhos para catálogo, destaques e categorias. A barra móvel liga Início, Destaques, Recompensas, Minha lista e Perfil nos quatro idiomas.
+- A lista continua usando favoritos da conta. A aba Histórico só lê o progresso que o player já salva no próprio navegador e oferece apagar esses dados localmente. Não há recomendação personalizada, contagem inventada nem sincronização do histórico.
+- Perfil privado com entrada, saída, edição do perfil público existente, links de privacidade e bônus. A carteira de moedas virtuais é separada dos jogos.
+- As recompensas diárias são gratuitas e registradas por conta. Não há anúncios em troca de moedas, compras, saques, transferências, VIP nem desbloqueio de episódios.

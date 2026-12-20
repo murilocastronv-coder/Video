@@ -1,7 +1,7 @@
 (()=>{
  'use strict';
  const $=s=>document.querySelector(s);
- const search=$('#stream-search'), empty=$('#stream-no-results');
+ const search=$('#stream-search'), empty=$('#stream-no-results'), form=$('#stream-search-form');
  if(search&&empty){
   const cards=[...document.querySelectorAll('[data-stream-card]')];
   const rows=[...document.querySelectorAll('[data-stream-row]')];
@@ -9,12 +9,14 @@
   const index=cards.map(card=>[card,fold(card.querySelector('h3')?.textContent)]);
   const filter=()=>{
    const q=fold(search.value.trim());
+   document.body.classList.toggle('stream-searching',!!q);
    let found=0;
    for(const [card,title] of index){card.hidden=!title.includes(q);if(!card.hidden)found++;}
    for(const row of rows)row.hidden=!row.querySelector('[data-stream-card]:not([hidden])');
-   empty.hidden=found>0;
+   empty.hidden=found>0||!q;
   };
   search.addEventListener('input',filter);
+  form?.addEventListener('submit',e=>{e.preventDefault();filter();if(search.value.trim())$('#series')?.scrollIntoView({block:'start'});});
   if(search.value)filter();
  }
  const shelf=$('#stream-continue'), name=$('#stream-continue-name'), link=$('#stream-continue-link'), progress=$('#stream-continue-progress');
