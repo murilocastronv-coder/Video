@@ -43,6 +43,7 @@ function renderStreamHome({t,esc,locale,series,displayed,workLanguage,filter,loc
  const hero=featured?'<section class="stream-hero" id="inicio" aria-labelledby="stream-title"><img class="stream-hero-art" src="'+ART+'" width="1600" height="900" alt="" fetchpriority="high"><div class="stream-hero-copy"><p class="stream-kicker"><span></span>'+esc(t('UMA PRODUÇÃO MURILO ARTS','A MURILO ARTS ORIGINAL','UNE CRÉATION ORIGINALE MURILO ARTS','UNA ORIGINAL DE MURILO ARTS'))+'</p><h1 id="stream-title">'+esc(title)+'</h1><p class="stream-meta">'+esc([t('Animação com IA','AI animation','Animation avec IA','Animación con IA'),season,audio+': '+langs[featured.language]].join('  ·  '))+'</p><p class="stream-synopsis">'+esc(story)+'</p><div class="stream-actions"><a class="cta stream-play" href="'+esc(episodeHref(featured))+'">'+mark+esc(first)+'</a><a class="cta secondary" href="#series">'+esc(details)+'</a><a class="stream-spotlight" href="'+spotlight+'">'+esc(spotlightLabel)+' <span aria-hidden="true">→</span></a></div></div></section>':'';
  const discoveryNav=t('Menu do catálogo','Catalog navigation','Navigation du catalogue','Navegación del catálogo');
  const tabs=[
+  [t('/explorar','/en/explore','/fr/explorer','/es/explorar'),t('Explorar','Explore','Explorer','Explorar'),false],
   ['#series',t('Catálogo','Catalog','Catalogue','Catálogo'),true],
   [spotlight,t('Lançamentos','New releases','Nouveautés','Estrenos'),false],
   [seriesLink,label('series'),false],

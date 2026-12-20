@@ -75,6 +75,7 @@ routes[ep3Poster]=['image/jpeg',fs.readFileSync(__dirname+'/public'+ep3Poster),'
 for(const[pt,ing]of i18n.ROTAS){if(ing===ep1EnPage)continue;const h=routes[pt][1],alt='<link rel="alternate" hreflang="pt-BR" href="'+base+pt+'"><link rel="alternate" hreflang="en" href="'+base+ing+'"><link rel="alternate" hreflang="x-default" href="'+base+pt+'">',bt=(u,l,n,r)=>'<a class="btn alt topo-l" href="'+u+'" hreflang="'+l+'" lang="'+l+'" aria-label="'+r+'" onclick="this.href=this.href.split(\'#\')[0]+location.hash">'+n+'</a>',poe=(x,b)=>x.replace('</head>',()=>alt+'</head>').replace('<!--idioma-->',()=>b);routes[pt]=['text/html; charset=utf-8',poe(h,bt(ing,'en','EN','Read in English'))];routes[ing]=['text/html; charset=utf-8',poe((ing==='/en'||ing===ep1EnPage)?ep1DubEN(i18n.html(soPt(h))):i18n.html(ing==='/en/game'?soPt(h):h),bt(pt,'pt-BR','PT','Ler em português'))]}
 const {renderCatalog,byPath,homeByPath,shopByPath,dashboardByPath}=require('./studio_catalog');
 const creatorLanding=require('./studio_creator_landing');
+const explorePaths=new Set(['/explorar','/en/explore','/fr/explorer','/es/explorar']);
 const streamNav=require('./studio_stream_nav');
 const streamAccount=require('./studio_stream_account');
 const rewardsUi=require('./studio_rewards_page');
@@ -136,7 +137,7 @@ for(const n of['compras','jogo'])routes['/cartas/'+n+'.en.js']=[tipos.js,i18n.js
 const marcas=new Map,marca=p=>{if(!marcas.has(p))marcas.set(p,routes[p]?require('node:crypto').createHash('sha256').update(routes[p][1]).digest('hex').slice(0,10):'0');return marcas.get(p)};
 const visitorNotice=(html,req)=>{
  const path=(req.url||'/').split('?')[0].replace(/\/$/,'')||'/';
- if(!(path==='/'||path==='/android'||homeByPath.has(path)||byPath.has(path)||videoLocaleByPath.has(path)||studioCalls.localesByPath.has(path)||skyPage.byPath.has(path)||crystalPage.byPath.has(path)||path==='/jogo'||path==='/en/game'))return html;
+ if(!(path==='/'||path==='/android'||explorePaths.has(path)||homeByPath.has(path)||byPath.has(path)||videoLocaleByPath.has(path)||studioCalls.localesByPath.has(path)||skyPage.byPath.has(path)||crystalPage.byPath.has(path)||path==='/jogo'||path==='/en/game'))return html;
  const h=String(html);
  if(!/<\/body>/i.test(h)||h.includes('data-site-reminders'))return h;
  const css=h.includes('/game-reminders/style.css')?'':'<link rel="stylesheet" href="/game-reminders/style.css?v=1">';
@@ -148,7 +149,7 @@ const activityPage=(html,req)=>{
  const path=(req.url||'/').split('?')[0].replace(/\/$/,'')||'/';
  const game=Object.hasOwn(activityModule.games,path)?activityModule.games[path]:'';
  const series=/^\/(?:en\/)?series\/[^/]+\/(?:temporada|season)-\d+\/(?:episodio|episode)-\d+$/.test(path);
- if(!game&&!series&&path!=='/'&&path!=='/android'&&!homeByPath.has(path)&&!byPath.has(path)&&!videoLocaleByPath.has(path)&&!shopByPath.has(path)&&!studioCalls.localesByPath.has(path))return html;
+ if(!game&&!series&&path!=='/'&&path!=='/android'&&!explorePaths.has(path)&&!homeByPath.has(path)&&!byPath.has(path)&&!videoLocaleByPath.has(path)&&!shopByPath.has(path)&&!studioCalls.localesByPath.has(path))return html;
  return activityModule.addBrowserControls(html,{game,series});
 };
 const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js|css))\?v=\w+/g,(m,p)=>p+'?v='+marca(p));
@@ -215,7 +216,8 @@ if((path==='/iphone'||path==='/murilo-arts.webmanifest')&&(req.method==='GET'||r
  res.writeHead(200,{'Content-Type':isManifest?'application/manifest+json; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});
  return res.end(req.method==='HEAD'?undefined:isManifest?iphone.manifest(locale):carimba(iphone.guide(locale)));
 }
-if(path==='/android'&&(req.method==='GET'||req.method==='HEAD')){
+if(path==='/android'||explorePaths.has(path)){
+ if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
  for(const [name,value] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff'}))res.setHeader(name,value);
  return req.method==='HEAD'?res.end():aperta(fs.readFileSync(__dirname+'/public/cartas/murilo-arts-android.html'),req,res);
 }
