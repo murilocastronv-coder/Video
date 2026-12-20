@@ -6,3 +6,10 @@
 - O player e a navegação oferecem PT, EN, FR e ES. Os áudios publicados são PT e, em dois episódios, EN. Não se anuncia dublagem ou legenda não verificada.
 - O WebView Android usa as mesmas páginas HTTP. O site não mostra o botão de instalar Android ao próprio app, e não há alteração no pacote da Play Store.
 - Fora deste lançamento: download offline de vídeo, assinaturas, monetização por anúncios, comentários em tempo real durante a reprodução, catálogo personalizado por algoritmo e acervo novo. Mídia offline depende de arquivos licenciados para essa distribuição; vídeos incorporados não são baixados.
+
+## Espaço público para criadores
+
+- /criadores, /en/creators, /fr/createurs, /es/creadores: introdução, fluxo de publicação, estimador em EUR e perguntas frequentes. O menu público abre este espaço; os caminhos originais do painel autenticado e do formulário de envio continuam disponíveis.
+- O simulador roda no aparelho e não usa dados de espectadores, vendas ou conta. Demonstra uma divisão hipotética de 70%/30%, não cria preços, moedas, cobranças ou repasses.
+- O painel autenticado exibe a contagem real por status dos últimos 100 envios da própria conta. Envio manual continua sujeito à curadoria.
+- Não houve alteração no acesso a obras existentes, na loja ou no Android. Próximas dependências: sincronização autorizada do canal, hospedagem privada para episódios pagos, checkout e estornos, integração de repasses e verificação de criadores, gorjetas e políticas específicas para web e Android. Vídeos públicos do YouTube não devem ser usados como fonte de um paywall com promessa de exclusividade.

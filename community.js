@@ -5,6 +5,7 @@ const {isIP}=require('node:net');
 const communityAI=require('./community_ai');
 const notify=require('./studio_submission_notify');
 const {codes,locales,copy}=require('./community_locale');
+const {paths:creatorLanding}=require('./studio_creator_landing');
 const {region,regionChoices}=require('./video_regions');
 const {quickSubmit}=require('./studio_video_submit');
 const coverSetup=require('./studio_video_covers');
@@ -168,7 +169,7 @@ textarea{min-height:6rem;resize:vertical}button{background:var(--accent);color:#
 button.secondary{color:var(--fg);background:#292934;border:1px solid var(--line)}:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .hidden-field{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}.detail{white-space:pre-wrap;overflow-wrap:anywhere}
 .tag{display:inline-block;background:#262635;border-radius:1rem;padding:.15rem .65rem;font-size:.85rem;margin-right:.5rem}
-.item form{padding:0;border:0;background:transparent}.notice{border-left:3px solid var(--accent)}
+.producer-status{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.5rem}.producer-status div{padding:.5rem;background:#22212b;border-radius:.5rem}.producer-status dd{margin:0;font-size:1.35rem;font-weight:750}.item form{padding:0;border:0;background:transparent}.notice{border-left:3px solid var(--accent)}
 @media(max-width:500px){main{padding-top:1.4rem}button{margin-top:.65rem}}
 `;
 function page(title,content,locale='pt',privatePage=false){
@@ -184,10 +185,13 @@ function output(res,status,html,privatePage=false,head=false,headers={},nonce=nu
 }
 const videoRoutes={pt:'/videos',en:'/en/videos',fr:'/fr/videos',es:'/es/videos'};
 const videoLabel={pt:'Vídeos',en:'Videos',fr:'Vidéos',es:'Vídeos'};
+const creatorLabel={pt:'Para criadores',en:'For creators',fr:'Pour les créateurs',es:'Para creadores'};
+const recentLabel={pt:'Últimos 100 envios',en:'Latest 100 submissions',fr:'100 derniers envois',es:'Últimos 100 envíos'};
 function localizedNav(locale,target){
   const c=copy[locale], loc=locales[locale];
   return '<nav aria-label="'+esc(c.languageNav)+'"><a href="'+loc.home+'">'+esc(c.catalog)+'</a><a href="'+videoRoutes[locale]+'">'+videoLabel[locale]+'</a>'+
     codes.filter(k=>k!==locale).map(k=>'<a href="'+locales[k][target]+'" hreflang="'+locales[k].tag+'" lang="'+locales[k].tag+'">'+esc(locales[k].name)+'</a>').join('')+
+    '<a href="'+creatorLanding[locale]+'">'+creatorLabel[locale]+'</a>'+
     (target==='submit'?'<a href="'+loc.producer+'">'+esc(c.producer)+'</a>':'')+'</nav>';
 }
 function submitHTML(locale,notice='',values,uploadNonce=null,uploadCapabilities={}){
@@ -236,9 +240,12 @@ function loginHtml(locale,nonce,returnToSubmit,videoKind=null){
 }
 function producerHtml(locale,rows,sent){
   const c=copy[locale], E=k=>esc(c[k]);
+  const states=['pending','approved','rejected','unpublished'];
+  const summary=rows.length?'<section class="item"><h2>'+recentLabel[locale]+'</h2><dl class="producer-status">'+states.map(status=>'<div><dt>'+esc(c.statuses[status])+'</dt><dd>'+rows.filter(row=>row.status===status).length+'</dd></div>').join('')+'</dl></section>':'';
+
   return page(c.producer,'<div class="measure">'+localizedNav(locale,'producer')+'<header><span class="over">Murilo Arts · '+E('privateArea')+'</span><h1>'+E('producer')+'</h1><p>'+E('ownerIntro')+'</p></header>'+
     '<p><a href="'+locales[locale].submit+'">'+E('newWork')+'</a></p>'+
-    (sent?'<p class="feedback notice" role="status">'+E('submitted')+'</p>':'')+
+    (sent?'<p class="feedback notice" role="status">'+E('submitted')+'</p>':'')+summary+
     (rows.length?rows.map(r=>'<article class="item"><span class="tag">'+esc((r.kind==='call'?callCopy[locale].title:c.categories[r.kind]))+'</span><span class="tag">'+esc(c.statuses[r.status])+'</span><span class="tag">'+esc(Object.hasOwn(c.languages,r.work_language)?c.languages[r.work_language]:c.unspecified)+'</span><h2>'+esc(r.title)+'</h2><p class="detail">'+esc(r.description)+'</p></article>').join(''):
       '<p class="feedback">'+E('noWorks')+'</p>')+'</div>',locale,true);
 }
