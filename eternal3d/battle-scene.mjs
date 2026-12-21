@@ -125,7 +125,7 @@ export function createBattleScene(geo,makeActor,idle,texture){
   idle(a,t+i*.17,.14);
   a.group.position.copy(homes[i]);a.group.rotation.z=0;a.rig.rotation.x=0;a.rig.rotation.z=0;
   if(defeated===i){a.rig.position.y=-.12;a.rig.rotation.z=i===1?.96:-.96;}
-  if(reduced){a.head.rotation.x=0;a.rig.position.y=defeated===i?-.12:0;}
+  if(reduced){a.head.rotation.x=a.head.rotation.y=0;a.rig.scale.y=1;a.rig.position.y=defeated===i?-.12:0;}
  }
  function tick(stamp,t,aspect,reduced,quality){
   if(!ready)return;

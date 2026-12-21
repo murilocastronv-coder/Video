@@ -129,16 +129,15 @@ function lock(parent,mat,points,width=.04,depth=.015){
 function avatar(parent,g,pale=false){
  const host=new T.Group();parent.add(host);
  const rig=new T.Group();host.add(rig);
- const skin=material(pale?0xd4a180:0xb97856,{roughness:.64});
+ const skin=material(pale?0xe3b494:0xc58a69,{roughness:.64});
  const skinShade=material(pale?0xbe8069:0xa95d4c,{roughness:.71});
- const skinBlush=material(pale?0xce8979:0xb97161,{roughness:.80});
- const lip=material(pale?0xb56c68:0x9e5e56,{roughness:.62});
+ const lip=material(pale?0xc77770:0xa95448,{roughness:.62});
  const dark=material(0x39212c,{roughness:.78});
  const hair=material(pale?0xc1ac95:0x3c2b26,{roughness:.59});
  const hairHi=material(pale?0xd2c3ad:0x51362b,{roughness:.57});
  const hairLo=material(pale?0x91857a:0x271c23,{roughness:.65});
  const iris=material(pale?0x638d79:0x87744f,{roughness:.30,emissive:pale?0x193731:0x2d1f15,emissiveIntensity:.07});
- const sclera=material(0xe9ddd0,{roughness:.35});
+ const sclera=material(0xd3c0aa,{roughness:.35});
  const glint=new T.MeshBasicMaterial({color:0xffffff});
  const fabric=material(pale?0x624b68:0x315e65,{roughness:.89});
  const trim=material(pale?0x887095:0x427a80,{roughness:.84});
@@ -185,45 +184,53 @@ function avatar(parent,g,pale=false){
  place(rig,g.oval,hide,0,1.143,-.119,.180,.165,.082,true);
  if(!pale){place(rig,g.oval,trim,0,1.168,-.171,.151,.093,.041);
    ribbon(rig,linen,[[-.115,1.19,-.202],[0,1.175,-.213],[.117,1.19,-.202]],.007);}
- const head=new T.Group();head.position.y=1.485;head.scale.set(.98,.95,.99);rig.add(head);
- const faceShape=sculpt([
-   [-.181,.001,.001,.001,.028],[-.161,.048,.045,.058,.024],[-.135,.083,.061,.076,.023],
-   [-.102,.109,.081,.091,.012],[-.052,.133,.097,.100,.007],
-   [-.011,.141,.111,.117,.000],[.036,.143,.111,.120,.000],
-   [.079,.137,.118,.121,-.003],[.130,.116,.103,.109,-.011],[.160,.073,.063,.071,-.014],[.177,.001,.001,.001],
- ],30);
- place(head,faceShape,skin,0,0,0,1,1,1,true);
+ const head=new T.Group();head.position.y=1.485;head.scale.set(.84,.88,.88);rig.add(head);
+ // Continuous cheek, orbital and nasal contours, with soft vascular colour.
+ const outline=[[-.181,.002,.001,.001,.051],[-.165,.049,.062,.060,.028],
+   [-.132,.086,.090,.082,.021],[-.086,.108,.107,.099,.009],
+   [-.043,.126,.114,.111,.003],[.01,.131,.115,.120],[.07,.134,.119,.125],
+   [.12,.119,.111,.121],[.16,.077,.074,.087],[.18,.002,.001,.001]];
+ const sections=[];
+ for(let i=1;i<outline.length;i++){
+   const a=outline[i-1],b=outline[i];
+   for(let j=0;j<7;j++)sections.push(a.map((v,k)=>lerp(v,b[k]||0,j/7)));
+ }
+ sections.push(outline.at(-1));
+ const faceShape=sculpt(sections,80),pos=faceShape.attributes.position,tones=[];
+ for(let i=0;i<pos.count;i++){
+   const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i);
+   const spot=(u,v,w,h)=>Math.exp(-(((x-u)/w)**2+((y-v)/h)**2))*smooth(z,.01,.075);
+   const cheek=spot(.078,-.041,.039,.037),socket=spot(.055,.007,.038,.023);
+   const nose=spot(0,-.046,.018,.017),wing=spot(.016,-.053,.009,.009);
+   const bridge=spot(0,-.014,.016,.051),brow=spot(.056,.041,.045,.016);
+   pos.setZ(i,z+.012*cheek-.008*socket+.011*brow+.024*bridge+.025*nose+.013*wing+.006*spot(0,-.097,.045,.024)+.009*spot(0,-.142,.042,.022));
+   const warmth=cheek+.48*nose;
+   tones.push(1-.15*socket,1-.23*warmth-.23*socket,1-.16*warmth-.16*socket);
+ }
+ faceShape.setAttribute('color',new T.Float32BufferAttribute(tones,3));faceShape.computeVertexNormals();
+ const complexion=skin.clone();complexion.vertexColors=true;
+ place(head,faceShape,complexion,0,0,0,1,1,1,true);
  const eyes=[];
  for(const d of [-1,1]){
-   place(head,g.oval,skin,d*.136,-.016,-.016,.031,.052,.023).rotation.z=-d*.19;
-   place(head,g.oval,skinShade,d*.148,-.018,.001,.015,.036,.012).rotation.z=-d*.15;
-   place(head,g.oval,skin,d*.147,-.045,.014,.014,.019,.012);
-   if(pale)place(head,g.oval,gold,d*.148,-.057,.022,.013,.015,.011);
-   place(head,g.oval,skinBlush,d*.091,-.047,.074,.032,.018,.008).rotation.z=d*.15;
-   const eye=new T.Group();eye.position.set(d*.060,.007,.091);
-   eye.rotation.y=d*.39;eye.rotation.z=d*(pale?.035:.069);head.add(eye);
-   place(eye,g.oval,skinShade,0,-.001,.006,.056,.029,.015);
+   place(head,g.oval,skin,d*.131,-.016,-.016,.025,.048,.021).rotation.z=-d*.19;
+   place(head,g.oval,skinShade,d*.14,-.018,.001,.011,.029,.008);
+   if(pale)place(head,g.oval,gold,d*.141,-.057,.011,.009,.014,.011);
+   const eye=new T.Group();eye.position.set(d*.054,.006,.098);
+   eye.rotation.y=d*.39;eye.rotation.z=d*.075;head.add(eye);
    const orb=new T.Group();eye.add(orb);eyes.push(orb);
-   place(orb,g.oval,dark,0,.002,.013,.050,.023,.019);
-   place(orb,g.oval,sclera,0,.000,.022,.043,.017,.015);
-   place(orb,g.oval,iris,-d*.001,.000,.034,.018,.018,.010);
-   place(orb,g.oval,dark,-d*.001,.000,.041,.008,.013,.006);
-   place(orb,g.oval,glint,-.006,.007,.046,.006,.005,.003);
-   place(orb,g.oval,glint,.007,-.005,.046,.002,.002,.003);
-   ribbon(eye,hairLo,[[-.043,.005,.019],[-.019,.021,.028],[.018,.021,.027],[.045,.008,.019]],.005);
-   ribbon(eye,skin,[[-.041,-.005,.020],[-.011,-.017,.026],[.020,-.016,.027],[.047,-.005,.020]],.0042);
-   ribbon(head,hairLo,[[d*.025,.053,.113],[d*.059,pale?.067:.056,.112],[d*.083,.060,.094],[d*.108,.047,.075]],pale?.0065:.008);
+   place(orb,g.oval,sclera,0,0,0,.030,.011,.009);
+   place(orb,g.oval,iris,-d*.001,.001,.007,.013,.012,.004);
+   place(orb,g.oval,dark,-d*.001,.001,.010,.006,.008,.002);
+   place(orb,g.oval,glint,-.005,.004,.012,.0026,.0026,.001);
+   ribbon(orb,hairLo,[[-.032,0,0],[-.016,.011,.006],[.011,.012,.008],[.032,.001,.001]],.0022);
+   ribbon(orb,skin,[[-.032,0,0],[-.013,-.009,.006],[.015,-.009,.006],[.032,0,.001]],.0025);
+   lock(head,hairLo,[[d*.023,.036,.122],[d*.051,pale?.051:.045,.118],[d*.077,.048,.105],[d*.098,.034,.084]],pale?.006:.008,.004);
+   place(head,g.oval,skinShade,d*.011,-.058,.138,.005,.002,.003);
  }
- place(head,g.oval,skin,0,-.020,.108,.018,.048,.024).rotation.x=.20;
- place(head,g.oval,skin,0,-.049,.130,.022,.015,.017);
- for(const d of [-1,1]){
-   place(head,g.oval,skinShade,d*.017,-.057,.128,.010,.007,.011);
-   place(head,g.oval,dark,d*.014,-.059,.138,.004,.0025,.004);
- }
- const mouth=new T.Group();mouth.position.set(0,-.100,.106);head.add(mouth);
- place(mouth,g.oval,lip,0,-.004,0,.035,.012,.020);
- ribbon(mouth,dark,[[-.032,.003,.008],[-.013,.002,.020],[0,.000,.021],[.014,.002,.020],[.032,.005,.009]],.0033);
- ribbon(mouth,skinBlush,[[-.024,-.006,.012],[0,-.009,.020],[.024,-.006,.012]],.0032);
+ const mouth=new T.Group();mouth.position.set(0,-.097,.116);head.add(mouth);
+ for(const d of [-1,1])lock(mouth,lip,[[0,.003,.003],[d*.012,.005,.003],[d*.024,.003,.001],[d*.036,.005,-.005]],.005,.004);
+ place(mouth,g.oval,lip,0,-.004,.002,.029,.006,.005);
+ ribbon(mouth,dark,[[-.035,.004,-.004],[-.016,0,.005],[0,.001,.006],[.016,0,.005],[.035,.004,-.004]],.0015);
  const hairs=sculpt([[-.074,.108,.009,.094,-.046],[-.015,.145,.096,.120,-.022],
    [.096,.153,.116,.128,-.009],[.136,.135,.121,.129,-.014],[.166,.098,.101,.104,-.024],[.184,.054,.064,.073,-.031],[.200,.001,.001,.001,-.034]],26);
  const cap=place(head,hairs,hair,0,0,0,1,1,1,true);
@@ -255,6 +262,25 @@ function avatar(parent,g,pale=false){
    ];
    strands.forEach((s,i)=>lock(head,i%3===0?hairHi:hair,s,i===0?.080:.058,.035));
  }
+ // Individually tapered strands break up the hairline and silhouette.
+ for(const d of [-1,1])for(let i=0;i<6;i++){
+   const k=i/5;
+   lock(head,i%3?hair:hairHi,[[d*.021,.168,.075-k*.08],[d*.102,.159-k*.019,.107-k*.12],
+     [d*(.134+.018*k),.093,.079-.128*k],[d*(.132+.017*k),.032-k*.096,.042-.134*k]],.012+.006*k,.008);
+ }
+ for(let i=0;i<8;i++){
+   const k=i/7, d=pale&&i%2?1:-1;
+   lock(head,i%3===0?hairHi:hair,[[pale?0:.09,.158,.085-k*.012],
+     [d*.032,.173-k*.036,.118+k*.016],[d*(.079+k*.021),.145-k*.052,.134-k*.024],
+     [d*(.099+.034*k),.086-.082*k,.12-.059*k]],.009,.006);
+ }
+ // Embroidered collar and clasp.
+ for(const d of [-1,1]){
+   ribbon(rig,gold,[[d*.106,1.304,.063],[d*.081,1.254,.119],[d*.047,1.195,.148],[d*.007,1.162,.154]],.003);
+   ribbon(rig,trim,[[d*.066,1.307,.073],[d*.05,1.267,.101],[0,1.243,.126]],.009);
+ }
+ place(rig,g.ruby,gold,0,1.224,.139,.025,.038,.012);
+ place(rig,g.ruby,iris,0,1.225,.148,.016,.026,.008);
  const legs=[],arms=[];
  for(const d of [-1,1]){
    const leg=new T.Group();rig.add(leg);leg.position.set(d*.093,.799,0);legs.push(leg);
@@ -291,9 +317,32 @@ function spirit(parent,g,id,tex){
  const family=({braseiro:'pyrax',marujo:'aquaryn',ramal:'sylvor',centelha:'voltari',sussurro:'nocthyr'})[picked]||picked;
  const aquatic=family==='aquaryn',leaves=family==='sylvor',cat=family==='pyrax',storm=family==='voltari',voidborn=family==='nocthyr';
  const bodyScale=aquatic?[.31,.33,.57]:leaves?[.43,.44,.49]:cat?[.243,.293,.51]:storm?[.24,.31,.46]:[.30,.33,.43];
- place(rig,g.oval,face,0,.63,0,...bodyScale,true);
- place(rig,g.oval,belly,0,.57,.17,bodyScale[0]*.91,.27,.39);
- place(rig,g.oval,face,0,.81,.28,cat?.223:.26,cat?.31:.34,.247,true);
+ // Cross-sections run from rump to throat. Rotation makes the local front the underside.
+ const flank=[[-.54,.02,.02,.02],[-.45,.73,.60,.71],[-.32,1,.92,.93],
+   [-.16,.85,.77,.94],[.03,.86,.89,.98],[.21,1,1,1],[.34,.88,.92,.89],
+   [.43,.56,.52,.62],[.47,.05,.06,.05]];
+ const loft=[flank[0]];
+ for(let i=1;i<flank.length;i++)for(let j=1;j<=6;j++)
+   loft.push(flank[i].map((v,k)=>lerp(flank[i-1][k],v,j/6)));
+ const torso=sculpt(loft,24);
+ const surface=torso.attributes.position,coatColors=[];
+ for(let i=0;i<surface.count;i++){
+   const underside=surface.getZ(i),along=surface.getY(i),side=surface.getX(i);
+   const stripe=Math.cos(along*37+Math.abs(side)*4);
+   const c=new T.Color(p[0]).lerp(new T.Color(p[2]),(cat?.67:.30)*smooth(stripe,.13,.95)*(1-smooth(underside,-.5,.4)));
+   c.lerp(new T.Color(p[1]),smooth(underside,.28,.69));coatColors.push(c.r,c.g,c.b);
+ }
+ torso.setAttribute('color',new T.Float32BufferAttribute(coatColors,3));
+ const coat=face.clone();coat.vertexColors=true;coat.color.set(0xffffff);
+ place(rig,torso,coat,0,.63,0,bodyScale[0],1,bodyScale[1],true).rotation.x=Math.PI/2;
+ place(rig,g.oval,face,0,.81,.28,cat?.215:.245,.31,.234,true).rotation.x=.32;
+ for(const d of [-1,1]){
+   for(let j=0;j<3;j++){
+     const x=.08+j*.047;
+     lock(rig,j===2?face:belly,[[d*x,.84,.456-j*.034],[d*(x+.021),.71,.507-j*.04],
+       [d*(x+.035),.56,.482-j*.046],[d*(x+.045),.47+j*.032,.437-j*.035]],.055,.031);
+   }
+ }
  const head=new T.Group();head.position.set(0,.92,.35);rig.add(head);
  place(head,g.oval,face,0,.075,.13,cat?.236:.258,cat?.208:.239,.251,true);
  if(!cat){
@@ -320,8 +369,8 @@ function spirit(parent,g,id,tex){
    place(e,g.oval,hide,0,0,.003,cat?.074:.094,cat?.042:.069,.067);
    const orb=new T.Group();e.add(orb);eyes.push(orb);
    place(orb,g.oval,ember,0,.001,.052,cat?.054:.059,cat?.030:.054,.026);
-   place(orb,g.oval,pupil,0,.001,.073,cat?.010:.024,cat?.025:.042,.015);
-   place(orb,g.oval,glint,-.011,.010,.082,.0075,.007,.004);
+   place(orb,g.oval,pupil,0,.001,.073,cat?.018:.029,cat?.025:.042,.015);
+   place(orb,g.oval,glint,-.011,.010,.087,.009,.008,.004);
    if(cat){
      ribbon(e,copper,[[-.067,.005,.028],[-.021,.034,.051],[.021,.036,.053],[.068,.011,.036]],.011);
      place(head,g.oval,cream,d*.122,-.031,.277,.083,.073,.097).rotation.z=d*.29;
@@ -338,7 +387,10 @@ function spirit(parent,g,id,tex){
      let a=place(head,g.cone,bony,d*.165,.253,.11,.069,aquatic?.287:.254,.091,true);
      a.rotation.z=-d*.44;a.rotation.x=-.30;
    }
-   if(aquatic){const o=place(head,g.ruby,ember,d*.27,.039,.127,.17,.088,.155);o.rotation.z=d*.37;}
+   if(aquatic)for(let j=0;j<3;j++){
+     lock(head,j===1?ember:belly,[[d*.184,.079-j*.054,.175],[d*.28,.143-j*.079,.093],
+       [d*.349,.185-j*.099,-.033],[d*(.378-j*.023),.21-j*.12,-.133]],.055,.022);
+   }
    if(leaves){
      const n=place(head,g.cone,hide,d*.20,.33,.023,.058,.49,.063,true); n.rotation.z=-d*.52;
      let o=place(head,g.ruby,ember,d*.31,.40,.009,.093,.13,.033);o.rotation.z=-d*.71;
@@ -367,10 +419,20 @@ function spirit(parent,g,id,tex){
  }
  const legs=[];
  for(const d of [-1,1])for(const f of [-1,1]){
-   const a=new T.Group();a.position.set(d*(leaves?.24:.197),.572,.272*f);rig.add(a);legs.push({a,d,f});
-   place(a,g.oval,face,d*.037,-.13,-f*.017,.12,.231,.13,true);
-   place(a,g.oval,hide,d*.042,-.35,.025,.089,.148,.085,true);
-   place(a,g.oval,belly,d*.044,-.472,.073,.119,.084,.14,true);
+   const a=new T.Group();a.position.set(d*(leaves?.24:cat?.156:.186),.572,.272*f);rig.add(a);legs.push({a,d,f});
+   const rear=f<0;
+   const limb=sculpt([[-.474,.062,.073,.065,.044],[-.37,.061,.061,.059,rear?-.065:.008],
+     [-.29,.078,.073,.084,rear?-.076:.018],[-.19,.095,.102,.107,rear?.019:-.012],
+     [-.072,rear?.144:.113,.14,.133,.003],[.045,.121,.121,.122],[.135,.098,.101,.115],[.197,.05,.057,.062],[.22,.006,.01,.012]],14);
+   const shades=[];
+   for(let k=0;k<limb.attributes.position.count;k++){
+     const c=new T.Color(p[2]).lerp(new T.Color(p[0]),smooth(limb.attributes.position.getY(k),-.34,-.16));
+     shades.push(c.r,c.g,c.b);
+   }
+   limb.setAttribute('color',new T.Float32BufferAttribute(shades,3));
+   place(a,limb,coat,d*.013,0,0,1,1,1,true).rotation.z=d*.075;
+   place(a,g.oval,belly,d*.05,-.478,.065,.096,.073,.115,true);
+   for(let j=-1;j<=1;j++)place(a,g.oval,belly,d*.05+j*.054,-.51,.144-Math.abs(j)*.017,.043,.045,.059);
  }
  group.scale.setScalar(leaves?1.13:aquatic?1.06:1);
  return {group,rig,head,tail,legs,fins,eyes,glow:ember};
@@ -395,9 +457,15 @@ function animateAvatar(a,t,speed,jump=0){
 }
 function animateSpirit(o,t,motion){
  o.rig.position.y=.019*Math.sin(t*2.6)+Math.abs(Math.sin(t*7.7))*motion*.058;
+ o.head.rotation.y=.063*Math.sin(t*.91);
+ o.rig.scale.y=1+.016*Math.sin(t*2.6);
  o.head.rotation.x=Math.sin(t*1.6)*.045-motion*.12;
  o.tail.rotation.y=Math.sin(t*3.1)*(.18+motion*.17);
- for(const {a,d,f} of o.legs)a.rotation.x=Math.sin(t*8.9+d*f*Math.PI*.50)*motion*.42;
+ for(const {a,d,f} of o.legs){
+   const gait=t*8.9+d*f*Math.PI*.50+(f<0?.39:0);
+   a.rotation.x=Math.sin(gait)*motion*.42;
+   a.position.y=.572+Math.max(0,Math.cos(gait))*motion*.074;
+ }
  for(const {wing,d} of o.fins)wing.rotation.z=Math.sin(t*3.6)*d*.126-motion*d*.1;
  o.glow.emissiveIntensity=.65+Math.sin(t*3.5)*.084;
  const b=(t+2.3)%5.2;for(const e of o.eyes)e.scale.y=b>4.97?Math.max(.10,Math.abs(b-5.08)*9.1):1;
