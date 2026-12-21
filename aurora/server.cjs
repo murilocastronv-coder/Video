@@ -194,6 +194,10 @@ function create(pool){
   if(++rate.requests>4000||(!(typeof d.token==='string'&&active.has(createHash('sha256').update(d.token).digest('hex')))&&++rate.joins>50)){res.writeHead(429);return res.end()}
   res.end(JSON.stringify(await play(d)))
  }
- return {handle,play}
+ return {handle,play,online(t=Date.now()/1000){
+  let total=0
+  for(const {p} of active.values())if(p.last<=t&&t-p.last<=30)total++
+  return total
+ }}
 }
 module.exports={create,world,tick,guest,wild}
