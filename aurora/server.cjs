@@ -4,8 +4,10 @@ const fs=require('node:fs')
 const story=require('./progression.cjs')
 const events=require('./events.cjs')
 const village=require('./village.cjs')
+const shop=require('./shop.cjs')
 const live=require('./live-events.cjs')
 const world={
+ shop:shop.catalog,
  campaign:require('./campaign.cjs'),
  houses:[[-10,-8],[10,-9],[-13,4],[12,6],[-6,-18],[7,-19]],
  names:'Lumiri Florim Brasejo Musgote Pluvia Frísio Faísca Miral Vesper Dracora'.split(' '),
@@ -25,7 +27,7 @@ function guest(t){
   welcome:village.welcome(t),owned:[0],active:0,wins:0,catches:0,battle:null,auto:false,mission:false,respawn:sites.map(()=>0),
   last:t,hit:0,roll:0,shield:0,cast:0,chat:0,msg:'Mira • Encontre os Eternais perto da vila.',seq:1}
 }
-function tick(p,d,t,positions,chat){
+function tick(p,d,t,positions,chat,paid=[]){
  const elapsed=Math.max(0,t-p.last),dt=Math.min(.4,elapsed)
  p.last=t
  const mins=Math.min(1440,Math.floor(elapsed/60))
@@ -36,7 +38,12 @@ function tick(p,d,t,positions,chat){
  }
  story.init(p)
  let a=d.action
- if(a==='cosmetic')return village.cosmetic(p,d.value,note)
+ if(a==='shop')return shop.action(p,d.value,note,paid)
+ if(a==='cosmetic'){
+  village.cosmetic(p,d.value,note)
+  if(p.welcome?.equipped&&p.shop)p.shop.equipped=null
+  return
+ }
  if(a==='story')return story.action(p,d,t,positions,note,reward)
  const objective=story.current(p)
  if(objective?.kind==='visit'&&!p.story.done&&!p.battle&&Math.hypot(p.x-objective.target[0],p.z-objective.target[1])<1.45)story.complete(p,note)
@@ -113,7 +120,7 @@ function tick(p,d,t,positions,chat){
  }
 }
 const assets=new Map(['style.css','client.js','scene.js','guardian.js','index.html','br.js','convites.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
-function create(pool){
+function create(pool,premium){
  const promo=require('./br.cjs')
  let br
  try{
@@ -143,8 +150,10 @@ function create(pool){
    }
    const t=Date.now()/1000,positions=wild(t),p=structuredClone(session.p)
    const liveStatus=session.liveEvent?.status
+   let paid=[]
+   if(premium)try{paid=await premium.owned(id)}catch{}
    const suppress=(liveStatus==='duel'||liveStatus==='invading')&&['attack','magic','capture','dodge','auto'].includes(d.action)
-   tick(p,suppress?{...d,action:undefined}:d,t,positions,chat)
+   tick(p,suppress?{...d,action:undefined}:d,t,positions,chat,paid)
    const liveEvent=arena.step({id,p,d,t,award:(xp,gold,crystals)=>{reward(p,xp,gold);p.crystals+=crystals;},note:msg=>note(p,msg)})
    if(br&&(!session.checked||t-session.checked>=30||p.wins>session.p.wins)){
     try{br.credit(id,p,session.fresh===true,d);session.checked=t}catch{console.warn('Falha BR no crédito')}
@@ -153,11 +162,11 @@ function create(pool){
     await pool.query('INSERT INTO aurora_guardians(id,state) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET state=excluded.state',[id,JSON.stringify(p)])
     session.saved=t;session.fresh=false
    }
-   session.p=p;session.liveEvent=liveEvent;active.set(id,session)
+   session.p=p;session.paid=paid;session.liveEvent=liveEvent;active.set(id,session)
    const peers=[]
-   for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z,badge:village.profile(q.p,t).equipped})
+   for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z,badge:shop.profile(q.p,q.paid).equipped})
    const event=events.current(t)
-   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),event:{...event,...events.progress(p,event)}}
+   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),shop:{...shop.profile(p,paid),checkout:premium?.ready()===true},event:{...event,...events.progress(p,event)}}
   }finally{busy.delete(id)}
  }
  async function handle(req,res,path){

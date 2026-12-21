@@ -67,7 +67,7 @@ function map(d){
 function text(id,v){let a=$('#'+id);if(a.textContent!==String(v))a.textContent=v}
 function paint(d,action){
  let p=d.me,b=p.battle
- text('name',(d.welcome?.vip?'VIP · ':d.welcome?.equipped?'✦ ':p.story.ending!=null?'♛ ':'')+p.name);text('level','Nv. '+p.level)
+ text('name',(d.welcome?.vip?'VIP · ':d.shop?.equipped?'✦ ':p.story.ending!=null?'♛ ':'')+p.name);text('level','Nv. '+p.level)
  text('wallet','● '+p.gold+'　◇ '+p.crystals)
  text('buddy',world.names[p.active]+(p.level>=3?' ✦':'')+' · '+Math.ceil(p.hp)+' PV')
  for(let [id,val] of Object.entries({life:p.hp,power:p.energy,xp:100*p.xp/(40*p.level)}))$('#'+id).style.width=Math.min(100,val)+'%'
@@ -99,6 +99,7 @@ function paint(d,action){
  map(d);state=d;update(d);narrative(p,action)
  if(mode==='events'&&dialog.open){paintEvent(d.event,d.time);paintLive(d.liveEvent)}
  if(mode==='village'&&dialog.open)paintVillage(d)
+ if(mode==='shop'&&dialog.open)paintShop(d)
 }
 function open(id,title,html){
  mode=id;keys.clear();text('title',title);$('#panel').innerHTML=html;dialog.showModal()
@@ -199,17 +200,88 @@ function narrative(p,action){
  }else if(previousStory&&version!==previousStory&&s.done&&!dialog.open)showStory()
  previousStory=version
 }
+const shopRows=new Map()
+let shopPending=null,checkoutBusy=false
+const initialShopUrl=new URL(location.href)
+const checkoutSession=initialShopUrl.searchParams.get('stripe_session')
+let openShopOnSync=!!checkoutSession||initialShopUrl.searchParams.get('loja')==='1'
+async function stripeShop(confirm=false){
+ if(checkoutBusy)return
+ checkoutBusy=true;paintShop(state)
+ text('shop-stripe-status',confirm?'Confirmando pagamento…':'Abrindo checkout seguro…')
+ try{
+  const path=confirm?'/aurora/checkout/confirmar':'/aurora/checkout'
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...(confirm?{session:checkoutSession}:{})}),signal:AbortSignal.timeout(16000)})
+  const result=await response.json()
+  if(!response.ok)throw Error(result.error||'Checkout indisponível.')
+  if(confirm){
+   text('shop-stripe-status','Pagamento confirmado. Suas duas auras estão disponíveis para equipar.')
+   const u=new URL(location.href);u.searchParams.delete('stripe_session');history.replaceState(null,'',u.pathname+u.search+u.hash)
+   $('#shop-confirm').hidden=true
+  }else if(new URL(result.url).origin==='https://checkout.stripe.com'){ location.assign(result.url);return }
+  else throw Error('Checkout indisponível.')
+ }catch(err){
+  if(mode==='shop'&&dialog.open)text('shop-stripe-status',confirm?(err.message||'Pagamento não confirmado.')+' Se você já pagou, não pague novamente.':err.message||'Checkout indisponível.')
+ }finally{checkoutBusy=false;if(mode==='shop'&&dialog.open)paintShop(state)}
+}
+function paintShop(d){
+ text('shop-balance','Ouro '+d.me.gold+' · Pontos '+(d.welcome?.points??0)+' · Cristais '+d.me.crystals)
+ if(shopPending&&d.shop?.lastOrder?.id===shopPending.id){
+  text('shop-receipt',d.shop.lastOrder.message);shopPending=null
+ }else if(shopPending&&Date.now()-shopPending.time>10000){
+  text('shop-receipt','Confira seu saldo e inventário antes de tentar novamente.');shopPending=null
+ }
+ for(const [id,{button,item}] of shopRows){
+  const balance=item.currency==='gold'?d.me.gold:(d.welcome?.points??0)
+  const owned=d.shop?.items.includes(id)
+  const equipped=d.shop?.equipped===id
+  button.textContent=owned?(equipped?'Remover':'Equipar'):'Comprar · '+item.price+' '+(item.currency==='gold'?'ouro':'pontos')
+  button.disabled=!!shopPending||(!owned&&balance<item.price)
+  if(item.currency==='stripe'&&!owned){button.textContent='Incluído no pacote';button.disabled=true}
+ }
+ const premiumButton=$('#shop-stripe')
+ if(premiumButton){
+  const hasPremium=d.shop?.items.includes('moonRing')
+  premiumButton.disabled=checkoutBusy||!d.shop?.checkout||hasPremium
+  premiumButton.textContent=hasPremium?'Pacote adquirido':d.shop?.checkout?'Comprar pela Stripe · R$ 30,00':'Stripe indisponível'
+ }
+}
+function openShop(){
+ if(!state)return
+ if(dialog.open)dialog.close()
+ open('shop','Loja da Vila','<p id="shop-balance"></p><p class="shop-note">Use ouro e pontos nos itens do jogo. O pacote opcional abaixo custa dinheiro real.</p><div id="shop-items" class="shop-items"></div><p id="shop-receipt" role="status" aria-live="polite"></p><section class="shop-premium"><h3>Pacote de Auras · R$ 30,00</h3><p>Aura Lunar + Aura Brasa. Compra única, sem assinatura nem vantagem em combate.</p><p>O pacote fica vinculado ao guardião deste navegador. Não limpe os dados do site nem troque de navegador para acessar os itens. Guarde o recibo da Stripe.</p><button id="shop-stripe" type="button">Comprar pela Stripe · R$ 30,00</button> <button id="shop-confirm" type="button" hidden>Verificar pagamento</button><p id="shop-stripe-status" role="status"></p></section>')
+ shopRows.clear()
+ btn('shop-stripe',()=>stripeShop());btn('shop-confirm',()=>stripeShop(true));$('#shop-confirm').hidden=!checkoutSession||!new URL(location.href).searchParams.has('stripe_session')
+ for(const [title,kind] of [['Cristais de vínculo','supply'],['Visuais do guardião','cosmetic']]){
+  const h=document.createElement('h3');h.textContent=title;$('#shop-items').append(h)
+  for(const [id,item] of Object.entries(world.shop??{})){
+   if(item.type!==kind)continue
+   const card=document.createElement('article'),title=document.createElement('strong'),details=document.createElement('p'),button=document.createElement('button')
+   title.textContent=item.name;details.textContent=item.detail;button.type='button'
+   button.onclick=()=>{
+    if(shopPending||queue.length>=5)return
+    const order=crypto.randomUUID(),owned=state.shop?.items.includes(id)
+    shopPending={id:order,time:Date.now()}
+    send('shop',{id,order,op:owned?'equip':'buy'})
+    text('shop-receipt','Confirmando no servidor…');paintShop(state)
+   }
+   card.append(title,details,button);$('#shop-items').append(card);shopRows.set(id,{button,item})
+  }
+ }
+ paintShop(state)
+}
+btn('shop',openShop)
 btn('bag',()=>{
  if(!state)return
  let p=state.me
- open('bag','Equipe e mochila','<p>'+(p.mission?'Primeiro vínculo concluído':'Primeiro vínculo · '+Math.min(3,p.wins)+'/3 vitórias, '+Math.min(1,p.catches)+'/1 captura')+'</p><p>'+p.xp+' / '+p.level*40+' XP · '+Math.floor(p.energy)+' de energia<br>'+(p.level>=3?'Forma astral ativa · +4 de ataque':'Evolução astral no nível 3')+'</p><div id="list"></div><p>'+p.gold+' ouro · '+p.crystals+' cristais de vínculo</p><button id="buy">Comprar 3 cristais · 10 ouro</button> <button id="home">Voltar à vila e curar</button>')
+ open('bag','Equipe e mochila','<p>'+(p.mission?'Primeiro vínculo concluído':'Primeiro vínculo · '+Math.min(3,p.wins)+'/3 vitórias, '+Math.min(1,p.catches)+'/1 captura')+'</p><p>'+p.xp+' / '+p.level*40+' XP · '+Math.floor(p.energy)+' de energia<br>'+(p.level>=3?'Forma astral ativa · +4 de ataque':'Evolução astral no nível 3')+'</p><div id="list"></div><p>'+p.gold+' ouro · '+p.crystals+' cristais de vínculo</p><button id="open-shop">Abrir loja</button> <button id="home">Voltar à vila e curar</button>')
  world.names.forEach((name,i)=>{
   let el=document.createElement('button')
   el.disabled=!p.owned.includes(i);el.textContent=(p.active===i?'✦ ':'')+name+' · '+world.elements[i]
   el.style.color=colors[i];el.onclick=()=>{send('pick',i);dialog.close()};$('#list').append(el)
  })
- $('#buy').disabled=p.gold<10
- for(let a of ['buy','home'])btn(a,()=>{send(a);dialog.close()})
+ btn('open-shop',openShop)
+ btn('home',()=>{send('home');dialog.close()})
 })
 const climateName={clear:'☀ Céu limpo',mist:'≋ Neblina',rain:'☂ Chuva',golden:'◒ Fim de tarde',night:'☾ Noite'}
 const liveNames={pvp:'Arena PvP',race:'Corrida da Vila',invasion:'Invasão das Marés'}
@@ -320,6 +392,7 @@ async function sync(){
   let d=await res.json()
   if(token!==d.token)localStorage.auroraToken=token=d.token
   paint(d,cmd?.action)
+  if(openShopOnSync){openShopOnSync=false;openShop();if(checkoutSession)stripeShop(true)}
  }catch(e){console.error(e);if(mode==='story'&&dialog.open)showStory();text('status','Reconectando…');wait=1500}
  setTimeout(sync,document.hidden?2500:wait)
 }

@@ -1,10 +1,11 @@
 const http=require('node:http');
 const darkness=require('./darkness/server.cjs');
 const auth=require('./auth');
-const aurora=require('./aurora/server.cjs').create(auth.pool);
+const auroraCheckout=require('./aurora/checkout.cjs').create({pool:auth.pool,origin:(process.env.CHECKOUT_ORIGIN||'https://muriloarts.art').replace(/\/$/,'')});
+const aurora=require('./aurora/server.cjs').create(auth.pool,auroraCheckout);
 const auroraAdmin=require('./aurora/admin.cjs');
 const rewardsPlatform=require('./studio_rewards_platform/mount.cjs');
-const loja=require('./loja');
+const loja=require('./loja');loja.auroraStripe(auroraCheckout.event);
 const admin=require('./admin');
 const rpg=require('./rpg');
 const jogo=require('./jogo');admin.jogo(jogo);
@@ -182,6 +183,7 @@ const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js
 const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(activityPage(visitorNotice(b,req),req))}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';const vary=res.getHeader('Vary');res.setHeader('Vary',vary?vary+', Accept-Encoding':'Accept-Encoding');if(!m)return res.end(b);if(/\bprivate\b/i.test(String(res.getHeader('Cache-Control')||''))){res.setHeader('Content-Encoding',m);return res.end(m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:5}}):zl.gzipSync(b));}let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
 const handleAuroraAdmin=auroraAdmin.create({pool:auth.pool,isAdmin:admin.dono,online:aurora.online});
 http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);
+if(path==='/aurora/checkout' || path==='/aurora/checkout/confirmar')return auroraCheckout.handle(req,res,path);
 if(auroraAdmin.paths.has(path))return handleAuroraAdmin(req,res,path);
 if(rewardsPlatform.matches(path)&&!(useEternalHome()&&Object.values(eternalHome.homes).includes(path))){url.pathname=path;return rewardsPlatform.handle(req,res,url,verif);}
 // Keep operational, account and legal endpoints outside the public game navigation.

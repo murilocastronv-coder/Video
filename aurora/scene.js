@@ -289,7 +289,9 @@ export function start(world){
   }
   for(let [id,o] of others)if(!peers.some(v=>v.id===id)){o.label.remove();scene.remove(o);others.delete(id)}
   let {x,z}=player.position,aim=new T.Vector3(x,1,z)
-  personalAura.visible=data.welcome?.equipped==='aurora'
+  const equipped=data.shop?.equipped??data.welcome?.equipped
+  personalAura.visible=['aurora','tideRing','sunRing','moonRing','emberRing'].includes(equipped)
+  personalAura.material.color.setHex(equipped==='tideRing'?0x67d9ff:equipped==='sunRing'?0xffd26b:equipped==='moonRing'?0xb78dff:equipped==='emberRing'?0xff6a49:0xaaeecc)
   if(personalAura.visible){personalAura.position.set(x,.055,z);personalAura.material.opacity=.56+.2*Math.sin(t*2.7)}
   let cast=Math.min(1,Math.max(0,(now-p.cast)*2)),jump=Math.sin(cast*Math.PI)
   let buddy=ally[p.active]

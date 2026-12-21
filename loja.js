@@ -25,6 +25,7 @@ const key=()=>(process.env.STRIPE_SECRET_KEY||'').trim();
 const tipo=()=>/^(sk|rk)_live_/.test(key())?'real':/^(sk|rk)_test_/.test(key())?'teste':key()?'invalida':'ausente';
 const aberta=()=>tipo()==='real'&&process.env.STRIPE_LIVE_READY==='true';
 const motivo=()=>aberta()?'aberta':tipo()==='real'?'pausada':'chave-'+tipo();
+let auroraEvent=async()=>{};
 const webhookOk=()=>/^whsec_/.test((process.env.STRIPE_WEBHOOK_SECRET||'').trim());
 console.log('Loja:',motivo(),'| webhook:',webhookOk()?'ok':'faltando ou inválido');
 const origin=(process.env.CHECKOUT_ORIGIN||'https://muriloarts.art').replace(/\/$/,'');
@@ -103,7 +104,7 @@ async function handle(req,res,url){const path=url.pathname,json=(st,o)=>{if(res.
  if(path==='/api/stripe/webhook'&&req.method==='POST'){const sec=(process.env.STRIPE_WEBHOOK_SECRET||'').trim();if(!webhookOk()){res.writeHead(503);return res.end('not configured')}
   const raw=await corpo(req,262144),f=String(req.headers['stripe-signature']||'').split(','),t=f.find(v=>v.startsWith('t='))?.slice(2),sg=f.filter(v=>v.startsWith('v1=')).map(v=>v.slice(3));if(!t||!/^\d+$/.test(t)||Math.abs(Date.now()/1000-Number(t))>300){res.writeHead(400);return res.end('invalid timestamp')}
   const exp=createHmac('sha256',sec).update(t+'.').update(raw).digest();if(!sg.some(v=>/^[a-f0-9]{64}$/i.test(v)&&timingSafeEqual(Buffer.from(v,'hex'),exp))){res.writeHead(400);return res.end('invalid signature')}
-  const ev=JSON.parse(raw.toString('utf8'));if(ev.livemode!==true){res.writeHead(400);return res.end('live only')}if(ev.type==='checkout.session.completed'||ev.type==='checkout.session.async_payment_succeeded')await grava(ev.data?.object);if(ev.type==='charge.refunded'){cache.clear();const pi=ev.data?.object?.payment_intent;if(pi&&pool&&ev.data.object.refunded){await schema();await pool.query("UPDATE sol_orders SET status='reembolsado' WHERE payment=$1",[pi])}}return json(200,{received:true})}
+  const ev=JSON.parse(raw.toString('utf8'));if(ev.livemode!==true){res.writeHead(400);return res.end('live only')}await auroraEvent(ev);if(ev.type==='checkout.session.completed'||ev.type==='checkout.session.async_payment_succeeded')await grava(ev.data?.object);if(ev.type==='charge.refunded'){cache.clear();const pi=ev.data?.object?.payment_intent;if(pi&&pool&&ev.data.object.refunded){await schema();await pool.query("UPDATE sol_orders SET status='reembolsado' WHERE payment=$1",[pi])}}return json(200,{received:true})}
  return say(res,405,'Método inválido','Volte ao site para continuar.')
 }catch(e){if(e.status===413){res.writeHead(413);return res.end()}console.error('Loja:',e.message);return say(res,503,'Pagamento indisponível','Não foi possível concluir esta operação agora. Se você já pagou, não pague de novo: guarde o link desta página e tente abrir em alguns minutos.')}}
-module.exports={email,emailOk,handle,paths,pool,schema,sincroniza,motivo,webhookOk,ITENS,carrinho,cartasDe,itensDe};
+module.exports={auroraStripe:handler=>{auroraEvent=handler},email,emailOk,handle,paths,pool,schema,sincroniza,motivo,webhookOk,ITENS,carrinho,cartasDe,itensDe};
