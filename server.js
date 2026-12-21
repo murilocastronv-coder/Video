@@ -69,7 +69,6 @@ function seriesWatch(path,locale){
 
 const discovery=require('./studio_discovery');
 const eternalHome=require('./studio_eternal_home');
-const auroraLanding=require('./studio_aurora_landing');
 const useEternalHome=()=>process.env.ETERNAL_HOME!=='off'&&process.env.ETERNAL_PREVIEW!=='off';
 function publishedWatchEntries(){
  return [catalog[0],ep1EnEntry,...(ep2Ready()?[ep2Entry,ep2EnEntry]:[]),ep3Entry,ep4Entry];
@@ -182,16 +181,15 @@ http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost'
 // Keep operational, account and legal endpoints outside the public game navigation.
 if(path==='/darkness/three.js'||path==='/darkness/LICENSE')return darkness.handle(req,res,path)
 if(process.env.ETERNAL_PREVIEW!=='off'){
- const entry=eternalPage.byPath.has(path)||eternalHome.appEntries.has(path)||(!useEternalHome()&&homeByPath.has(path));
+ const entry=homeByPath.has(path)||eternalPage.byPath.has(path)||eternalHome.appEntries.has(path)||path==='/'
  if(entry||path.startsWith('/aurora/')){
-  if(entry||path==='/aurora/index.html')res.setHeader('X-Robots-Tag','noindex, follow');
   return aurora.handle(req,res,entry?'/aurora/index.html':path).catch(()=>{
    if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'})
    if(!res.writableEnded)res.end()
   })
  }
  if(['GET','HEAD'].includes(req.method)){
-  if(path==='/sitemap.xml'&&!useEternalHome()){
+  if(path==='/sitemap.xml'){
    res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8'})
    return res.end(req.method==='HEAD'?undefined:'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://muriloarts.art/</loc></url></urlset>')
   }
@@ -265,14 +263,15 @@ if((path==='/iphone'||path==='/murilo-arts.webmanifest')&&(req.method==='GET'||r
   icons:[192,512].map(size=>({src:'/cartas/monsters-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))}):isManifest?iphone.manifest(locale):undefined;
  return res.end(req.method==='HEAD'?undefined:isManifest?manifest:carimba(iphone.guide(locale)));
 }
-if(useEternalHome()&&homeByPath.has(path)){
+if(useEternalHome()&&(homeByPath.has(path)||eternalHome.appEntries.has(path))){
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});return res.end();}
- const locale=auroraLanding.localeOf(path);
- res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
-  'Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'"});
+ const alternate=eternalHome.appEntries.has(path), webview=/(?:^|\s)MuriloArtsAndroid\/1(?:\s|$)/.test(String(req.headers['user-agent']||''));
+ const locale=eternalHome.localeOf(path,url.searchParams.get('lang'));
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Vary':'User-Agent','X-Content-Type-Options':'nosniff',
+  ...(alternate?{'X-Robots-Tag':'noindex, follow'}:{}),'Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'"});
  if(req.method==='HEAD')return res.end();
- // The web introduction stays lightweight; Android and saved direct links still open Aurora.
- return res.end(carimba(auroraLanding.render({base,locale,verification:verif})));
+ // Deliberately omit the catalog's notification/promotional widgets on the game-only landing.
+ return res.end(carimba(eternalHome.render({base,locale,app:alternate||webview,verification:verif})));
 }
 if(path==='/android'||explorePaths.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}

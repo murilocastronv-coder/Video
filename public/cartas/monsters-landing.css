@@ -3,26 +3,3 @@
 @media(max-width:365px){.emh-hero h1{font-size:38px}.emh-brand{font-size:11px}.emh-button{padding-inline:13px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
 .emh-play-icon{margin-right:8px;flex:none}
-
-[data-aurora-landing]{--accent:#d9eda3;--bg:#111a16;--panel:#192920;background:radial-gradient(ellipse at 75% 4%,#284b47 0,transparent 35%),radial-gradient(ellipse at 18% 42%,#233629 0,transparent 39%),var(--bg)}
-[data-aurora-landing] .emh-hero{gap:clamp(22px,4vw,70px)}
-[data-aurora-landing] h1{font-size:clamp(39px,5.85vw,86px)}
-[data-aurora-landing] .emh-visual img{object-fit:cover;aspect-ratio:8/5}
-[data-aurora-landing] .emh-visual figcaption{width:100%;background:linear-gradient(90deg,#0e1811e8,#0e181100 80%)}
-.emh-road-link{padding:10px 0;color:var(--accent);font-weight:750}
-.emh-season{color:#e8c99a;font-weight:840;letter-spacing:.18em;font-size:12px;margin:0 0 13px}
-.emh-game-lang{font-size:12px;color:#c0cbc0;margin-top:12px}
-[data-aurora-landing] .emh-button{gap:9px}
-[data-aurora-landing] .emh-stats span{font-size:clamp(9px,1.15vw,12px);font-weight:770;letter-spacing:.045em}
-#roadmap h2{margin-top:7px;margin-bottom:8px}
-.emh-section-lead{color:var(--muted);max-width:62ch}
-.emh-timeline{padding:0;margin:20px 0 0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.emh-timeline li{padding:clamp(14px,2.1vw,25px);border:1px solid var(--rule);border-radius:11px;display:grid;grid-template-columns:33px minmax(0,1fr);gap:10px;align-items:start;background:#172820}
-.emh-timeline li[data-step="0"]{border-color:#bde08b78;background:#263a27}.emh-timeline li[data-step="2"] .emh-index{color:#b6c4c0}
-.emh-step{width:32px;height:32px;display:grid;place-items:center;border:1px solid #8eaa7958;border-radius:50%;font-size:12px;font-weight:820;color:var(--accent)}
-.emh-timeline h3{margin:6px 0 5px;font-weight:800;line-height:1.2}
-.emh-timeline article>p:last-child,.emh-questions details>p{color:var(--muted);font-size:14px}
-.emh-questions{display:grid;gap:8px;max-width:860px}.emh-questions details{border:1px solid var(--rule);border-radius:9px;padding:0 14px;background:#192720}
-.emh-questions summary{font-weight:740;cursor:pointer;padding:13px 0}.emh-questions details[open] p{padding:0 0 14px 0}
-@media(max-width:900px){.emh-timeline{grid-template-columns:1fr}}
-@media(max-width:410px){.emh-lang-label{display:none}.emh-nav{gap:10px}}
