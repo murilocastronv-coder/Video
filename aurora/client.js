@@ -85,6 +85,7 @@ function paint(d,action){
   if(log.textContent!==str){log.textContent=str;log.scrollTop=log.scrollHeight}
  }
  map(d);state=d;update(d);narrative(p,action)
+ if(mode==='events'&&dialog.open)paintEvent(d.event,d.time)
 }
 function open(id,title,html){
  mode=id;keys.clear();text('title',title);$('#panel').innerHTML=html;dialog.showModal()
@@ -196,6 +197,21 @@ btn('bag',()=>{
  })
  $('#buy').disabled=p.gold<10
  for(let a of ['buy','home'])btn(a,()=>{send(a);dialog.close()})
+})
+const eventNames={guardians:'Guardiões da Vila',bonds:'Festival dos Vínculos',patrol:'Patrulha das Marés'}
+function paintEvent(e,t){
+ if(!e)return
+ const remaining=Math.max(0,Math.ceil((e.ends-t)/3600))
+ text('event-name',eventNames[e.id]||'Desafio da semana')
+ text('event-goal',(e.type==='capture'?'Capture ':'Vença ')+e.goal+(e.type==='capture'?' criaturas':' batalhas')+' nesta semana.')
+ text('event-progress',e.done?'Concluído · prêmio recebido':e.count+' / '+e.goal+' concluídos')
+ text('event-award',e.gold+' ouro · '+e.xp+' XP · '+e.crystals+' cristais')
+ text('event-time','Troca em '+Math.floor(remaining/24)+' d '+(remaining%24)+' h · segunda-feira, 00h UTC')
+}
+btn('events',()=>{
+ if(!state?.event)return
+ open('events','Eventos da Vila','<h3 id="event-name"></h3><p id="event-goal"></p><p><strong id="event-progress"></strong></p><p id="event-award"></p><p id="event-time"></p><p>O prêmio virtual é creditado automaticamente ao alcançar a meta.</p><a href="/#eventos">Ver calendário no site</a>')
+ paintEvent(state.event,state.time)
 })
 btn('chat',()=>{
  open('chat','Chat da vila','<p id="log"></p><form class="row"><input placeholder="Mensagem" maxlength="100" required><button>Enviar</button></form>')

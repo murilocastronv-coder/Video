@@ -70,6 +70,7 @@ function seriesWatch(path,locale){
 
 const discovery=require('./studio_discovery');
 const eternalHome=require('./studio_eternal_home');
+const auroraLanding=require('./studio_aurora_landing');
 const useEternalHome=()=>process.env.ETERNAL_HOME!=='off'&&process.env.ETERNAL_PREVIEW!=='off';
 function publishedWatchEntries(){
  return [catalog[0],ep1EnEntry,...(ep2Ready()?[ep2Entry,ep2EnEntry]:[]),ep3Entry,ep4Entry];
@@ -179,11 +180,12 @@ const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js
 /* textos saem comprimidos: o jogo chega cerca de três vezes menor no celular */
 const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(activityPage(visitorNotice(b,req),req))}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';const vary=res.getHeader('Vary');res.setHeader('Vary',vary?vary+', Accept-Encoding':'Accept-Encoding');if(!m)return res.end(b);if(/\bprivate\b/i.test(String(res.getHeader('Cache-Control')||''))){res.setHeader('Content-Encoding',m);return res.end(m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:5}}):zl.gzipSync(b));}let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
 http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);
-if(rewardsPlatform.matches(path)){url.pathname=path;return rewardsPlatform.handle(req,res,url,verif);}
+if(rewardsPlatform.matches(path)&&!(useEternalHome()&&Object.values(eternalHome.homes).includes(path))){url.pathname=path;return rewardsPlatform.handle(req,res,url,verif);}
 // Keep operational, account and legal endpoints outside the public game navigation.
 if(path==='/darkness/three.js'||path==='/darkness/LICENSE')return darkness.handle(req,res,path)
 if(process.env.ETERNAL_PREVIEW!=='off'){
- const entry=homeByPath.has(path)||eternalPage.byPath.has(path)||eternalHome.appEntries.has(path)||path==='/'
+ const entry=eternalPage.byPath.has(path)||eternalHome.appEntries.has(path);
+ if(entry||path==='/aurora/index.html')res.setHeader('X-Robots-Tag','noindex, follow');
  if(entry||path.startsWith('/aurora/')){
   return aurora.handle(req,res,entry?'/aurora/index.html':path).catch(()=>{
    if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'})
@@ -191,7 +193,7 @@ if(process.env.ETERNAL_PREVIEW!=='off'){
   })
  }
  if(['GET','HEAD'].includes(req.method)){
-  if(path==='/sitemap.xml'){
+  if(path==='/sitemap.xml'&&!useEternalHome()){
    res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8'})
    return res.end(req.method==='HEAD'?undefined:'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://muriloarts.art/</loc></url></urlset>')
   }
@@ -273,7 +275,7 @@ if(useEternalHome()&&(homeByPath.has(path)||eternalHome.appEntries.has(path))){
   ...(alternate?{'X-Robots-Tag':'noindex, follow'}:{}),'Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'"});
  if(req.method==='HEAD')return res.end();
  // Deliberately omit the catalog's notification/promotional widgets on the game-only landing.
- return res.end(carimba(eternalHome.render({base,locale,app:alternate||webview,verification:verif})));
+ return res.end(carimba(auroraLanding.render({base,locale,verification:verif})));
 }
 if(path==='/android'||explorePaths.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}

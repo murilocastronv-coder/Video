@@ -2,6 +2,7 @@
 const {randomBytes,createHash}=require('node:crypto')
 const fs=require('node:fs')
 const story=require('./progression.cjs')
+const events=require('./events.cjs')
 const world={
  campaign:require('./campaign.cjs'),
  houses:[[-10,-8],[10,-9],[-13,4],[12,6],[-6,-18],[7,-19]],
@@ -97,6 +98,8 @@ function tick(p,d,t,positions,chat){
    note(p,world.names[i]+(caught?' • Vínculo criado!':' • Vitória! +1 cristal')+' +'+(25+i*3)+' XP')
    if(!p.mission&&p.wins>=3&&p.catches){p.mission=true;reward(p,60,100);note(p,'Missão concluída • +100 ouro e +60 XP')}
    story.victory(p,b,caught,note)
+   const prize=events.record(p,t,caught?'capture':'win',reward)
+   if(prize)note(p,'Evento concluído · +'+prize.gold+' ouro, +'+prize.xp+' XP e +'+prize.crystals+' cristais')
    return
   }
  }
@@ -136,7 +139,8 @@ function create(pool){
    session.p=p;active.set(id,session)
    const peers=[]
    for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z})
-   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat}
+   const event=events.current(t)
+   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat,event:{...event,...events.progress(p,event)}}
   }finally{busy.delete(id)}
  }
  async function handle(req,res,path){
@@ -148,6 +152,10 @@ function create(pool){
   }
   res.setHeader('Content-Type','application/json')
   if(path==='/aurora/world')return res.end(publicWorld)
+  if(path==='/aurora/events'&&['GET','HEAD'].includes(req.method)){
+   res.setHeader('Cache-Control','public, max-age=30')
+   return res.end(req.method==='HEAD'?undefined:JSON.stringify(events.current(Date.now()/1000)))
+  }
   if(path!=='/aurora/sync'||req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(404);return res.end()}
   let input=''
   for await(const part of req){input+=part;if(input.length>2048){res.writeHead(413);return res.end()}}
