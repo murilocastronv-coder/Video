@@ -14,10 +14,10 @@ export function createBattleScene(geo,makeActor,idle,texture){
  scene.background=new T.Color(0x152634);scene.fog=new T.FogExp2(0x253d4a,.074);
  scene.add(new T.HemisphereLight(0xe4f6ff,0x596573,2.52));
  const key=new T.DirectionalLight(0xffe0b9,2.85);key.position.set(-4,7,5);scene.add(key);
- const rim=new T.DirectionalLight(0x91caff,2.48);rim.position.set(1,4,-6);scene.add(rim);
+ const rim=new T.DirectionalLight(0x739aff,3.8);rim.position.set(1,4,-6);scene.add(rim);
  const flare=new T.PointLight(0xffffff,0,6,2);scene.add(flare);
- const floorMat=standard(0x505c5f,{map:texture,bumpMap:texture,bumpScale:.09});
- const stoneMat=standard(0x364958),goldMat=standard(0xa0824d,{metalness:.39}),
+ const floorMat=standard(0x31416a,{map:texture,bumpMap:texture,bumpScale:.09});
+ const stoneMat=standard(0x253355),goldMat=standard(0xe9aa58,{metalness:.39}),
   disk=new T.CylinderGeometry(5.5,5.75,.65,48),ground=new T.PlaneGeometry(90,90),
   pillar=new T.CylinderGeometry(.76,.87,1,6),ring=new T.TorusGeometry(1,.018,5,44),
   particleGeo=new T.IcosahedronGeometry(1,0),slashGeo=new T.TorusGeometry(1,.075,6,28,Math.PI*.83),
@@ -33,12 +33,36 @@ export function createBattleScene(geo,makeActor,idle,texture){
   const a=i*.91,r=9+(i%4)*2.1,h=2.2+(i*17%11)*.53;
   const rock=add(scene,geo.boulder,stoneMat,Math.cos(a)*r,-.15,Math.sin(a)*r);rock.scale.set(2+(i%4),h,1.8+i%3);rock.rotation.y=i;
  }
- for(const x of [-6.4,-3.9,.05,4.8,7.2]){
+ for(const x of [-6.4,-3.9,4.8,7.2]){
   const h=2.6+Math.abs(x)%2.3,z=-6.1-Math.abs(x)*.28;
   const col=add(scene,pillar,stoneMat,x,h*.5-.6,z);col.scale.set(.54,h,.54);
   add(scene,geo.box,goldMat,x,h-.55,z).scale.set(.85,.13,.86);
-  const a=add(scene,geo.ruby,glow(0x7dc7dc,.33),x,h-.10,z);a.scale.set(.16,.29,.16);a.rotation.y=x;
+  const a=add(scene,geo.ruby,glow(0x66eaff,.94),x,h-.10,z);a.scale.set(.16,.29,.16);a.rotation.y=x;
  }
+ // Aether gate. Single additive layer for the halo, no postprocessing pass.
+ const halo=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 p;void main(){float r=length(p);
+   float glow=pow(max(0.,1.-r),2.)+.5*exp(-abs(r-.41)*14.);
+   gl_FragColor=vec4(mix(vec3(.48,.16,1.),vec3(.09,.8,1.),smoothstep(-.4,.4,p.y)),glow*.78);}`
+ });
+ const gate=new T.Group();scene.add(gate);gate.position.set(0,1.85,-5.7);gate.scale.setScalar(.87);
+ add(gate,new T.PlaneGeometry(10,10),halo);
+ const runes=glow(0x70efff,.81),sunlight=glow(0xffc870,.88);
+ for(const radius of [1.71,2.04]){
+   const band=add(gate,ring,runes);band.scale.set(radius,radius,.9);
+ }
+ for(let j=0;j<16;j++){
+   const a=j*Math.PI/8;
+   const glyph=add(gate,geo.ruby,j%4?runes:sunlight,1.88*Math.sin(a),1.88*Math.cos(a),.02);
+   glyph.scale.set(j%4?.04:.10,j%4?.097:.26,.06);glyph.rotation.z=-a;
+ }
+ const sparks=new T.BufferGeometry(),dots=[];
+ for(let i=1;i<=180;i++)dots.push(Math.sin(i*84)*8,(i*.377)%5,-2-(i%10)*.36);
+ sparks.setAttribute('position',new T.Float32BufferAttribute(dots,3));
+ const dust=new T.Points(sparks,new T.PointsMaterial({color:0xbafaff,size:.034,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending}));
+ scene.add(dust);
  // Soft-footed contact shadows remain available on low graphics settings.
  const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;
  const ctx=shadowCanvas.getContext('2d'),sh=ctx.createRadialGradient(32,32,1,32,32,32);
@@ -73,7 +97,7 @@ export function createBattleScene(geo,makeActor,idle,texture){
  }
  function begin(player,enemy,zone){
   end();ready=true;region=zone?.id??0;defeated=-1;
-  scene.background.set(zone?.fog??0x253d4a).lerp(colors.set(0x142434),.76);
+  scene.background.set(zone?.fog??0x253d4a).lerp(colors.set(0x16133b),.94);
   scene.fog.color.copy(scene.background);
   actors=[makeActor(actorRoot,player),makeActor(actorRoot,enemy)];
   for(let i=0;i<2;i++){const a=actors[i];a.group.position.copy(homes[i]);a.group.rotation.y=Math.atan2(direction.x,direction.z)+(i?Math.PI:0);}
@@ -105,6 +129,8 @@ export function createBattleScene(geo,makeActor,idle,texture){
  }
  function tick(stamp,t,aspect,reduced,quality){
   if(!ready)return;
+  gate.rotation.z=reduced?0:t*.093;
+  dust.visible=quality>0;dust.position.y=reduced?0:Math.sin(t*.64)*.23;
   for(let i=0;i<2;i++)pose(actors[i],i,t,reduced);
   hideFx();
   let punch=0,tracking=0;

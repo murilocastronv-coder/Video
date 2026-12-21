@@ -7,18 +7,18 @@ export const MAP=Object.freeze({
  sussurro:{x:10,z:-33,starter:'nocthyr'},
 });
 const starterPalette={
- pyrax:[0xb44a2b,0xe29d64,0x542a24,0xffa65e],
- aquaryn:[0x336f88,0x94c2b9,0x274b53,0x6aedea],
+ pyrax:[0xec5321,0xe29d64,0x542a24,0xffa65e],
+ aquaryn:[0x188fac,0x94c2b9,0x274b53,0x6aedea],
  sylvor:[0x698070,0xb7b386,0x344c3a,0xb9ed78],
  voltari:[0x8881bd,0xced4ec,0x434a7d,0xffe58c],
  nocthyr:[0x63517d,0xb88eab,0x353048,0xcda5ff],
  braseiro:[0x7f3e34,0xd18d67,0x442d36,0xff8549],
- marujo:[0x526fa0,0x9fc8d0,0x35475d,0x94d8ff],
+ marujo:[0x3179ce,0x9fc8d0,0x35475d,0x94d8ff],
  ramal:[0x7c714c,0xd0b077,0x4c3f31,0xc7ea7e],
  centelha:[0x70619c,0xe3bc8c,0x4b3b58,0xffca78],
  sussurro:[0x53476c,0x957ba9,0x2d233e,0xeca5e9],
 };
-const palette={grassA:0x5c8062,grassB:0x3e644d,grassC:0x7d9777,trail:0xbba27c,stones:0x777e81,soft:0xd9c8a9};
+const palette={grassA:0x66af68,grassB:0x26806a,grassC:0xacc951,trail:0xefbd81,stones:0x777e81,soft:0xd9c8a9};
 const rand=s=>()=>{s=(Math.imul(s,1664525)+1013904223)|0;return(s>>>0)/4294967296};
 const clamp=T.MathUtils.clamp;
 const lerp=T.MathUtils.lerp;
@@ -45,7 +45,7 @@ function makeTexture(seed,type) {
  const cx=c.getContext('2d'),r=rand(seed),data=cx.createImageData(s,s);
  for(let y=0;y<s;y++)for(let x=0;x<s;x++){
    const i=(y*s+x)*4;
-   const val=clamp(178+(r()-.5)*53+22*Math.sin(x*(type==='wood'?.38:.12)+Math.sin(y*.19)*1.6)+Math.cos(y*.15+x*.067)*19,62,244);
+   const val=clamp(218+(r()-.5)*13+(type==="wood"?12:4)*Math.sin(x*(type==='wood'?.38:.12)+Math.sin(y*.19)*1.6)+Math.cos(y*.15+x*.067)*4,62,244);
    data.data[i]=data.data[i+1]=data.data[i+2]=val;data.data[i+3]=255;
  }
  cx.putImageData(data,0,0);
@@ -282,7 +282,7 @@ function avatar(parent,g,pale=false){
 function spirit(parent,g,id,tex){
  const picked=String(id).toLowerCase();
  const p=starterPalette[picked]||starterPalette.pyrax;
- const face=material(p[0],{map:tex,bumpMap:tex,bumpScale:.013,roughness:.72});
+ const face=material(p[0],{map:tex,bumpMap:tex,bumpScale:.013,roughness:.54});
  const belly=material(p[1],{map:tex});
  const hide=material(p[2],{map:tex});
  const ember=material(p[3],{emissive:p[3],emissiveIntensity:.75,roughness:.34});
@@ -462,7 +462,29 @@ function nature(world,g,mats){
    const h=2.2+r()*4.6;
    trees.push({x,z,y:altitude(x,z),h,a:r()*6.283,n:r()});
  }
- const green=new T.Color(0x507b5a),light=new T.Color(0x7d9d65);
+ const green=new T.Color(0x186964),light=new T.Color(0x7cbe68);
+ // Meadows follow the path edges without changing navigation.
+ const flowers=[],rng=rand(176);
+ for(let j=0;j<90;j++){
+   const x=(j%2?1:-1)*(2.1+rng()*1.7),z=rng()*28-15;
+   if(road(x,z)<1.85||riverDistance(x,z)<3)continue;
+   for(let k=0;k<6;k++){
+     const u=x+rng()*.66-.33,v=z+rng()*.72-.36;
+     flowers.push([u,altitude(u,v),v,.09+rng()*.21,j%3]);
+   }
+ }
+ const petals=[0xff739b,0xffcb38,0xfff4dc].map(c=>new T.Color(c));
+ inst(world,g.trunk,mats.leaves,flowers.length,(d,i)=>{
+   const [x,y,z,h]=flowers[i];d.position.set(x,y+h/2,z);d.scale.set(.018,h,.018);return green;
+ });
+ inst(world,g.boulder,mats.leaves,flowers.length,(d,i)=>{
+   const [x,y,z,h,c]=flowers[i];d.position.set(x,y+h,z);d.scale.set(.072,.048,.075);return petals[c];
+ });
+ inst(world,g.boulder,mats.leaves,85,(d,i)=>{
+   const x=rng()*2.9-1.45,z=rng()*22-9;
+   d.position.set(x,altitude(x,z)+.003,z);d.rotation.y=rng()*6;
+   d.scale.set(.09+rng()*.25,.026,.13+rng()*.11);return new T.Color(i%3?0xffdda2:0xc49162);
+ });
  const bark=inst(world,g.trunk,mats.wood,trees.length,(d,i)=>{
    const a=trees[i];d.position.set(a.x,a.y+a.h*.31,a.z);d.rotation.z=(a.n-.49)*.095;d.scale.set(a.h*.061,a.h*.71,a.h*.064);
  },true);
@@ -514,7 +536,18 @@ function village(world,g,m){
      place(u,g.box,m.wood,d*w*.5,1.34,-l*.50,.105,1.89,.105);
      place(u,g.box,m.wood,0,2.27,d*l*.5,w,.11,.14);
    }
-   const roof=place(u,g.roof,m.roof,0,2.39,0,w+ .38,1.21,l+.39,true);
+   // Timber gables and garden windows on the street-facing side.
+   for(const side of [-1,1]){
+     const sx=side*(w*.5+.03);
+     place(u,g.box,m.wood,sx,1.43,0,.09,1.15,1.21);
+     place(u,g.box,m.windows,sx+side*.06,1.43,0,.04,.94,.98);
+     place(u,g.box,m.wood,sx+side*.10,1.43,0,.05,.97,.07);
+     place(u,g.box,m.wood,sx+side*.10,1.46,0,.05,.07,1);
+     place(u,g.box,m.wood,sx+side*.11,.89,0,.31,.18,1.34);
+     for(const z of [-.42,0,.42])place(u,g.boulder,m.planter,sx+side*.19,1.03,z,.144,.16,.28);
+     place(u,g.box,m.wood,side*w*.24,2.60,l*.5+.03,w*.56,.094,.1).rotation.z=-side*Math.atan(1.38/w);
+   }
+   const roof=place(u,g.roof,x>0?m.slate:m.roof,0,2.39,0,w+ .38,1.21,l+.39,true);
    const ridge=place(u,g.box,m.wood,0,3.02,0,.14,.12,l+.55);ridge.rotation.z=.01;
    place(u,g.box,m.wood,0,.90,l*.503,.70,1.43,.094,true);
    place(u,g.box,m.gold,.23,.90,l*.557,.082,.086,.051);
@@ -562,7 +595,7 @@ function village(world,g,m){
  * stone, water, sky, attraction [x,z], height amplitude, trail wiggle.
  */
 const REGION_PROFILES=Object.freeze([
- ['vale','vila','conifer','rio',0x5c8062,0xa0ae78,0x69716b,0x3e8f91,0x94afa4,[0,3],1.0,1.0],
+ ['vale','vila','conifer','rio',0x66af68,0xa0ae78,0x69716b,0x3e8f91,0x92c9dc,[0,3],1.0,1.0],
  ['rio','ponte','junco','serpente',0x76926a,0xd4c19b,0x737667,0x449caa,0xa2c7ae,[15,2],1.0,-1.0],
  ['bosque','guarita','carvalho','lagos',0x455b3d,0xc0ad66,0x4c5b4b,0x466459,0x8caa7c,[-12,-11],1.6,2.1],
  ['campo','torres','capim','seco',0xa09548,0xe4c178,0x817344,0x779461,0xe0c08e,[11,-10],1.3,-1.3],
@@ -828,7 +861,7 @@ function regionLandscape(world,g,mats,r){
 }
 
 function atmosphere(world,g){
- const u={light:{value:.15},sun:{value:vec(-.70,.47,-.38)},night:{value:0},t:{value:0},tint:{value:new T.Color(0x94afa4)},shift:{value:0}};
+ const u={light:{value:.15},sun:{value:vec(-.70,.47,-.38)},night:{value:0},t:{value:0},tint:{value:new T.Color(0x92c9dc)},shift:{value:0}};
  const mat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:u,
  vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec3 v;uniform vec3 sun;uniform float light,night,t,shift;uniform vec3 tint;
@@ -898,7 +931,8 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
    wood:material(0x70543a,{map:woodtex,bumpMap:woodtex,bumpScale:.046}),
    stone:material(0x8c9288,{map:skin,bumpMap:skin,bumpScale:.051}),
    plaster:material(0xdac6a0,{map:skin,bumpMap:skin,bumpScale:.024}),
-   roof:material(0xa34b38,{map:woodtex,bumpMap:woodtex,bumpScale:.033}),
+   slate:material(0x296389,{map:woodtex}),planter:material(0x409256),
+   roof:material(0xc74a35,{map:woodtex,bumpMap:woodtex,bumpScale:.033}),
    leaves:material(0xffffff,{roughness:.93}),grass:material(0xffffff,{side:T.DoubleSide}),
    gold:material(0xc89b54,{roughness:.49}),
    windows:material(0xffb874,{roughness:.35,emissive:0xff9a53,emissiveIntensity:.42}),
@@ -959,13 +993,13 @@ export function mount(canvas,{onChange=()=>{},onNear=()=>{},onError=()=>{}}={}){
  const input={x:0,z:0,run:false};
  let near, pace=0,fps=30,quality='medium',level=1,request=0,dead=false,lost=false,visible=true,isDirty=true;
  let w=0,h=0,last=0,shadowNext=0,nextMove=0;
- let portrait=false,portraitTarget='auto',portraitBlend=0;let angle=0,pitch=.54,distance=7.6,angleSmooth=angle,pitchSmooth=pitch,distanceSmooth=distance;
+ let portrait=false,portraitTarget='auto',portraitBlend=0;let angle=0,pitch=.34,distance=6.45,angleSmooth=angle,pitchSmooth=pitch,distanceSmooth=distance;
  const pLook=new T.Vector3(),pCamera=new T.Vector3(),sceneLook=new T.Vector3();
  let battleId=null,arena;
  const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
  const portraitLight=new T.PointLight(0xffdfca,0,7,2);scene.add(portraitLight);
  const follow=new T.Vector3(P.x,1.47,P.z),start=performance.now();
- const tintDay=new T.Color(0x94afa4),tintNight=new T.Color(0x232e48),warm=new T.Color(0xfbc58f),white=new T.Color(0xffeed9),blue=new T.Color(0x849bca);
+ const tintDay=new T.Color(0x92c9dc),tintNight=new T.Color(0x232e48),warm=new T.Color(0xfbc58f),white=new T.Color(0xffeed9),blue=new T.Color(0x849bca);
  const disposeGroup=(group)=>{
    const materials=new Set();
    group.traverse(o=>{if(o.isSprite){o.material.map?.dispose();materials.add(o.material);}
