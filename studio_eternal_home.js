@@ -9,13 +9,13 @@ const cover='/cartas/eternal-cover.webp';
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy={
  pt:{
-  desc:'Explore 30 mapas em Eternal Monsters Online, o RPG 3D gratuito do Murilo Arts. Escolha um companheiro, capture criaturas e batalhe por turnos no navegador.',
+  desc:'Explore a Vila Aurora com Lumiri em Eternal Monsters Online, o RPG 3D da Murilo Arts. Capture criaturas e lute no navegador.',
   badge:'RPG 3D · PRÉVIA JOGÁVEL', tagline:'Seu primeiro vínculo começa aqui.',
-  pitch:'O Coração de Aether se partiu. Comece no Vale das Origens, escolha sua primeira criatura e descubra o que existe além da ponte.',
-  play:'Jogar grátis',discover:'Conhecer o jogo',android:'Baixar no Android',lang:'Idioma',skip:'Ir para o conteúdo',stats:['mapas na campanha','criaturas iniciais','modos de combate'],
-  expedition:'A aventura',features:[['01 · EXPLORAÇÃO','Atravesse 30 mapas','Siga a campanha solo do Vale das Origens até o epílogo. Novas regiões abrem conforme você cumpre os objetivos.'],['02 · CAPTURA','Monte sua equipe','Escolha um inicial e use Núcleos de Vínculo para capturar criaturas que encontrar pelo caminho.'],['03 · COMBATE','Jogue no seu ritmo','Escolha seus golpes por turno ou ative o modo automático enquanto o jogo estiver aberto.']],
-  starters:'Escolha seu companheiro', types:['Fogo','Água','Natureza','Eletricidade','Sombra'], final:'Pronto para o primeiro vínculo?',
-  note:'Prévia solo. O progresso fica neste navegador ou no app em que você joga. Não há multiplayer público nem sincronização entre aparelhos nesta versão.',
+  pitch:'Acompanhe Lumiri pelas trilhas da Vila Aurora. Encontre outros guardiões, capture criaturas e treine sua equipe.',
+  play:'Jogar grátis',discover:'Conhecer o jogo',android:'Baixar no Android',lang:'Idioma',skip:'Ir para o conteúdo',stats:['mapas clássicos','iniciais clássicos','modos de combate'],
+  expedition:'A aventura',features:[['01 · EXPLORAÇÃO','Atravesse 30 mapas','Abra a campanha clássica nas configurações de Vila Aurora para explorar o Vale das Origens e os outros mapas.'],['02 · CAPTURA','Monte sua equipe','Enfraqueça criaturas da vila e use cristais de vínculo para capturá-las.'],['03 · COMBATE','Jogue no seu ritmo','Escolha seus golpes em tempo real ou ative o modo automático enquanto o jogo estiver aberto.']],
+  starters:'Iniciais da campanha clássica', types:['Fogo','Água','Natureza','Eletricidade','Sombra'], final:'Pronto para o primeiro vínculo?',
+  note:'Vila Aurora usa uma conta de convidado vinculada a este navegador. A campanha clássica tem progresso separado.',
   privacy:'Privacidade', support:'Conta e exclusão de dados', artwork:'Cena do jogo: o treinador e Aquaryn no Vale das Origens.'
  },
  en:{
