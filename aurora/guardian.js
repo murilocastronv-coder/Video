@@ -125,7 +125,8 @@ function avatar(parent,g,pale=false){
    for(let j=0;j<7;j++)sections.push(a.map((v,k)=>lerp(v,b[k]||0,j/7)));
  }
  sections.push(outline.at(-1));
- const faceShape=sculpt(sections,80),pos=faceShape.attributes.position,tones=[];
+ const radial=globalThis.matchMedia?.('(pointer:coarse)').matches?48:64
+ const faceShape=sculpt(sections,radial),pos=faceShape.attributes.position,tones=[];
  for(let i=0;i<pos.count;i++){
    const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i);
    const spot=(u,v,w,h)=>Math.exp(-(((x-u)/w)**2+((y-v)/h)**2))*smooth(z,.01,.075);
@@ -140,8 +141,8 @@ function avatar(parent,g,pale=false){
  // Average both normals where the UV columns meet after sculpting the nose.
  const normals=faceShape.attributes.normal
  for(let row=0;row<sections.length;row++){
-   const j=row*81,n=vec().fromBufferAttribute(normals,j).add(vec().fromBufferAttribute(normals,j+80)).normalize()
-   for(const k of [j,j+80])normals.setXYZ(k,n.x,n.y,n.z)
+   const j=row*(radial+1),n=vec().fromBufferAttribute(normals,j).add(vec().fromBufferAttribute(normals,j+radial)).normalize()
+   for(const k of [j,j+radial])normals.setXYZ(k,n.x,n.y,n.z)
  }
  const complexion=skin.clone();complexion.vertexColors=true;
  place(head,faceShape,complexion,0,0,0,1,1,1,true);
@@ -274,10 +275,10 @@ export function makeHero(parent){
  const moving=[cloth,...a.head.children.filter(o=>o.userData.strand).map(o=>o.geometry.attributes.position)]
  const rest=moving.map(p=>p.array.slice())
  let last=-1
- host.walk=(t,speed)=>{
+ host.walk=(t,speed,frameTarget=60)=>{
   animateAvatar(a,t,speed)
   a.cloak.rotation.x=-.14-speed*.62
-  if(t-last<.03)return
+  if(t-last<(frameTarget<=48?.066:.040))return
   last=t
   const breeze=Math.sin(t*2.7)*.55+.45*Math.sin(t*4.2)
   moving.forEach((v,j)=>{

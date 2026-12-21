@@ -1,4 +1,4 @@
-import {start,update,colors,yaw,scale,quality} from './scene.js'
+import {start,update,colors,yaw,scale,quality,defaultQuality} from './scene.js'
 const $=q=>document.querySelector(q),btn=(id,fn)=>$('#'+id).onclick=fn
 const world=await (await fetch('/aurora/world')).json()
 start(world)
@@ -201,12 +201,12 @@ btn('chat',()=>{
  open('chat','Chat da vila','<p id="log"></p><form class="row"><input placeholder="Mensagem" maxlength="100" required><button>Enviar</button></form>')
  $('form').onsubmit=e=>{e.preventDefault();send('chat',$('input').value);$('input').value=''}
 })
-const q=Number(localStorage.emQ??1);quality(q)
+const q=Number(localStorage.emQ??defaultQuality);quality(q)
 btn('prefs',()=>{
- open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option>Baixa</option><option>Média</option><option>Alta</option><option>Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Conta de convidado vinculada a este navegador. Até 24 h de coleta offline.</p><p>WASD · Mover<br>Espaço · Atacar<br>Q · Magia　 E · Vínculo<br>Shift · Esquiva　 F · AUTO</p><a style="color:#ffdb91" href="/privacidade">Privacidade</a>')
+ open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option>Baixa</option><option>Média</option><option>Alta</option><option>Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Conta de convidado vinculada a este navegador. Até 24 h de coleta offline.</p><p>WASD · Mover<br>Espaço · Atacar<br>Q · Magia　 E · Vínculo<br>Shift · Esquiva　 F · AUTO</p><a style="color:#ffdb91" href="/">Voltar à página inicial</a> · <a style="color:#ffdb91" href="/privacidade">Privacidade</a>')
  $('input').value=state?.me.name||''
  $('form').onsubmit=e=>{e.preventDefault();send('name',$('input').value);dialog.close()}
- $('select').selectedIndex=Number(localStorage.emQ??1)
+ $('select').selectedIndex=Number(localStorage.emQ??defaultQuality)
  $('select').onchange=e=>quality(localStorage.emQ=e.target.selectedIndex)
  $('#vol').value=volume;$('#vol').oninput=e=>{volume=+e.target.value;localStorage.emAudio=volume;sound()}
 })
