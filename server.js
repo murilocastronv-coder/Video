@@ -67,6 +67,8 @@ function seriesWatch(path,locale){
 }
 
 const discovery=require('./studio_discovery');
+const eternalHome=require('./studio_eternal_home');
+const useEternalHome=()=>process.env.ETERNAL_HOME!=='off'&&process.env.ETERNAL_PREVIEW!=='off';
 function publishedWatchEntries(){
  return [catalog[0],ep1EnEntry,...(ep2Ready()?[ep2Entry,ep2EnEntry]:[]),ep3Entry,ep4Entry];
 }
@@ -234,7 +236,20 @@ if((path==='/iphone'||path==='/murilo-arts.webmanifest')&&(req.method==='GET'||r
  const iphone=require('./studio_iphone'),locale=iphone.localeOf(url.searchParams.get('lang'));
  const isManifest=path!=='/iphone';
  res.writeHead(200,{'Content-Type':isManifest?'application/manifest+json; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});
- return res.end(req.method==='HEAD'?undefined:isManifest?iphone.manifest(locale):carimba(iphone.guide(locale)));
+ const manifest=isManifest&&useEternalHome()?JSON.stringify({...JSON.parse(iphone.manifest(locale)),
+  name:'Eternal Monsters Online',short_name:'Eternal Monsters',theme_color:'#101812',background_color:'#101812',
+  icons:[192,512].map(size=>({src:'/cartas/monsters-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))}):isManifest?iphone.manifest(locale):undefined;
+ return res.end(req.method==='HEAD'?undefined:isManifest?manifest:carimba(iphone.guide(locale)));
+}
+if(useEternalHome()&&(homeByPath.has(path)||eternalHome.appEntries.has(path))){
+ if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});return res.end();}
+ const alternate=eternalHome.appEntries.has(path), webview=/(?:^|\s)MuriloArtsAndroid\/1(?:\s|$)/.test(String(req.headers['user-agent']||''));
+ const locale=eternalHome.localeOf(path,url.searchParams.get('lang'));
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Vary':'User-Agent','X-Content-Type-Options':'nosniff',
+  ...(alternate?{'X-Robots-Tag':'noindex, follow'}:{}),'Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'"});
+ if(req.method==='HEAD')return res.end();
+ // Deliberately omit the catalog's notification/promotional widgets on the game-only landing.
+ return res.end(carimba(eternalHome.render({base,locale,app:alternate||webview,verification:verif})));
 }
 if(path==='/android'||explorePaths.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
@@ -462,4 +477,4 @@ if((path==='/privacidade'||path==='/en/privacy')&&(req.method==='GET'||req.metho
  res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
  return req.method==='HEAD'?res.end():aperta(renderPrivacy(path==='/en/privacy'),req,res);
 }
-if(loja.paths.test(path))return loja.handle(req,res,url);if(admin.paths.test(path))return admin.handle(req,res,url);if(rpg.paths.test(path))return rpg.handle(req,res);if(jogo.paths.test(path))return jogo.handle(req,res,url);if(senha.paths.test(path))return senha.handle(req,res,path);if(vila.paths.test(path))return vila.handle(req,res,url);if(grupo.paths.test(path))return grupo.handle(req,res,url);if(pvp.paths.test(path))return pvp.handle(req,res,url);if(raid.paths.test(path))return raid.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end()});if(['/api/conta','/api/cadastro','/api/login','/api/sair','/api/favorito','/api/excluir'].includes(path))return auth(req,res,path);const route=path==='/sitemap.xml'?['application/xml; charset=utf-8',discovery.sitemap({base,groups:groupedPaths(),episodes:publishedWatchEntries()}),'no-cache']:path==='/robots.txt'?['text/plain; charset=utf-8',discovery.robots(base),'no-cache']:path==='/api/episodios'?['application/json; charset=utf-8',JSON.stringify(publishedEpisodes()),'no-cache']:routes[path];res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');if(!route){res.writeHead(404);return res.end(res.en?'Not found':'Não encontrado')}res.setHeader('Content-Type',route[0]);if(route[2])res.setHeader('Cache-Control',route[2].includes('86400')&&url.searchParams.has('v')?(/\.(js|css)$/.test(path)?(url.searchParams.get('v')===marca(path)?'public, max-age=2592000, immutable':'no-cache'):'public, max-age=604800'):route[2]);/* modelos 3D ficam gravados em gzip */if(path.endsWith('.bin')){res.setHeader('Vary','Accept-Encoding');if(/\bgzip\b/.test(req.headers['accept-encoding']||''))res.setHeader('Content-Encoding','gzip');else return res.end(require('zlib').gunzipSync(route[1]))}aperta(route[1],req,res);}).listen(process.env.PORT||3000,'0.0.0.0');
+if(loja.paths.test(path))return loja.handle(req,res,url);if(admin.paths.test(path))return admin.handle(req,res,url);if(rpg.paths.test(path))return rpg.handle(req,res);if(jogo.paths.test(path))return jogo.handle(req,res,url);if(senha.paths.test(path))return senha.handle(req,res,path);if(vila.paths.test(path))return vila.handle(req,res,url);if(grupo.paths.test(path))return grupo.handle(req,res,url);if(pvp.paths.test(path))return pvp.handle(req,res,url);if(raid.paths.test(path))return raid.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end()});if(['/api/conta','/api/cadastro','/api/login','/api/sair','/api/favorito','/api/excluir'].includes(path))return auth(req,res,path);const route=path==='/sitemap.xml'?['application/xml; charset=utf-8',discovery.sitemap({base,groups:useEternalHome()?[eternalHome.homes]:groupedPaths(),episodes:useEternalHome()?[]:publishedWatchEntries()}),'no-cache']:path==='/robots.txt'?['text/plain; charset=utf-8',discovery.robots(base),'no-cache']:path==='/api/episodios'?['application/json; charset=utf-8',JSON.stringify(publishedEpisodes()),'no-cache']:routes[path];res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');if(!route){res.writeHead(404);return res.end(res.en?'Not found':'Não encontrado')}res.setHeader('Content-Type',route[0]);if(route[2])res.setHeader('Cache-Control',route[2].includes('86400')&&url.searchParams.has('v')?(/\.(js|css)$/.test(path)?(url.searchParams.get('v')===marca(path)?'public, max-age=2592000, immutable':'no-cache'):'public, max-age=604800'):route[2]);/* modelos 3D ficam gravados em gzip */if(path.endsWith('.bin')){res.setHeader('Vary','Accept-Encoding');if(/\bgzip\b/.test(req.headers['accept-encoding']||''))res.setHeader('Content-Encoding','gzip');else return res.end(require('zlib').gunzipSync(route[1]))}aperta(route[1],req,res);}).listen(process.env.PORT||3000,'0.0.0.0');
