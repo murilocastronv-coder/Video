@@ -1,4 +1,5 @@
 import * as T from '/darkness/three.js'
+import {stepPose,legPose} from './motion.mjs'
 const clamp=T.MathUtils.clamp;
 const lerp=T.MathUtils.lerp;
 const smooth=T.MathUtils.smoothstep;
@@ -231,9 +232,10 @@ function avatar(parent,g,pale=false){
    const shin=new T.Group();shin.position.y=-.305;leg.add(shin);leg.userData.shin=shin;
    place(shin,g.oval,trousers,0,-.115,0,.075,.170,.077,true);
    place(shin,g.oval,hide,0,-.290,.011,.078,.164,.078,true);
-   place(shin,g.oval,sole,0,-.452,.064,.084,.038,.141);
-   place(shin,g.oval,hide,0,-.406,.066,.081,.063,.137,true);
-   place(shin,g.oval,trim,0,-.371,.078,.069,.023,.090);
+   const shoe=new T.Group();shoe.position.y=-.452;shin.add(shoe);leg.userData.shoe=shoe;
+   place(shoe,g.oval,sole,0,0,.064,.084,.038,.141);
+   place(shoe,g.oval,hide,0,.046,.066,.081,.063,.137,true);
+   place(shoe,g.oval,trim,0,.081,.078,.069,.023,.090);
    place(shin,g.oval,trim,0,-.229,.015,.081,.023,.078);
    const arm=new T.Group();arm.position.set(d*.203,1.219,0);rig.add(arm);arms.push(arm);arm.rotation.z=d*.16;
    place(arm,g.oval,fabric,d*.018,-.095,0,.083,.147,.088,true);
@@ -248,20 +250,27 @@ function avatar(parent,g,pale=false){
  }
  return {host,rig,legs,arms,cloak,head,eyes,detailed:true,phase:pale?2.16:.24};
 }
-function animateAvatar(a,t,speed,jump=0){
- const q=t*(speed>.55?10:7), f=speed>.035?Math.min(.66,speed*.86):0;
- a.rig.position.y=jump+.018*Math.sin(t*2.7)+(f?Math.abs(Math.sin(q))*.043:0);
- a.rig.rotation.x=jump>0?.165: f*.15;
- for(let i=0;i<2;i++){
-   const d=i===0?1:-1,k=d*Math.sin(q);
-   a.legs[i].rotation.x=jump>0?d*.24:k*f;
-   a.legs[i].userData.shin.rotation.x=jump>0?.37:Math.max(0,-k)*f*.71;
-   a.arms[i].rotation.x=jump>0?-.44:-k*f*.81;
+function animateAvatar(a,t,speed,phase){
+ const steps=[stepPose(phase,speed,0),stepPose(phase,speed,1)],blend=steps[0].strength;
+ let bob=.009*Math.sin(t*2.7)*(1-blend)+.016*blend*(1-Math.cos(phase*Math.PI*4));
+ for(const step of steps)if(step.grounded&&blend>0){
+  const maxHip=Math.sqrt(.751*.751-step.stride*step.stride)+.047;
+  bob=Math.min(bob,(maxHip-.799)*blend);
  }
- a.cloak.rotation.x=-.2-f*.7+Math.sin(q*.44)*f*.24;
+ a.rig.position.y=bob;
+ a.rig.rotation.x=blend*.065;
+ a.rig.rotation.z=Math.sin(phase*Math.PI*2)*blend*.023;
+ for(let i=0;i<2;i++){
+  const step=steps[i],leg=a.legs[i],pose=legPose(step.stride,step.lift,.799+bob);
+  leg.rotation.x=pose.hip;
+  leg.userData.shin.rotation.x=pose.knee;
+  leg.userData.shoe.rotation.x=-pose.hip-pose.knee-a.rig.rotation.x+(step.grounded?0:step.lift*.62);
+  a.arms[i].rotation.x=step.arm;
+ }
+ a.cloak.rotation.x=-.14-blend*.35;
  if(a.detailed){
    const b=(t+a.phase)%4.8, blink=b>4.55?Math.max(.09,Math.abs(b-4.663)*8.8):1;
-   a.head.rotation.x=Math.sin(t*1.41+a.phase)*.025+jump*.11;
+   a.head.rotation.x=Math.sin(t*1.41+a.phase)*.025;
    a.head.rotation.y=Math.sin(t*.89+a.phase)*.033;
    for(const e of a.eyes)e.scale.y=blink;
  }
@@ -274,10 +283,10 @@ export function makeHero(parent){
  const moving=[cloth,...a.head.children.filter(o=>o.userData.strand).map(o=>o.geometry.attributes.position)]
  const rest=moving.map(p=>p.array.slice())
  let last=-1
- host.walk=(t,speed)=>{
-  animateAvatar(a,t,speed)
-  a.cloak.rotation.x=-.14-speed*.62
-  if(t-last<.03)return
+ host.walk=(t,speed,phase)=>{
+  animateAvatar(a,t,speed,phase)
+  const movement=Math.min(1,speed/4.5)
+  if(t-last<.04)return
   last=t
   const breeze=Math.sin(t*2.7)*.55+.45*Math.sin(t*4.2)
   moving.forEach((v,j)=>{
@@ -286,10 +295,10 @@ export function makeHero(parent){
     const x=src[3*i],y=src[3*i+1],z=src[3*i+2]
     if(!j){
      const u=-y/.55,wave=Math.sin(6*u-4*t+x*7)
-     v.setXYZ(i,x+u*u*(.093*breeze+.038*wave),y+u*u*.045*(1+wave),z+u*(.038*wave-.09-speed*.06))
+     v.setXYZ(i,x+u*u*(.093*breeze+.038*wave),y+u*u*.045*(1+wave),z+u*(.038*wave-.09-movement*.06))
     }else{
      const u=Math.floor(i/7)/9, gust=Math.sin(t*5-j*.35-2*u)
-     v.setXYZ(i,x+u*u*(breeze*.026+.009*gust),y+u*u*(.015+.013*gust+.026*speed),z+u*.009*gust)
+     v.setXYZ(i,x+u*u*(breeze*.026+.009*gust),y+u*u*(.015+.013*gust+.026*movement),z+u*.009*gust)
     }
    }
    v.needsUpdate=true

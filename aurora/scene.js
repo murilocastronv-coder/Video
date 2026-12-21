@@ -1,5 +1,6 @@
 import * as T from '/darkness/three.js'
 import {makeHero} from './guardian.js'
+import {track,receive,advance,stepPose} from './motion.mjs'
 export const colors=['#45dbec','#96de48','#ff7749','#52986d','#7479f8','#a7eaff','#ffce3c','#f899d4','#9765d6','#db4665']
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.1,160)
 const r=new T.WebGLRenderer({antialias:true,canvas:document.querySelector('#view')})
@@ -136,7 +137,15 @@ function guardian(coat){
   m(arm,'orb',skin,0,-.474,0,.103,.125,.11)
   legs.push(leg);arms.push(arm)
  }
- g.walk=(t,v)=>{legs.forEach((l,i)=>{l.rotation.x=(i?1:-1)*Math.sin(t*11)*.69*v;arms[i].rotation.x=-l.rotation.x});body.position.y=.83+Math.sin(t*3)*.016+v*.046*Math.abs(Math.sin(t*11))}
+ g.walk=(t,speed,phase)=>{
+  let pace=0
+  for(let i=0;i<legs.length;i++){
+   const step=stepPose(phase,speed,i);pace=step.strength
+   legs[i].rotation.x=-2.05*step.stride
+   arms[i].rotation.x=step.arm
+  }
+  body.position.y=.83+.009*Math.sin(t*3)+.025*pace*(1-Math.cos(phase*Math.PI*4))
+ }
  return g
 }
 const pupils=new T.MeshStandardMaterial({color:0x101324,roughness:.16})
@@ -224,19 +233,33 @@ sparks.setAttribute('position',new T.Float32BufferAttribute(pts,3))
 const motes=new T.Points(sparks,new T.PointsMaterial({color:0xffefb4,size:.055,transparent:true,opacity:.87}))
 scene.add(motes)
 export let yaw=0
-let zoom=6.4,pitch=.305,drag,frame,last=0,data,lastUpdate,initialized=false
+let zoom=6.4,pitch=.305,drag,last=0,data,lastUpdate,drawCost=0
+let playerMotion=null
+const aim=new T.Vector3(),foeAim=new T.Vector3(),projection=new T.Vector3()
+const peerMotion=new Map()
 const canvas=r.domElement
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}
 canvas.onpointermove=e=>{if(drag){yaw-=(e.clientX-drag[0])*.008;pitch=Math.max(.07,Math.min(1.33,pitch+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]}}
 canvas.onpointerup=canvas.onpointercancel=()=>drag=null
 export function scale(v){zoom=Math.max(3,Math.min(15,zoom+v))}
 canvas.onwheel=e=>scale(e.deltaY*.008)
-export function update(d){data=d;lastUpdate=performance.now()}
+export function update(d){
+ const stamp=performance.now(),p=d.me
+ if(!playerMotion)playerMotion=track(p.x,p.z,stamp)
+ else receive(playerMotion,p.x,p.z,stamp,d.me.seq!==data?.me.seq&&d.me.msg?.startsWith('Vila Aurora • Vida'))
+ for(const q of d.peers){
+  const motion=peerMotion.get(q.id)
+  if(motion)receive(motion,q.x,q.z,stamp)
+  else peerMotion.set(q.id,track(q.x,q.z,stamp))
+ }
+ data=d;lastUpdate=stamp
+}
 export function start(world){
  terrain(world)
  function render(ms){
-  frame=requestAnimationFrame(render)
-  if(!data||document.hidden||ms-last<24)return
+  requestAnimationFrame(render)
+  if(!data||document.hidden||ms-last<(drawCost>20?30:16.1))return
+  const started=performance.now()
   let dt=Math.min(.1,(ms-last)/1000);last=ms
   let {me:p,time,wild,peers}=data,t=ms/1000,b=p.battle,now=time+(ms-lastUpdate)/1000
   const chapter=world.campaign.chapters[p.story.index],act=chapter?.act??5
@@ -269,26 +292,32 @@ export function start(world){
   if(mark){checkpoint.position.set(mark.x,.04,mark.z);checkpoint.material.opacity=.58+.24*Math.sin(t*5)}
   conductor.visible=!!mission?.invasion&&mission.status!=='complete'
   if(conductor.visible){conductor.position.set(mission.invasion.x,.3*Math.sin(t*2),mission.invasion.z);conductor.rotation.y=t*.7}
-  if(!initialized){player.position.set(p.x,0,p.z);player.rotation.y=.27;initialized=true}
-  function follow(g,x,z){
-   let dx=x-g.position.x,dz=z-g.position.z,v=Math.hypot(dx,dz)
-   if(v>.04)g.rotation.y=Math.atan2(dx,dz)
-   g.position.lerp(new T.Vector3(x,0,z),v>6?1:1-Math.exp(-dt*12))
-   g.walk(t,Math.min(1,v*3))
+  let facing=null
+  if(b&&wild[b.i]){
+   const [u,v]=wild[b.i]
+   facing=Math.atan2(u-playerMotion.x,v-playerMotion.z)
   }
-  follow(player,p.x,p.z)
-  for(let q of peers){
+  function follow(g,motion,facing=null){
+   advance(motion,ms,dt,facing)
+   g.position.set(motion.x,0,motion.z)
+   g.rotation.y=motion.heading
+   g.walk(t,motion.speed,motion.phase)
+  }
+  follow(player,playerMotion,facing)
+  for(const q of peers){
    if(!others.has(q.id)){
-    let o=guardian(0xce4263);o.position.set(q.x,0,q.z)
+    let o=guardian(0xce4263)
     let label=document.createElement('span');label.className='label';document.body.append(label);o.label=label;others.set(q.id,o)
    }
-   let o=others.get(q.id);follow(o,q.x,q.z)
-   let pos=o.position.clone();pos.y=2.35;pos.project(camera)
+   const o=others.get(q.id);follow(o,peerMotion.get(q.id))
+   const pos=projection.copy(o.position);pos.y=2.35;pos.project(camera)
    o.label.hidden=Math.abs(pos.z)>1;o.label.textContent=(q.badge==='tides'?'♛ ':q.badge?'✦ ':'')+q.name
    o.label.style.left=(pos.x+1)*50+'%';o.label.style.top=(1-pos.y)*50+'%'
   }
-  for(let [id,o] of others)if(!peers.some(v=>v.id===id)){o.label.remove();scene.remove(o);others.delete(id)}
-  let {x,z}=player.position,aim=new T.Vector3(x,1,z)
+  for(const [id,motion] of peerMotion)if(!peers.some(v=>v.id===id)){
+   const o=others.get(id);if(o){o.label.remove();scene.remove(o);others.delete(id)}peerMotion.delete(id)
+  }
+  const {x,z}=player.position;aim.set(x,1,z)
   const equipped=data.shop?.equipped??data.welcome?.equipped
   personalAura.visible=['aurora','tideRing','sunRing','moonRing','emberRing'].includes(equipped)
   personalAura.material.color.setHex(equipped==='tideRing'?0x67d9ff:equipped==='sunRing'?0xffd26b:equipped==='moonRing'?0xb78dff:equipped==='emberRing'?0xff6a49:0xaaeecc)
@@ -300,7 +329,7 @@ export function start(world){
   buddy.scale.setScalar(p.level>=3?1.12:.84)
   buddy.animate(t,p.level>=3)
   buddy.rotation.y=player.rotation.y
-  player.rotation.z=now<p.shield?.42:0
+  player.rotation.z+=( (now<p.shield?.42:0)-player.rotation.z)*(1-Math.exp(-dt*15))
   ring.visible=false;bolt.visible=false
   animals.forEach((o,i)=>{
    o.scale.setScalar(b?.boss&&b.i===i?1.55:1)
@@ -338,6 +367,7 @@ export function start(world){
   }
   camera.lookAt(aim)
   r.render(scene,camera)
+  drawCost+=(performance.now()-started-drawCost)*.08
  }
  requestAnimationFrame(render)
 }
