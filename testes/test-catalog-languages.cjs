@@ -30,3 +30,9 @@ assert.doesNotMatch(renderCatalog({locale:'en'}),/<h3>Os Generais de Vorak<\/h3>
 console.log('Automatic film and series filters, no EN fallback, explicit override passed');
 
 assert.match(renderCatalog({locale:"pt"}),/Streaming de séries feitas com IA/);
+
+assert.match(renderCatalog({locale:'pt',kind:'series'}),/data-permalink="\/series\/cronicas-do-sol-partido\/temporada-1\/episodio-4"/);
+for(const locale of ['en','fr','es']){
+ assert.doesNotMatch(renderCatalog({locale,kind:'series'}),/O Rei que Voltou/);
+ assert.match(renderCatalog({locale,kind:'series',workLanguage:'all'}),/O Rei que Voltou/);
+}
