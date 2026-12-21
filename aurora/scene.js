@@ -1,9 +1,21 @@
 import * as T from '/darkness/three.js'
 import {makeHero} from './guardian.js'
 import {track,receive,advance,stepPose} from './motion.mjs'
+import {renderProfile,blocked} from './performance.mjs'
 export const colors=['#45dbec','#96de48','#ff7749','#52986d','#7479f8','#a7eaff','#ffce3c','#f899d4','#9765d6','#db4665']
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.1,160)
-const r=new T.WebGLRenderer({antialias:true,canvas:document.querySelector('#view')})
+const touch=window.matchMedia('(pointer: coarse)').matches,lowPower=(navigator.hardwareConcurrency||8)<=4
+const r=new T.WebGLRenderer({antialias:!touch,canvas:document.querySelector('#view')})
+let choice='auto',profile=renderProfile(choice),pixelBoost=1
+const viewport={touch,lowPower}
+export function quality(n){choice=n;pixelBoost=1;resize()}
+function resize(){
+ profile=renderProfile(choice,{...viewport,ratio:devicePixelRatio,width:innerWidth,height:innerHeight})
+ r.setPixelRatio(profile.ratio*pixelBoost)
+ r.shadowMap.enabled=profile.shadows
+ r.shadowMap.type=T.PCFSoftShadowMap
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)
+}
 scene.background=new T.Color(0x9addff)
 scene.fog=new T.Fog(0xc3ebf2,19,64)
 const sun=new T.DirectionalLight(0xffedc4,2.1)
@@ -31,15 +43,8 @@ const rain=new T.LineSegments(rainGeometry,new T.LineBasicMaterial({color:0xafdb
 rain.frustumCulled=false;rain.visible=false;scene.add(rain)
 const rainSeeds=Array.from({length:150},(_,i)=>[((i*37)%151)/151,((i*73)%151)/151,((i*23)%151)/151])
 const light=[0xffedc4,0xffe6b9,0xc0cfff,0x92adff,0xffc583,0xffecd4]
-export function quality(n){
- r.setPixelRatio(Math.min(devicePixelRatio,[.72,1,1.35,2][n]))
- r.shadowMap.enabled=n>0
- r.shadowMap.type=T.PCFSoftShadowMap
- resize()
-}
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}
 window.addEventListener('resize',resize)
-quality(1)
+quality('auto')
 const geo={orb:new T.SphereGeometry(1,16,12),box:new T.BoxGeometry(),cone:new T.ConeGeometry(1,1,8),rock:new T.DodecahedronGeometry(),rod:new T.CylinderGeometry(1,1,1,12),gem:new T.OctahedronGeometry()}
 const materials=new Map()
 function group(p,x=0,y=0,z=0){
@@ -105,11 +110,18 @@ function terrain(world){
  }
  // Batch scenery into shared geometry draws.
  land.updateMatrixWorld(true)
- let batches={}
- land.traverse(o=>{if(o.isMesh)(batches[o.geometry.id+'-'+o.material.id]??=[]).push(o)})
- for(let a of Object.values(batches)){
-  let b=new T.InstancedMesh(a[0].geometry,a[0].material,a.length)
-  a.forEach((v,i)=>b.setMatrixAt(i,v.matrixWorld))
+ const batches=new Map(),paint=new T.MeshStandardMaterial({color:0xffffff,roughness:.8})
+ land.traverse(o=>{
+  if(!o.isMesh)return
+  const key=o.geometry.id
+  const existing=batches.get(key)
+  if(existing)existing.push(o);else batches.set(key,[o])
+ })
+ // Six shared geometries, one material; colors are stored per instance.
+ for(const a of batches.values()){
+  const b=new T.InstancedMesh(a[0].geometry,paint,a.length)
+  a.forEach((v,i)=>{b.setMatrixAt(i,v.matrixWorld);b.setColorAt(i,v.material.color)})
+  b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true;b.computeBoundingSphere()
   b.castShadow=b.receiveShadow=true;scene.add(b)
  }
  land.clear()
@@ -234,6 +246,8 @@ const motes=new T.Points(sparks,new T.PointsMaterial({color:0xffefb4,size:.055,t
 scene.add(motes)
 export let yaw=0
 let zoom=6.4,pitch=.305,drag,last=0,data,lastUpdate,drawCost=0
+let viewDx=0,viewDz=0,lastPressure=0,pressure=0,control=()=>null
+export function movementInput(get){control=get}
 let playerMotion=null
 const aim=new T.Vector3(),foeAim=new T.Vector3(),projection=new T.Vector3()
 const peerMotion=new Map()
@@ -260,7 +274,12 @@ export function start(world){
   requestAnimationFrame(render)
   if(!data||document.hidden||ms-last<(drawCost>20?30:16.1))return
   const started=performance.now()
-  let dt=Math.min(.1,(ms-last)/1000);last=ms
+  const frameTime=last?ms-last:16.7
+  let dt=Math.min(.1,frameTime/1000);last=ms
+  if(frameTime<150)pressure+=(frameTime-pressure)*.06
+  if(choice==='auto'&&ms-lastPressure>4000&&pressure>24&&pixelBoost>.73){
+   pixelBoost=Math.max(.72,pixelBoost-.09);resize();lastPressure=ms
+  }
   let {me:p,time,wild,peers}=data,t=ms/1000,b=p.battle,now=time+(ms-lastUpdate)/1000
   const chapter=world.campaign.chapters[p.story.index],act=chapter?.act??5
   const climate=data.weather?.id,look=weatherLook[climate]
@@ -270,8 +289,9 @@ export function start(world){
   sun.intensity=look?.[2]??(act===3?1.12:2.1)
   ambient.color.setHex(climate==='night'||climate==='rain'?0xbad1ff:0xfffdff)
   rain.visible=climate==='rain'
+  rainGeometry.setDrawRange(0,profile.rain*2)
   if(rain.visible){
-   for(let i=0;i<rainSeeds.length;i++){
+   for(let i=0;i<profile.rain;i++){
     const [u,v,w]=rainSeeds[i],h=8*((w+10000-t*.76)%1),k=i*6
     const x=p.x+(u-.5)*24+(.5-h*.04),z=p.z+(v-.5)*24
     rainArray[k]=x;rainArray[k+1]=h;rainArray[k+2]=z
@@ -301,15 +321,30 @@ export function start(world){
    advance(motion,ms,dt,facing)
    g.position.set(motion.x,0,motion.z)
    g.rotation.y=motion.heading
-   g.walk(t,motion.speed,motion.phase)
+   g.walk(t,motion.speed,motion.phase,profile.detail)
   }
+  const intent=!b&&!p.auto&&ms-lastUpdate<650?control():null
+  if(intent?.active)facing=Math.atan2(intent.x,intent.z)
+  const wasX=player.position.x,wasZ=player.position.z
   follow(player,playerMotion,facing)
+  // Visual-only walk lead; collision, combat and progress still use server positions.
+  const blend=1-Math.exp(-dt*17)
+  viewDx+=((intent?.active?intent.x*.52:0)-viewDx)*blend
+  viewDz+=((intent?.active?intent.z*.52:0)-viewDz)*blend
+  const vx=player.position.x+viewDx,vz=player.position.z+viewDz
+  if(!blocked(vx,vz,world.houses))player.position.set(vx,0,vz)
+  if(intent?.active&&!b&&playerMotion.speed<.5){
+   const delta=Math.min(.15,Math.hypot(player.position.x-wasX,player.position.z-wasZ))
+   player.walk(t,Math.min(5,delta/dt),playerMotion.phase+Math.hypot(viewDx,viewDz)/1.9,profile.detail)
+  }
   for(const q of peers){
    if(!others.has(q.id)){
     let o=guardian(0xce4263)
     let label=document.createElement('span');label.className='label';document.body.append(label);o.label=label;others.set(q.id,o)
    }
-   const o=others.get(q.id);follow(o,peerMotion.get(q.id))
+   const o=others.get(q.id),nearby=Math.hypot(q.x-player.position.x,q.z-player.position.z)<profile.distance
+   o.visible=nearby;if(!nearby){o.label.hidden=true;continue}
+   follow(o,peerMotion.get(q.id))
    const pos=projection.copy(o.position);pos.y=2.35;pos.project(camera)
    o.label.hidden=Math.abs(pos.z)>1;o.label.textContent=(q.badge==='tides'?'♛ ':q.badge?'✦ ':'')+q.name
    o.label.style.left=(pos.x+1)*50+'%';o.label.style.top=(1-pos.y)*50+'%'
@@ -333,8 +368,11 @@ export function start(world){
   ring.visible=false;bolt.visible=false
   animals.forEach((o,i)=>{
    o.scale.setScalar(b?.boss&&b.i===i?1.55:1)
-   o.visible=p.respawn[i]<=time
-   let [u,v]=wild[i]
+   const location=wild[i]
+   if(!location){o.visible=false;return}
+   let [u,v]=location
+   o.visible=b?.i===i||(p.respawn[i]<=time&&Math.hypot(x-u,z-v)<profile.distance)
+   if(!o.visible)return
    o.position.set(u,0,v);o.animate(t)
    o.rotation.y=Math.atan2(x-u,z-v)
    o.rotation.x=0

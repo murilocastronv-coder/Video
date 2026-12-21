@@ -1,9 +1,26 @@
-import {start,update,colors,yaw,scale,quality} from './scene.js'
+import {start,update,colors,yaw,scale,quality,movementInput} from './scene.js'
+import {delay} from './performance.mjs'
 const $=q=>document.querySelector(q),btn=(id,fn)=>$('#'+id).onclick=fn
 const world=await (await fetch('/aurora/world')).json()
 start(world)
 const keys=new Set(),queue=[],dialog=$('dialog'),radar=$('#radar').getContext('2d')
 let state,token=localStorage.auroraToken,stick=[0,0],seq=-1,timer,mode='',audio,volume=Number(localStorage.emAudio??.15)
+let syncTimer=0,syncBusy=false,syncFailed=false,radarAt=0
+function movement(){
+ if(dialog.open||document.hidden)return {x:0,z:0,active:false}
+ const x=stick[0]+keys.has('KeyD')-keys.has('KeyA'),z=stick[1]+keys.has('KeyS')-keys.has('KeyW'),n=Math.max(1,Math.hypot(x,z))
+ return {x:(x*Math.cos(yaw)+z*Math.sin(yaw))/n,z:(z*Math.cos(yaw)-x*Math.sin(yaw))/n,active:Math.hypot(x,z)>.005}
+}
+movementInput(movement)
+function wake(){
+ if(syncBusy||document.hidden)return
+ clearTimeout(syncTimer)
+ syncTimer=setTimeout(sync,0)
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){keys.clear();release()}
+ else wake()
+})
 function sound(f=500){
  if(!volume||!audio)return
  let o=audio.createOscillator(),v=audio.createGain()
@@ -19,17 +36,18 @@ function flash(msg){
 function send(action,value){
  const status=state?.liveEvent?.status
  if((status==='duel'||status==='invading')&&['attack','dodge'].includes(action))action=action==='attack'?'liveStrike':'liveGuard'
- if(queue.length<5)queue.push({action,value})
+ if(queue.length<5){queue.push({action,value});wake()}
 }
 for(let id of ['auto','attack','magic','capture','dodge'])btn(id,()=>send(id))
 btn('plus',()=>scale(-1));btn('minus',()=>scale(1))
 onkeydown=e=>{
  if(dialog.open)return
  keys.add(e.code)
+ if(!e.repeat&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code))wake()
  let action={Space:'attack',KeyQ:'magic',KeyE:'capture',ShiftLeft:'dodge',KeyF:'auto'}[e.code]
  if(action){e.preventDefault();if(!e.repeat)send(action)}
 }
-onkeyup=e=>keys.delete(e.code)
+onkeyup=e=>{if(keys.delete(e.code)&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code))wake()}
 onblur=()=>{keys.clear();release()}
 const pad=$('#stick')
 function move(e){
@@ -38,8 +56,8 @@ function move(e){
  stick=[x/size,z/size]
  $('#nub').style.transform='translate('+stick[0]*65+'%,'+stick[1]*65+'%)'
 }
-function release(){stick=[0,0];$('#nub').style.transform=''}
-pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);move(e)}
+function release(){stick=[0,0];$('#nub').style.transform='';wake()}
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);move(e);wake()}
 pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))move(e)}
 pad.onpointerup=pad.onpointercancel=release
 function map(d){
@@ -96,7 +114,8 @@ function paint(d,action){
   let log=$('#log'),str=d.chat.join('\n')||'Nenhuma mensagem na vila.'
   if(log.textContent!==str){log.textContent=str;log.scrollTop=log.scrollHeight}
  }
- map(d);state=d;update(d);narrative(p,action)
+ if(performance.now()-radarAt>=110){map(d);radarAt=performance.now()}
+ state=d;update(d);narrative(p,action)
  if(mode==='events'&&dialog.open){paintEvent(d.event,d.time);paintLive(d.liveEvent)}
  if(mode==='village'&&dialog.open)paintVillage(d)
  if(mode==='shop'&&dialog.open)paintShop(d)
@@ -372,28 +391,33 @@ btn('chat',()=>{
  open('chat','Chat da vila','<p id="log"></p><form class="row"><input placeholder="Mensagem" maxlength="100" required><button>Enviar</button></form>')
  $('form').onsubmit=e=>{e.preventDefault();send('chat',$('input').value);$('input').value=''}
 })
-const q=Number(localStorage.emQ??1);quality(q)
+const q=localStorage.emQualityV2??'auto';quality(q)
 btn('prefs',()=>{
- open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option>Baixa</option><option>Média</option><option>Alta</option><option>Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Conta de convidado vinculada a este navegador. Até 24 h de coleta offline.</p><p>WASD · Mover<br>Espaço · Atacar<br>Q · Magia　 E · Vínculo<br>Shift · Esquiva　 F · AUTO</p><a style="color:#ffdb91" href="/privacidade">Privacidade</a>')
+ open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option value="auto">Automática (recomendada)</option><option value="0">Leve</option><option value="1">Média</option><option value="2">Alta</option><option value="3">Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Conta de convidado vinculada a este navegador. Até 24 h de coleta offline.</p><p>WASD · Mover<br>Espaço · Atacar<br>Q · Magia　 E · Vínculo<br>Shift · Esquiva　 F · AUTO</p><a style="color:#ffdb91" href="/privacidade">Privacidade</a>')
  $('input').value=state?.me.name||''
  $('form').onsubmit=e=>{e.preventDefault();send('name',$('input').value);dialog.close()}
- $('select').selectedIndex=Number(localStorage.emQ??1)
- $('select').onchange=e=>quality(localStorage.emQ=e.target.selectedIndex)
+ $('select').value=localStorage.emQualityV2??'auto'
+ $('select').onchange=e=>quality(localStorage.emQualityV2=e.target.value)
  $('#vol').value=volume;$('#vol').oninput=e=>{volume=+e.target.value;localStorage.emAudio=volume;sound()}
 })
 async function sync(){
- let x=stick[0]+keys.has('KeyD')-keys.has('KeyA'),z=stick[1]+keys.has('KeyS')-keys.has('KeyW'),n=Math.max(1,Math.hypot(x,z))
- let wait=135
+ if(syncBusy)return
+ syncBusy=true
+ const {x,z}=movement()
  try{
   const cmd=queue.shift()
   let res=await fetch('/aurora/sync',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
-   body:JSON.stringify({token,...window.maBr,x:(x*Math.cos(yaw)+z*Math.sin(yaw))/n,z:(z*Math.cos(yaw)-x*Math.sin(yaw))/n,...cmd})})
+   body:JSON.stringify({token,...window.maBr,x,z,...cmd})})
   if(!res.ok)throw Error(res.status)
-  let d=await res.json()
+  let d=await res.json();syncFailed=false
   if(token!==d.token)localStorage.auroraToken=token=d.token
   paint(d,cmd?.action)
   if(openShopOnSync){openShopOnSync=false;openShop();if(checkoutSession)stripeShop(true)}
- }catch(e){console.error(e);if(mode==='story'&&dialog.open)showStory();text('status','Reconectando…');wait=1500}
- setTimeout(sync,document.hidden?2500:wait)
+ }catch(e){if(!syncFailed)console.error(e);text('status','Reconectando…');syncFailed=true}
+ finally{
+  syncBusy=false
+  const p=state?.me,live=state?.liveEvent?.status
+  syncTimer=setTimeout(sync,delay({hidden:document.hidden,failed:syncFailed,commands:queue.length>0,moving:movement().active,combat:!!p?.battle,auto:p?.auto,duel:live==='queued'||live==='duel'||live==='invading'}))
+ }
 }
 sync()

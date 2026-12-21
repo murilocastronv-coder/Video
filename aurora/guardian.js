@@ -283,10 +283,10 @@ export function makeHero(parent){
  const moving=[cloth,...a.head.children.filter(o=>o.userData.strand).map(o=>o.geometry.attributes.position)]
  const rest=moving.map(p=>p.array.slice())
  let last=-1
- host.walk=(t,speed,phase)=>{
+ host.walk=(t,speed,phase,detail=true)=>{
   animateAvatar(a,t,speed,phase)
   const movement=Math.min(1,speed/4.5)
-  if(t-last<.04)return
+  if(!detail||t-last<.06)return
   last=t
   const breeze=Math.sin(t*2.7)*.55+.45*Math.sin(t*4.2)
   moving.forEach((v,j)=>{

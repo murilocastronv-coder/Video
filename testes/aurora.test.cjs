@@ -4,7 +4,7 @@ const {create,guest,tick,wild}=require('../aurora/server.cjs')
 test('movement, cooldown, offline cap and forged stats',()=>{
  const p=guest(100)
  tick(p,{x:1,level:500,gold:9999},100.2,wild(100.2),[])
- assert(Math.abs(p.x-1)<.01)
+ assert(Math.abs(p.x-.675)<.01)
  assert.equal(p.gold,25);assert.equal(p.level,1)
  p.x=2;p.z=1
  tick(p,{action:'attack'},101,wild(101),[])

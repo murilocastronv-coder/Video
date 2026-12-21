@@ -56,11 +56,12 @@ function tick(p,d,t,positions,chat,paid=[]){
  if(a==='buy'&&p.gold>=10){p.gold-=10;p.crystals+=3;note(p,'+3 cristais de vínculo')}
  if(a==='pick'&&p.owned.includes(d.value))p.active=d.value
  if(a==='home'){
-  Object.assign(p,{x:0,z:6,hp:100,energy:100,battle:null,auto:false})
+  Object.assign(p,{x:0,z:6,hp:100,energy:100,battle:null,auto:false,wasMoving:false})
   return note(p,'Vila Aurora • Vida e energia restauradas')
  }
  p.energy=Math.min(100,p.energy+dt*6)
  let b=p.battle
+ if(b)p.wasMoving=false
  if(!b){
   p.hp=Math.min(100,p.hp+dt*5)
   const dist=i=>Math.hypot(p.x-positions[i][0],p.z-positions[i][1])
@@ -72,8 +73,10 @@ function tick(p,d,t,positions,chat,paid=[]){
    if(Math.abs(p.x)>7&&Math.abs(z)>4){x=-p.x;z=0}
   }
   const len=Math.max(1,Math.hypot(x,z))
+  const moving=!!(x||z),detail=p.wasMoving?dt:Math.min(dt,.135)
+  p.wasMoving=moving
   for(let [axis,v] of [['x',x],['z',z]]){
-   const old=p[axis];p[axis]+=dt*5*v/len
+   const old=p[axis];p[axis]+=detail*5*v/len
    if(Math.abs(p.x)>=18||Math.abs(p.z)>=22||world.houses.some(([u,w])=>Math.abs(p.x-u)<=2.85&&Math.abs(p.z-w)<=2.85))p[axis]=old
   }
   if(target!=null&&dist(target)<4.2&&(p.auto||['attack','magic','capture'].includes(a))){
@@ -119,7 +122,7 @@ function tick(p,d,t,positions,chat,paid=[]){
   if(p.hp<=0){Object.assign(p,{battle:null,auto:false,hp:100,x:0,z:6});note(p,'Mira trouxe você de volta à vila')}
  }
 }
-const assets=new Map(['style.css','client.js','scene.js','guardian.js','motion.mjs','index.html','br.js','convites.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
+const assets=new Map(['style.css','client.js','scene.js','guardian.js','motion.mjs','performance.mjs','index.html','br.js','convites.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
 function create(pool,premium){
  const promo=require('./br.cjs')
  let br
