@@ -59,3 +59,17 @@ footer{display:none}output{bottom:26%;width:max-content;max-width:85vw;font-size
 @media(max-height:500px){#map{transform:scale(.54)}#stick{width:84px;height:84px;bottom:8px}#skills{transform:scale(.68);bottom:7px}output{bottom:8px;max-width:43%;padding:5px}#zoom{top:32%}#zoom button{padding:4px 9px}#quest{top:140px}nav{top:108px}header,nav,#quest{transform:scale(.62)}}
 .portrait :is(header,nav,#stick,#map,#quest,#skills,output,footer,.label){display:none}
 .portrait #portrait{background:#ffcf67;color:#182943}
+.folio{display:flex;gap:3px;margin:17px 0}
+.folio span{flex:1;background:#ffffff20;height:5px;border-radius:4px}
+.folio span:nth-child(6n){margin-right:4px}
+.folio .read{background:#75e1c4}.folio .here{background:#ffcf77}
+dialog h2{color:#ffe0a2;font:normal 28px Georgia;margin:12px 0}
+dialog p{white-space:pre-line;line-height:1.55}
+.echo,.seal{padding:10px 14px;background:#082334;border-radius:10px;color:#c3e3ed}
+.seal{color:#ffdf91;border-left:3px solid #ffbd52}
+#panel .primary,#panel .option{width:100%;margin:12px 0}
+#panel .primary{color:#28223a;background:linear-gradient(120deg,#ffe5a0,#f6ae57)}
+#panel .option{margin:5px 0;text-align:left;border-color:#76bbb6}
+.feedback{color:#ffb48c}
+#panel select{margin-top:12px}
+#quest{max-width:275px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

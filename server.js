@@ -177,7 +177,28 @@ const activityPage=(html,req)=>{
 const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js|css))\?v=\w+/g,(m,p)=>p+'?v='+marca(p));
 /* textos saem comprimidos: o jogo chega cerca de três vezes menor no celular */
 const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(activityPage(visitorNotice(b,req),req))}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';const vary=res.getHeader('Vary');res.setHeader('Vary',vary?vary+', Accept-Encoding':'Accept-Encoding');if(!m)return res.end(b);if(/\bprivate\b/i.test(String(res.getHeader('Cache-Control')||''))){res.setHeader('Content-Encoding',m);return res.end(m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:5}}):zl.gzipSync(b));}let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
-http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);if(path==='/darkness'||path.startsWith('/darkness/'))return darkness.handle(req,res,path);
+http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);
+// Keep operational, account and legal endpoints outside the public game navigation.
+if(path==='/darkness/three.js'||path==='/darkness/LICENSE')return darkness.handle(req,res,path)
+if(process.env.ETERNAL_PREVIEW!=='off'){
+ const entry=homeByPath.has(path)||eternalPage.byPath.has(path)||eternalHome.appEntries.has(path)||path==='/'
+ if(entry||path.startsWith('/aurora/')){
+  return aurora.handle(req,res,entry?'/aurora/index.html':path).catch(()=>{
+   if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'})
+   if(!res.writableEnded)res.end()
+  })
+ }
+ if(['GET','HEAD'].includes(req.method)){
+  if(path==='/sitemap.xml'){
+   res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8'})
+   return res.end(req.method==='HEAD'?undefined:'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://muriloarts.art/</loc></url></urlset>')
+  }
+  const retired=[byPath,shopByPath,videoLocaleByPath,studioCalls.localesByPath,skyPage.byPath,crystalPage.byPath,spotlight.byPath,discovery.aboutByPath,explorePaths].some(m=>m.has(path))||
+   Object.values(creatorLanding.paths).includes(path)||[catalog[0].slug,ep1EnPage,ep2Slug,ep2EnSlug,ep3Slug,ep4Slug].includes(path)||
+   /^\/(?:en\/|fr\/|es\/)?(?:darkness|series|catalogo|catalog|catalogue|videos|jogo|game|rpg|loja|shop|estudio|studio|enviar|submit|proposer|tienda|boutique)(?:\/|$)/.test(path)
+  if(retired){res.writeHead(302,{Location:'/','Cache-Control':'no-store'});return res.end()}
+ }
+}
 if(activityModule.routes.has(path)){url.pathname=path;return activity.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(503);res.end()});}res.en=i18n.en(req,url);if(req.headers.host==='cronicas-do-sol-partido.onrender.com'&&(req.method==='GET'||req.method==='HEAD')&&!/^\/(api\/|checkout\/|healthz$)/.test(path)){res.writeHead(302,{Location:'https://muriloarts.art'+url.pathname+url.search,'Cache-Control':'no-store'});return res.end()}/* o jogo de cartas saiu do site: endereços antigos levam ao RPG *//* o RPG idle virou o jogo completo: o endereço antigo e os convites continuam valendo */if(path==='/idle'||path==='/en/idle'){res.writeHead(301,{Location:(path==='/idle'?'/jogo':'/en/game')+url.search,'Cache-Control':'public, max-age=3600'});return res.end()}if(path==='/favicon.ico'){res.writeHead(302,{Location:'/icon.svg'});return res.end()}if(creatorLanding.creatorByPath.has(path))return creatorLanding.serve(req,res,creatorLanding.creatorByPath.get(path));
 if(path===rewards.apiPath)return rewards.handle(req,res);
 if(rewardsUi.byPath.has(path)||streamAccount.profileByPath.has(path)){
@@ -316,14 +337,6 @@ if(path==='/cartas/crystal-offline.js'&&(req.method==='GET'||req.method==='HEAD'
  res.setHeader('Cache-Control','no-cache');
  res.setHeader('X-Content-Type-Options','nosniff');
  return req.method==='HEAD'?res.end():aperta(routes[path][1],req,res);
-}
-if(process.env.ETERNAL_PREVIEW!=='off'&&(path.startsWith('/aurora/')||
-   (path===eternalPage.paths.pt&&url.searchParams.get('classico')!=='1'))){
- const resource=path===eternalPage.paths.pt?'/aurora/index.html':path;
- return aurora.handle(req,res,resource).catch(()=>{
-   if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});
-   if(!res.writableEnded)res.end();
- });
 }
 if(path.startsWith('/cartas/eternal-')){
  if(process.env.ETERNAL_PREVIEW==='off'){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}

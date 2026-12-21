@@ -1,14 +1,17 @@
 'use strict'
 const {randomBytes,createHash}=require('node:crypto')
 const fs=require('node:fs')
+const story=require('./progression.cjs')
 const world={
+ campaign:require('./campaign.cjs'),
  houses:[[-10,-8],[10,-9],[-13,4],[12,6],[-6,-18],[7,-19]],
  names:'Lumiri Florim Brasejo Musgote Pluvia Frísio Faísca Miral Vesper Dracora'.split(' '),
  elements:'Água Natureza Fogo Natureza Água Gelo Elétrico Cristal Espírito Dragão'.split(' ')
 }
+const publicWorld=JSON.stringify(world,(key,value)=>key==='chapters'?value.map(c=>c.kind==='riddle'?{...c,target:null}:c):value)
 const sites=[[2,1],[-3,0],[5,-4],[-4,-7],[3,-12],[-2,10],[6,13],[-8,14],[0,-20],[13,16]]
 const wild=t=>sites.map(([x,z],i)=>[x+Math.sin(t*.51+i)*.85,z+Math.cos(t*.39+i)*.8])
-const chance=b=>b?Math.round(90-63*b.hp/b.max):0
+const chance=b=>b&&!b.boss?Math.round(90-63*b.hp/b.max):0
 function note(p,msg){p.msg=msg;p.seq++}
 function reward(p,xp,gold){
  p.gold+=gold;p.xp+=xp
@@ -28,7 +31,11 @@ function tick(p,d,t,positions,chat){
   Object.assign(p,{battle:null,hp:100,energy:100})
   note(p,'Retorno • +'+mins*2+' XP, +'+mins+' ouro, +'+Math.floor(mins/30)+' cristais')
  }
+ story.init(p)
  let a=d.action
+ if(a==='story')return story.action(p,d,t,positions,note,reward)
+ const objective=story.current(p)
+ if(objective?.kind==='visit'&&!p.story.done&&!p.battle&&Math.hypot(p.x-objective.target[0],p.z-objective.target[1])<1.45)story.complete(p,note)
  if(a==='auto')p.auto=!p.auto
  if(a==='chat'&&t-p.chat>2&&typeof d.value==='string'){
   const msg=d.value.replace(/[\p{C}]/gu,'').trim().slice(0,100)
@@ -66,11 +73,12 @@ function tick(p,d,t,positions,chat){
  if(!b)return
  const i=b.i
  if(a==='dodge'&&t>=p.roll){p.roll=t+3;p.shield=t+1.25}
- if(p.auto&&!a&&t>=p.hit)a=!p.owned.includes(i)&&chance(b)>=55&&p.crystals?'capture':p.energy>=45&&b.hp>65?'magic':'attack'
+ if(p.auto&&!a&&t>=p.hit)a=!b.boss&&!p.owned.includes(i)&&chance(b)>=55&&p.crystals?'capture':p.energy>=45&&b.hp>65?'magic':'attack'
  if(t>=p.hit&&['attack','magic','capture'].includes(a)){
   let caught=false
   if(a==='capture'){
-   if(!p.crystals)note(p,'Sem cristais • Compre na mochila')
+   if(b.boss)note(p,'Derrote o chefe para libertá-lo')
+   else if(!p.crystals)note(p,'Sem cristais • Compre na mochila')
    else{
     p.crystals--;p.hit=t+.8;caught=Math.random()*100<chance(b)
     if(!caught)note(p,'Escapou! Tente novamente')
@@ -88,12 +96,13 @@ function tick(p,d,t,positions,chat){
    if(caught){p.catches++;if(!p.owned.includes(i))p.owned.push(i)}else p.crystals++
    note(p,world.names[i]+(caught?' • Vínculo criado!':' • Vitória! +1 cristal')+' +'+(25+i*3)+' XP')
    if(!p.mission&&p.wins>=3&&p.catches){p.mission=true;reward(p,60,100);note(p,'Missão concluída • +100 ouro e +60 XP')}
+   story.victory(p,b,caught,note)
    return
   }
  }
  if(t>=b.next){
   b.next=t+2;b.enemy=t
-  if(t>=p.shield)p.hp-=8+i;else note(p,'Esquiva perfeita!')
+  if(t>=p.shield)p.hp-=b.boss?14+objective.act:8+i;else note(p,'Esquiva perfeita!')
   if(p.hp<=0){Object.assign(p,{battle:null,auto:false,hp:100,x:0,z:6});note(p,'Mira trouxe você de volta à vila')}
  }
 }
@@ -120,7 +129,7 @@ function create(pool){
    }
    const t=Date.now()/1000,positions=wild(t),p=structuredClone(session.p)
    tick(p,d,t,positions,chat)
-   if(t-session.saved>5||p.seq!==session.p.seq||['pick','name','auto'].includes(d.action)){
+   if(t-session.saved>5||p.seq!==session.p.seq||['pick','name','auto','story'].includes(d.action)){
     await pool.query('INSERT INTO aurora_guardians(id,state) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET state=excluded.state',[id,JSON.stringify(p)])
     session.saved=t
    }
@@ -138,7 +147,7 @@ function create(pool){
    return res.end(req.method==='HEAD'?undefined:assets.get(path))
   }
   res.setHeader('Content-Type','application/json')
-  if(path==='/aurora/world')return res.end(JSON.stringify(world))
+  if(path==='/aurora/world')return res.end(publicWorld)
   if(path!=='/aurora/sync'||req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(404);return res.end()}
   let input=''
   for await(const part of req){input+=part;if(input.length>2048){res.writeHead(413);return res.end()}}

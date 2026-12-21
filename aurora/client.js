@@ -51,21 +51,25 @@ function map(d){
  d.wild.forEach(([x,z],i)=>{if(d.me.respawn[i]<=d.time)dot(x,z,6,colors[i])})
  for(let p of d.peers)dot(p.x,p.z,6,'#abfdff')
  let p=d.me
+ const chapter=world.campaign.chapters[p.story.index]
+ if(chapter?.kind==='visit'&&!p.story.done){
+  dot(...chapter.target,11,'#ffd262');dot(...chapter.target,5,'#fff')
+ }
  dot(p.x,p.z,10,'#14283d');dot(p.x,p.z,7,'white')
  dot(p.x-3*Math.sin(yaw),p.z-3*Math.cos(yaw),4,'#ffec8a')
 }
 function text(id,v){let a=$('#'+id);if(a.textContent!==String(v))a.textContent=v}
-function paint(d){
+function paint(d,action){
  let p=d.me,b=p.battle
- text('name',p.name);text('level','Nv. '+p.level)
+ text('name',(p.story.ending!=null?'♛ ':'')+p.name);text('level','Nv. '+p.level)
  text('wallet','● '+p.gold+'　◇ '+p.crystals)
  text('buddy',world.names[p.active]+(p.level>=3?' ✦':'')+' · '+Math.ceil(p.hp)+' PV')
  for(let [id,val] of Object.entries({life:p.hp,power:p.energy,xp:100*p.xp/(40*p.level)}))$('#'+id).style.width=Math.min(100,val)+'%'
  text('status',(d.peers.length+1)+' online')
- text('quest',p.mission?'✦  Guardião da vila · '+p.owned.length+'/10':'✦  Primeiro vínculo · '+Math.min(3,p.wins)+'/3 vitórias')
+ // Original first-bond quest stays available in the team panel.
  $('#target').hidden=!b
  if(b){
-  text('foe',world.names[b.i]);text('element',world.elements[b.i])
+  text('foe',b.name||world.names[b.i]);text('element',world.elements[b.i])
   $('#enemy').style.width=100*b.hp/b.max+'%'
   text('count',b.hp+' PV · Golpe em '+Math.ceil(b.next-d.time)+' s')
  }
@@ -73,24 +77,118 @@ function paint(d){
  $('#auto').classList.toggle('on',p.auto)
  $('#magic').disabled=p.energy<35
  $('#dodge').disabled=!b||d.time<p.roll
- $('#capture').disabled=!p.crystals
+ $('#capture').disabled=!p.crystals||!!b?.boss
  if(seq!==p.seq){seq=p.seq;flash(p.msg);sound(840)}
  if(state&&p.cast!==state.me.cast)sound(190+25*p.active)
  if(mode==='chat'&&dialog.open){
   let log=$('#log'),str=d.chat.join('\n')||'Nenhuma mensagem na vila.'
   if(log.textContent!==str){log.textContent=str;log.scrollTop=log.scrollHeight}
  }
- map(d);state=d;update(d)
+ map(d);state=d;update(d);narrative(p,action)
 }
 function open(id,title,html){
  mode=id;keys.clear();text('title',title);$('#panel').innerHTML=html;dialog.showModal()
 }
 btn('close',()=>dialog.close())
-btn('quest',()=>open('quest','O despertar dos Eternais','<p>Mira — “O Eclipse Negro silenciou os sinos da vila. Encontre um Eterno que ainda ouça o nosso chamado.”</p><p>Vença 3 encontros e capture ao menos uma criatura. Você recebe 100 de ouro e 60 XP automaticamente.</p><p>Aproxime-se e ataque. Quanto menor a vida, maior a chance de vínculo. AUTO busca e tenta capturar espécies novas.</p><p>Espaço · Ataque<br>Q · Magia (35 de energia)<br>E · Captura<br>Shift · Esquiva<br>F · AUTO</p>'))
+const {chapters,acts,endings}=world.campaign
+let reading=-1,previousStory=''
+function echo(n,s){
+ const remembered={
+  6:['Mira desce primeiro, prendendo a fita amarela no corrimão para marcar a volta.','Entre os papéis você encontra uma anotação recente de Mira. Ela já passou por aqui.'],
+  15:['Você reconhece o martelo da gravação de Lia. Sol acompanha o ritmo com os dedos.','Você canta a canção da concha. Sol completa o último verso e sai do esconderijo.'],
+  25:['Com o leme de Téo você consegue manter o barco junto à corrente.','Vocês abrem a vela de redes. Ela segura a proa enquanto Vesper se aproxima.'],
+  28:['Lumiri canta a melodia que Lia inventou no telhado. A máquina erra o compasso.','As nadadeiras de Lumiri iluminam o interior do dique. Você vê onde a última engrenagem se prende.'],
+  29:['Téo vira o leme de emergência e vocês puxam Lia para bordo.','A vela de resgate se enche de água. Quando a abrem no convés, Lia ainda segura o pão.']
+ }
+ const pick={6:4,15:10,25:16,28:21,29:16}[n]
+ return remembered[n]?.[s.picks[pick]]||''
+}
+function showStory(n=state.me.story.index){
+ const p=state.me,s=p.story,c=chapters[n],history=n<s.index
+ reading=n
+ if(!dialog.open)open('story','O Sino das Marés','')
+ mode='story'
+ const panel=$('#panel')
+ panel.innerHTML=''
+ function add(tag,content,cls){
+  let el=document.createElement(tag);el.textContent=content
+  if(cls)el.className=cls
+  panel.append(el);return el
+ }
+ function button(label,fn,cls){add('button',label,cls).onclick=fn}
+ function submit(value){
+  if(queue.some(q=>q.action==='story'))return
+  queue.push({action:'story',chapter:n,value})
+  panel.querySelectorAll('button').forEach(el=>el.disabled=true)
+ }
+ const folio=add('div','', 'folio')
+ for(let j=0;j<chapters.length;j++){
+  const mark=document.createElement('span')
+  if(j<s.index)mark.className='read'
+  else if(j===n)mark.className='here'
+  folio.append(mark)
+ }
+ if(!c){
+  add('small','EPÍLOGO  /  30 DE 30')
+  add('h2',s.ending?'A casa das conchas':'O farol de Aurora')
+  add('p',endings[s.ending])
+  add('p','Um ano depois, a nova escola abre as portas. Sol ensina a ler as marés. Ivo toca o sino uma única vez, para o recreio. Na cozinha, Lia lhe entrega um pano. “Lembra da nossa aposta? Hoje é você que lava as tigelas.”')
+  add('p','FIM  ·  Guardião das Marés','seal')
+  button('Explorar a vila',()=>dialog.close(),'primary')
+ }else{
+  add('small','ATO '+(c.act+1)+'  /  '+acts[c.act].toUpperCase()+'  ·  '+(n+1)+'/30')
+  add('h2',c.title)
+  if(echo(n,s))add('p',echo(n,s),'echo')
+  add('p',c.story)
+  if(s.done||history){
+   if(c.kind==='choice')add('p',c.options[s.picks[n]][1],'echo')
+   add('p',c.after,'seal')
+   if(!history){
+    add('small','+'+c.gold+' OURO  ·  +'+c.xp+' XP  ·  +'+(c.kind==='boss'?5:2)+' CRISTAIS')
+    button(n===29?'Concluir e ler o epílogo':'Receber e continuar',()=>submit(null),'primary')
+   }
+  }else if(p.battle){
+   button('Voltar à batalha',()=>dialog.close(),'primary')
+  }else if(['choice','riddle'].includes(c.kind)){
+   add('small',c.kind==='choice'?'SUA ESCOLHA FICA SALVA':'ESCOLHA A SEQUÊNCIA')
+   c.options.forEach((v,i)=>button(Array.isArray(v)?v[0]:v,()=>submit(i),'option'))
+   add('p','','feedback')
+  }else{
+   const name=world.names[c.target],near=c.kind==='visit'&&Math.hypot(p.x-c.target[0],p.z-c.target[1])<=4
+   const label={visit:near?'Chegar ao sinal':'Viajar até o sinal',bond:p.owned.includes(c.target)?'Usar vínculo com '+name:'Criar vínculo com '+name, fight:'Enfrentar '+name,boss:'Desafiar '+world.campaign.bosses[c.act]}[c.kind]
+   add('p',{visit:'Siga a luz dourada ou use a viagem assistida.',bond:'Enfraqueça a criatura e use Vínculo. Um companheiro já capturado também serve.',fight:'Vença o encontro. Use AUTO ou controle os golpes.',boss:'Chefe de ato · Sem captura. Use Esquiva perto do golpe e Magia para atacar.'}[c.kind],'echo')
+   button(label,()=>submit(null),'primary')
+  }
+ }
+ if(n>0)button('‹ Anterior',()=>showStory(n-1))
+ if(history){button('Próximo ›',()=>showStory(n+1));button('Retomar',()=>showStory())}
+ if(s.index>0){
+  const archive=add('select','')
+  archive.setAttribute('aria-label','Rever capítulos')
+  chapters.slice(0,s.index+1).forEach((ch,j)=>archive.add(new Option((j+1)+' · '+ch.title,j)))
+  if(s.index===30)archive.add(new Option('Epílogo',30))
+  archive.value=n;archive.onchange=()=>showStory(+archive.value)
+ }
+ dialog.scrollTop=0
+}
+btn('quest',()=>{if(state)showStory()})
+function narrative(p,action){
+ const s=p.story,c=chapters[s.index]
+ text('quest',c?(s.done?'✓ Receber · ':'✦ História '+(s.index+1)+'/30 · ')+c.title:'✦ Guardião das Marés · Fim')
+ const version=s.index+'-'+s.done
+ if(action==='story'){
+  if(p.battle||(!s.done&&p.msg.startsWith('Entre no círculo')))dialog.close()
+  else if(dialog.open){
+   showStory(s.index)
+   if($('.feedback')&&p.msg.startsWith('O mecanismo'))$('.feedback').textContent=p.msg
+  }
+ }else if(previousStory&&version!==previousStory&&s.done&&!dialog.open)showStory()
+ previousStory=version
+}
 btn('bag',()=>{
  if(!state)return
  let p=state.me
- open('bag','Equipe e mochila','<p>'+p.xp+' / '+p.level*40+' XP · '+Math.floor(p.energy)+' de energia<br>'+(p.level>=3?'Forma astral ativa · +4 de ataque':'Evolução astral no nível 3')+'</p><div id="list"></div><p>'+p.gold+' ouro · '+p.crystals+' cristais de vínculo</p><button id="buy">Comprar 3 cristais · 10 ouro</button> <button id="home">Voltar à vila e curar</button>')
+ open('bag','Equipe e mochila','<p>'+(p.mission?'Primeiro vínculo concluído':'Primeiro vínculo · '+Math.min(3,p.wins)+'/3 vitórias, '+Math.min(1,p.catches)+'/1 captura')+'</p><p>'+p.xp+' / '+p.level*40+' XP · '+Math.floor(p.energy)+' de energia<br>'+(p.level>=3?'Forma astral ativa · +4 de ataque':'Evolução astral no nível 3')+'</p><div id="list"></div><p>'+p.gold+' ouro · '+p.crystals+' cristais de vínculo</p><button id="buy">Comprar 3 cristais · 10 ouro</button> <button id="home">Voltar à vila e curar</button>')
  world.names.forEach((name,i)=>{
   let el=document.createElement('button')
   el.disabled=!p.owned.includes(i);el.textContent=(p.active===i?'✦ ':'')+name+' · '+world.elements[i]
@@ -105,7 +203,7 @@ btn('chat',()=>{
 })
 const q=Number(localStorage.emQ??1);quality(q)
 btn('prefs',()=>{
- open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option>Baixa</option><option>Média</option><option>Alta</option><option>Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Conta de convidado vinculada a este navegador. Até 24 h de coleta offline.</p><a style="color:#ffdb91" href="/eternal-monsters-online?classico=1">Campanha clássica · progresso separado</a>')
+ open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option>Baixa</option><option>Média</option><option>Alta</option><option>Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Conta de convidado vinculada a este navegador. Até 24 h de coleta offline.</p><p>WASD · Mover<br>Espaço · Atacar<br>Q · Magia　 E · Vínculo<br>Shift · Esquiva　 F · AUTO</p><a style="color:#ffdb91" href="/privacidade">Privacidade</a>')
  $('input').value=state?.me.name||''
  $('form').onsubmit=e=>{e.preventDefault();send('name',$('input').value);dialog.close()}
  $('select').selectedIndex=Number(localStorage.emQ??1)
@@ -116,13 +214,14 @@ async function sync(){
  let x=stick[0]+keys.has('KeyD')-keys.has('KeyA'),z=stick[1]+keys.has('KeyS')-keys.has('KeyW'),n=Math.max(1,Math.hypot(x,z))
  let wait=135
  try{
+  const cmd=queue.shift()
   let res=await fetch('/aurora/sync',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
-   body:JSON.stringify({token,x:(x*Math.cos(yaw)+z*Math.sin(yaw))/n,z:(z*Math.cos(yaw)-x*Math.sin(yaw))/n,...queue.shift()})})
+   body:JSON.stringify({token,x:(x*Math.cos(yaw)+z*Math.sin(yaw))/n,z:(z*Math.cos(yaw)-x*Math.sin(yaw))/n,...cmd})})
   if(!res.ok)throw Error(res.status)
   let d=await res.json()
   if(token!==d.token)localStorage.auroraToken=token=d.token
-  paint(d)
- }catch(e){console.error(e);text('status','Reconectando…');wait=1500}
+  paint(d,cmd?.action)
+ }catch(e){console.error(e);if(mode==='story'&&dialog.open)showStory();text('status','Reconectando…');wait=1500}
  setTimeout(sync,document.hidden?2500:wait)
 }
 sync()

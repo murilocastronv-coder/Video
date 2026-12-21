@@ -11,7 +11,10 @@ sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,far:80})
 sun.shadow.mapSize.set(1024,1024)
 sun.shadow.bias=-.0006
-scene.add(sun,new T.HemisphereLight(0xfffdff,0xd1bb93,1.65))
+const ambient=new T.HemisphereLight(0xfffdff,0xd1bb93,1.65)
+scene.add(sun,ambient)
+const skies=[0x9addff,0x80b6c3,0x8977bf,0x404671,0xffac88,0x8be4f1]
+const light=[0xffedc4,0xffe6b9,0xc0cfff,0x92adff,0xffc583,0xffecd4]
 export function quality(n){
  r.setPixelRatio(Math.min(devicePixelRatio,[.72,1,1.35,2][n]))
  r.shadowMap.enabled=n>0
@@ -183,6 +186,22 @@ document.querySelector('#portrait').onclick=()=>{
  document.body.classList.toggle('portrait',portrait)
  document.querySelector('#portrait').classList.toggle('on',portrait)
 }
+const signal=group(scene),seal=new T.Mesh(new T.RingGeometry(1.23,1.36,48),new T.MeshBasicMaterial({color:0xffdd66,side:T.DoubleSide}))
+seal.rotation.x=-Math.PI/2;signal.add(seal)
+const jewel=m(signal,'gem',0xffd24b,0,1.3,0,.24,.46,.24)
+jewel.material=new T.MeshStandardMaterial({color:0xffd986,emissive:0xd6810a})
+const halo=new T.Mesh(new T.TorusGeometry(.45,.027,6,36),seal.material)
+signal.add(halo)
+const crown=group(scene)
+for(let i=0;i<7;i++){
+ const a=i*Math.PI*2/7
+ m(crown,'gem',0xffce56,.42*Math.cos(a),0,.42*Math.sin(a),.092,.235,.092)
+}
+const sparks=new T.BufferGeometry(),pts=[]
+for(let i=0;i<185;i++)pts.push(rand()*34-17,rand()*4,rand()*40-20)
+sparks.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+const motes=new T.Points(sparks,new T.PointsMaterial({color:0xffefb4,size:.055,transparent:true,opacity:.87}))
+scene.add(motes)
 export let yaw=0
 let zoom=6.4,pitch=.305,drag,frame,last=0,data,lastUpdate,initialized=false
 const canvas=r.domElement
@@ -199,6 +218,18 @@ export function start(world){
   if(!data||document.hidden||ms-last<24)return
   let dt=Math.min(.1,(ms-last)/1000);last=ms
   let {me:p,time,wild,peers}=data,t=ms/1000,b=p.battle,now=time+(ms-lastUpdate)/1000
+  const chapter=world.campaign.chapters[p.story.index],act=chapter?.act??5
+  scene.background.setHex(skies[act]);scene.fog.color.copy(scene.background)
+  sun.color.setHex(light[act]);sun.intensity=act===3?1.12:2.1
+  ambient.color.setHex(act===3?0xa9bfff:0xfffdff)
+  motes.position.y=.35*Math.sin(t*.86);motes.position.x=.5*Math.sin(t*.47)
+  signal.visible=chapter?.kind==='visit'&&!p.story.done&&!b
+  if(signal.visible){
+   signal.position.set(chapter.target[0],.025,chapter.target[1])
+   halo.position.y=jewel.position.y=1.5+Math.sin(t*2)*.13
+   halo.rotation.y=t; jewel.rotation.y=-t
+  }
+  crown.visible=!!b?.boss
   if(!initialized){player.position.set(p.x,0,p.z);player.rotation.y=.27;initialized=true}
   function follow(g,x,z){
    let dx=x-g.position.x,dz=z-g.position.z,v=Math.hypot(dx,dz)
@@ -229,6 +260,7 @@ export function start(world){
   player.rotation.z=now<p.shield?.42:0
   ring.visible=false;bolt.visible=false
   animals.forEach((o,i)=>{
+   o.scale.setScalar(b?.boss&&b.i===i?1.55:1)
    o.visible=p.respawn[i]<=time
    let [u,v]=wild[i]
    o.position.set(u,0,v);o.animate(t)
@@ -242,11 +274,14 @@ export function start(world){
     o.position.lerp(player.position,.45*lunge)
     o.position.y=.42*lunge
     o.rotation.x=-jump*.45
+    if(b.boss){
+     crown.position.copy(o.position);crown.position.y+=2.68+Math.sin(t*3)*.07;crown.rotation.y=t
+    }
     ring.visible=true;ring.position.set(u,.02,v)
     bolt.visible=cast<1;bolt.position.lerpVectors(buddy.position,o.position,cast);bolt.position.y+=.65
    }
   })
-  let dist=zoom*Math.max(1,Math.min(1.95,(b?1.13:.64)/camera.aspect))
+  let dist=zoom*(b?.boss?1.18:1)*Math.max(1,Math.min(1.95,(b?1.13:.64)/camera.aspect))
   for(let j=.6;j<dist;j+=.25){
    let u=aim.x+j*Math.sin(yaw)*Math.cos(pitch),v=aim.z+j*Math.cos(yaw)*Math.cos(pitch)
    if(aim.y+j*Math.sin(pitch)<5&&world.houses.some(([a,h])=>Math.abs(u-a)<2.62&&Math.abs(v-h)<2.62)){dist=j;break}
