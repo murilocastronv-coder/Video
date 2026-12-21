@@ -265,7 +265,7 @@ function paintVillage(d){
 }
 async function villagePanel(){
  if(dialog.open)dialog.close()
- open('village','Mural da Vila','<p id="village-weather"></p><p id="village-vip"></p><p id="village-points"></p><button id="cosmetic-aurora"></button> <button id="cosmetic-tides"></button><div id="village-news" class="vila-news"></div>')
+ open('village','Mural da Vila','<p id="village-weather"></p><p id="village-vip"></p><p id="village-points"></p><button id="cosmetic-aurora"></button> <button id="cosmetic-tides"></button><p><a style="color:#ffdc94" href="/aurora/convites.html">Convites e ranking • Brasil ↗</a></p><div id="village-news" class="vila-news"></div>')
  btn('cosmetic-aurora',()=>send('cosmetic','aurora'));btn('cosmetic-tides',()=>send('cosmetic','tides'))
  if(state)paintVillage(state)
  try{
@@ -315,7 +315,7 @@ async function sync(){
  try{
   const cmd=queue.shift()
   let res=await fetch('/aurora/sync',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
-   body:JSON.stringify({token,x:(x*Math.cos(yaw)+z*Math.sin(yaw))/n,z:(z*Math.cos(yaw)-x*Math.sin(yaw))/n,...cmd})})
+   body:JSON.stringify({token,...window.maBr,x:(x*Math.cos(yaw)+z*Math.sin(yaw))/n,z:(z*Math.cos(yaw)-x*Math.sin(yaw))/n,...cmd})})
   if(!res.ok)throw Error(res.status)
   let d=await res.json()
   if(token!==d.token)localStorage.auroraToken=token=d.token

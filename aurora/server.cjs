@@ -112,8 +112,16 @@ function tick(p,d,t,positions,chat){
   if(p.hp<=0){Object.assign(p,{battle:null,auto:false,hp:100,x:0,z:6});note(p,'Mira trouxe você de volta à vila')}
  }
 }
-const assets=new Map(['style.css','client.js','scene.js','guardian.js','index.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
+const assets=new Map(['style.css','client.js','scene.js','guardian.js','index.html','br.js','convites.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
 function create(pool){
+ const promo=require('./br.cjs')
+ let br
+ try{
+  br=promo.create(process.env.RENDER?'/var/data/creator-media/.aurora-br.sqlite':':memory:')
+  const run=()=>br.schedule().catch(()=>console.warn('Agenda BR indisponível'))
+  run();setInterval(run,60000).unref()
+  console.info('Aurora BR ativa',process.env.BR_CANAIS_AUTORIZADOS?'configurada':'somente mural')
+ }catch(e){console.warn('Aurora BR indisponível',e.code)}
  const active=new Map(),busy=new Set(),chat=[],limits=new Map(),arena=live.create()
  let schema
  const cleanup=setInterval(()=>{
@@ -131,16 +139,19 @@ function create(pool){
    let session=active.get(id)
    if(!session){
     const row=(await pool.query('SELECT state FROM aurora_guardians WHERE id=$1',[id])).rows[0]
-    session={p:row?.state||guest(Date.now()/1000),saved:0}
+    session={p:row?.state||guest(Date.now()/1000),saved:0,fresh:!row}
    }
    const t=Date.now()/1000,positions=wild(t),p=structuredClone(session.p)
    const liveStatus=session.liveEvent?.status
    const suppress=(liveStatus==='duel'||liveStatus==='invading')&&['attack','magic','capture','dodge','auto'].includes(d.action)
    tick(p,suppress?{...d,action:undefined}:d,t,positions,chat)
    const liveEvent=arena.step({id,p,d,t,award:(xp,gold,crystals)=>{reward(p,xp,gold);p.crystals+=crystals;},note:msg=>note(p,msg)})
+   if(br&&(!session.checked||t-session.checked>=30||p.wins>session.p.wins)){
+    try{br.credit(id,p,session.fresh===true,d);session.checked=t}catch{console.warn('Falha BR no crédito')}
+   }
    if(t-session.saved>5||p.seq!==session.p.seq||['pick','name','auto','story'].includes(d.action)){
     await pool.query('INSERT INTO aurora_guardians(id,state) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET state=excluded.state',[id,JSON.stringify(p)])
-    session.saved=t
+    session.saved=t;session.fresh=false
    }
    session.p=p;session.liveEvent=liveEvent;active.set(id,session)
    const peers=[]
@@ -161,10 +172,11 @@ function create(pool){
   if((path==='/aurora/events'||path==='/aurora/news'||path==='/aurora/live-events')&&['GET','HEAD'].includes(req.method)){
    res.setHeader('Cache-Control','public, max-age=30')
    const now=Date.now()/1000
-   const payload=path==='/aurora/news'?{weather:village.weather(now),posts:village.bulletin(),boutique:village.boutique,schedule:live.schedule(now)}:path==='/aurora/live-events'?live.schedule(now):events.current(now)
+   const payload=path==='/aurora/news'?{weather:village.weather(now),posts:[{title:'Convide e ganhe • Brasil',text:promo.ad(now*1000)+' Acesse Convites no mural.'},...village.bulletin()],boutique:village.boutique,schedule:live.schedule(now)}:path==='/aurora/live-events'?live.schedule(now):events.current(now)
    return res.end(req.method==='HEAD'?undefined:JSON.stringify(payload))
   }
-  if(path!=='/aurora/sync'||req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(404);return res.end()}
+  const dashboard=path==='/aurora/painel-br'||path==='/aurora/visita'
+  if((!dashboard&&path!=='/aurora/sync')||req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(404);return res.end()}
   let input=''
   for await(const part of req){input+=part;if(input.length>2048){res.writeHead(413);return res.end()}}
   let d
@@ -173,6 +185,12 @@ function create(pool){
   const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').pop().trim()
   const rate=limits.get(ip)||{requests:0,joins:0}
   limits.set(ip,rate)
+  if(dashboard){
+   rate.br=(rate.br||0)+1
+   if(!br||rate.br>120){res.writeHead(br?429:503);return res.end()}
+   if(path==='/aurora/visita'){br.visit(d);return res.end('{}')}
+   return res.end(JSON.stringify(br.report(d)))
+  }
   if(++rate.requests>4000||(!(typeof d.token==='string'&&active.has(createHash('sha256').update(d.token).digest('hex')))&&++rate.joins>50)){res.writeHead(429);return res.end()}
   res.end(JSON.stringify(await play(d)))
  }
