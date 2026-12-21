@@ -13,7 +13,14 @@ test('mount isolates the hosted preview and never intercepts games or old reward
   const get=(p,options)=>fetch(origin+p,options);
   const title=await (await get('/')).text();
   assert.match(title,/Murilo Rewards/);assert.doesNotMatch(title,/Vila Aurora|aurora\/client/);
-  const wallet=await get('/rewards?view=wallet&lang=pt');assert.match(await wallet.text(),/Carteira/);
+  assert.match(title,/Oportunidades em outros sites/);
+  assert.match(title,/https:\/\/www\.prolific\.com\/participants-join-us/);
+  assert.match(title,/https:\/\/www\.clickworker\.com\/clickworker\//);
+  const french=await (await get('/rewards?view=surveys&lang=fr')).text();
+  assert.match(french,/Opportunités sur d’autres sites/);
+  assert.match(french,/ne créditent pas notre portefeuille/);
+
+  const wallet=await get('/rewards?view=wallet&lang=pt');const walletHtml=await wallet.text();assert.match(walletHtml,/Carteira/);assert.doesNotMatch(walletHtml,/clickworker.com/);
   const status=await (await get('/rewards/api/status')).json();assert.equal(status.realMoneyEnabled,false);assert.equal(status.authenticated,false);
   const offers=await (await get('/rewards/api/offers?country=FR')).json();assert.deepEqual(offers.offers,[]);
   assert.equal((await get('/rewards/api/withdrawals',{method:'POST'})).status,423);

@@ -2,6 +2,7 @@
 
 const fs=require('node:fs');
 const {render,views}=require('./ui.cjs');
+const {external}=require('./external.cjs');
 const locales=new Set(['pt','en','fr','es','de','it']);
 const homes=new Map([['/',null],['/en','en'],['/fr','fr'],['/es','es'],['/de','de'],['/it','it'],['/rewards',null]]);
 const assetNames={'app.css':'text/css','app.js':'text/javascript','mark.svg':'image/svg+xml','icon-192.png':'image/png','icon-512.png':'image/png'};
@@ -50,6 +51,9 @@ function handle(req,res,u,verification=''){
  const v=views.includes(view)?view:'home';
  const opts={locale:acceptable(req,u),view:v,country:u.searchParams.get('country'),basePath:'/rewards',assetsPath:'/rewards/ui',sandboxAllowed:false};
  for(const k of ['status','offers','wallet','withdrawals','profile','referrals'])opts[k+'Path']=api+k;
- return send(req,res,200,'text/html; charset=utf-8',render(opts).replace('</head>',verification+'</head>'),{Vary:'Accept-Language'});
+ let html=render(opts).replace('</head>',verification+'</head>');
+ if(v==='home')html=html.replace('<div class="section-title">',external(opts.locale)+'<div class="section-title">');
+ if(['offers','surveys','app-tests','microtasks'].includes(v))html=html.replace('</main>',external(opts.locale)+'</main>');
+ return send(req,res,200,'text/html; charset=utf-8',html,{Vary:'Accept-Language'});
 }
 module.exports={matches,handle};
