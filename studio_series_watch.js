@@ -1,4 +1,5 @@
 'use strict';
+const {publisher,webSite}=require('./studio_discovery');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const locales={
  pt:{code:'pt-BR',og:'pt_BR',home:'/',catalog:'/catalogo/series',homeText:'Início',catalogText:'Séries',season:'Temporada',episode:'Episódio',audio:'Áudio',play:'Assistir agora',resume:'Continuar em',previous:'Anterior',next:'Próximo episódio',theEnd:'Episódio concluído',replay:'Recomeçar',screen:'Tela cheia',exit:'Sair da tela cheia',watch:'Assistir no YouTube',problem:'Não foi possível reproduzir aqui. Tente abrir no YouTube.',privacy:'Privacidade',lang:'Idioma da interface',episodes:'Episódios disponíveis'},
@@ -19,7 +20,14 @@ function renderWatch({entry:e,episodes,base,locale,alternates=[]}){
  const videoId=/^[\w-]{11}$/.test(e.id)?e.id:'';
  const embed=videoId?'https://www.youtube-nocookie.com/embed/'+videoId+'?playsinline=1&rel=0':'';
  const yt=videoId?'https://www.youtube.com/watch?v='+videoId:'';
- const schema={'@context':'https://schema.org','@type':'TVEpisode',name:e.title,url,episodeNumber:e.number,inLanguage:e.language,description:e.description,partOfSeason:{'@type':'TVSeason',seasonNumber:e.season,partOfSeries:{'@type':'TVSeries',name:e.series}},video:{'@type':'VideoObject',name:title,description:e.description,thumbnailUrl:e.thumbnail,...(native?{contentUrl:base+native}:{embedUrl:embed}),inLanguage:e.language,isAccessibleForFree:true,...(e.uploadDate?{uploadDate:e.uploadDate}:{}),...(e.durationISO?{duration:e.durationISO}:{})}};
+ const video={'@type':'VideoObject','@id':url+'#video',name:e.series+' — '+e.title,description:e.description,thumbnailUrl:e.thumbnail,...(native?{contentUrl:base+native}:{embedUrl:embed}),inLanguage:e.language,isAccessibleForFree:true,publisher:{'@id':base+'/#studio'},...(e.uploadDate?{uploadDate:e.uploadDate}:{}),...(e.durationISO?{duration:e.durationISO}:{})};
+ const crumbs={'@type':'BreadcrumbList','@id':url+'#breadcrumb',itemListElement:[
+  {'@type':'ListItem',position:1,name:locales[audio].homeText,item:base+locales[audio].home},
+  {'@type':'ListItem',position:2,name:locales[audio].catalogText,item:base+locales[audio].catalog},
+  {'@type':'ListItem',position:3,name:e.title,item:url}]};
+ const schema={'@context':'https://schema.org','@graph':[publisher(base),webSite(base),crumbs,video,
+  {'@type':'WebPage','@id':url+'#page',url,name:video.name,inLanguage:e.language,isPartOf:{'@id':base+'/#website'},breadcrumb:{'@id':crumbs['@id']},mainEntity:{'@id':video['@id']}},
+  {'@type':'TVEpisode','@id':url+'#episode',name:e.title,url,episodeNumber:e.number,inLanguage:e.language,description:e.description,partOfSeason:{'@type':'TVSeason',seasonNumber:e.season,partOfSeries:{'@type':'TVSeries',name:e.series}},video:{'@id':video['@id']}}]};
  const links=alternates.map(x=>'<link rel="alternate" hreflang="'+esc(x.language)+'" href="'+esc(base+x.slug)+'">').join('');
  const actions=(x,where)=>x?'<a class="sw-button '+(where==='next'?'sw-primary':'')+'" '+(where==='next'?'data-next':'')+' href="'+esc(link(x))+'">'+esc(where==='next'?t.next:'← '+t.previous)+'<span>'+esc(t.episode+' '+x.number+' · '+x.title)+'</span></a>':'';
  return `<!doctype html><html lang="${t.code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111114"><title>${esc(title)} | Murilo Arts</title><meta name="description" content="${esc(e.description)}"><link rel="canonical" href="${esc(url)}">${links}<meta name="robots" content="index,follow,max-image-preview:large,max-video-preview:-1"><meta property="og:type" content="video.episode"><meta property="og:locale" content="${t.og}"><meta property="og:url" content="${esc(url)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(e.description)}"><meta property="og:image" content="${esc(e.thumbnail)}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/cartas/series-watch.css?v=1"><script type="application/ld+json">${JSON.stringify(schema).replace(/</g,'\\u003c')}</script></head><body>

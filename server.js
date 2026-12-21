@@ -66,8 +66,20 @@ function seriesWatch(path,locale){
  return renderWatch({entry,episodes:entry.language==='en'?english:portuguese,base,locale,alternates});
 }
 
-function sitemap(){return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"><url><loc>'+esc(base+'/')+'</loc><lastmod>'+HOJE+'</lastmod></url><url><loc>'+esc(base+'/jogo')+'</loc><lastmod>'+HOJE+'</lastmod></url><url><loc>'+esc(base+'/personagens')+'</loc><lastmod>'+HOJE+'</lastmod></url>'+(ep2Ready()?[...catalog,ep2Entry,ep3Entry,ep4Entry]:[...catalog,ep3Entry,ep4Entry]).map(e=>'<url><loc>'+esc(base+e.slug)+'</loc><video:video><video:thumbnail_loc>'+esc(e.thumbnail)+'</video:thumbnail_loc><video:title>'+esc(e.series+' — '+e.title)+'</video:title><video:description>'+esc(e.description)+'</video:description><video:player_loc>'+esc(e.embed)+'</video:player_loc>'+(e.uploadDate?'<video:publication_date>'+esc(e.uploadDate)+'</video:publication_date>':'')+'</video:video></url>').join('')+'</urlset>'}
-const mapa=()=>sitemap().replace(/<url><loc>https:\/\/muriloarts\.art([^<]*)<\/loc>([\s\S]*?)<\/url>/g,(m,p,r)=>{if(p===ep3Slug||p===ep4Slug)return m;if(p===ep2Slug){const alt='<xhtml:link rel="alternate" hreflang="pt-BR" href="'+base+ep2Slug+'"/><xhtml:link rel="alternate" hreflang="en" href="'+base+ep2EnSlug+'"/>';return m.replace('</loc>','</loc>'+alt)+'<url><loc>'+base+ep2EnSlug+'</loc>'+alt+'<video:video><video:thumbnail_loc>'+esc(ep2EnEntry.thumbnail)+'</video:thumbnail_loc><video:title>'+esc(ep2EnEntry.title)+'</video:title><video:description>'+esc(ep2EnEntry.description)+'</video:description><video:player_loc>'+esc(ep2EnEntry.embed)+'</video:player_loc><video:publication_date>'+ep2EnEntry.uploadDate+'</video:publication_date></video:video></url>';}const e=i18n.rota(p),l='<xhtml:link rel="alternate" hreflang="pt-BR" href="'+base+p+'"/><xhtml:link rel="alternate" hreflang="en" href="'+base+e+'"/>';return'<url><loc>'+base+p+'</loc>'+l+r+'</url><url><loc>'+base+e+'</loc>'+l+(e===ep1EnPage?r.replaceAll(episode.id,ep1EnId).replace(/<video:title>[^<]*<\/video:title>/,'<video:title>Chronicles of the Broken Sun — The Flame Awakens</video:title>').replace(/<video:description>[^<]*<\/video:description>/,'<video:description>'+esc(ep1EnDesc)+'</video:description>'):r.replace(/<video:video>[\s\S]*<\/video:video>/,''))+'</url>'}).replace('<urlset ','<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" ');
+const discovery=require('./studio_discovery');
+function publishedWatchEntries(){
+ return [catalog[0],ep1EnEntry,...(ep2Ready()?[ep2Entry,ep2EnEntry]:[]),ep3Entry,ep4Entry];
+}
+function groupedPaths(){
+ const invert=map=>Object.fromEntries(Array.from(map,([path,locale])=>[locale,path]));
+ const categoryGroups=Object.values(Array.from(byPath).reduce((out,[path,{kind,locale}])=>{
+  (out[kind]??={})[locale]=path;return out;
+ },{}));
+ return [invert(homeByPath),...categoryGroups,discovery.aboutPaths,{pt:'/jogo',en:i18n.rota('/jogo')},
+  {pt:'/personagens',en:i18n.rota('/personagens')},invert(shopByPath),
+  creatorLanding.paths,studioCalls.paths,skyPage.paths,crystalPage.paths,videoPaths,
+  invert(spotlight.byPath)];
+}
 
 /* código de verificação do Google Search Console (não é segredo): variável GOOGLE_VERIFICACAO */
 const gv=(process.env.GOOGLE_VERIFICACAO||'').trim(),verif=/^[\w-]{20,100}$/.test(gv)?'<meta name="google-site-verification" content="'+gv+'">':'';
@@ -83,6 +95,7 @@ const {renderCatalog,byPath,homeByPath,shopByPath,dashboardByPath}=require('./st
 const creatorLanding=require('./studio_creator_landing');
 const explorePaths=new Set(['/explorar','/en/explore','/fr/explorer','/es/explorar']);
 const streamNav=require('./studio_stream_nav');
+const spotlight=require('./studio_stream_spotlight');
 const streamAccount=require('./studio_stream_account');
 const rewardsUi=require('./studio_rewards_page');
 const rewards=require('./studio_rewards').createRewards({pool:auth.pool,currentUser:auth.quem,ensureUsersSchema:auth.schema,origin:base});
@@ -390,7 +403,6 @@ if(path===GAME_UPLOAD||GAME_ENTRY.test(path))return gameCatalog.handle(req,res,u
 if(path===UPLOAD||path.startsWith('/midia/'))return mediaCatalog.handle(req,res,url);
 if(path==='/api/catalogo/lista')return savedCatalog.handle(req,res);
 if(path==='/api/catalogo/social')return socialCatalog.handle(req,res,url);
-const spotlight=require('./studio_stream_spotlight');
 if(spotlight.byPath.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
  res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -409,6 +421,14 @@ if(spotlight.byPath.has(path)){
  const {bottomNav,bottomNavAssets}=streamPageContext(locale,'spotlight');
  const html=spotlight.renderSpotlight(locale,spotlightEntries).replace('</head>',()=>bottomNavAssets+'</head>').replace('</body>',()=>bottomNav+'</body>');
  return aperta(html,req,res);
+}
+if(discovery.aboutByPath.has(path)){
+ if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}
+ const locale=discovery.aboutByPath.get(path), catalogPaths=Object.fromEntries(Array.from(byPath).filter(([,v])=>v.locale===locale).map(([url,v])=>[v.kind,url]));
+ res.setHeader('Content-Type','text/html; charset=utf-8');
+ res.setHeader('Cache-Control','public, max-age=300');
+ res.setHeader('X-Content-Type-Options','nosniff');
+ return req.method==='HEAD'?res.end():aperta(discovery.renderAbout({base,locale,home:groupedPaths()[0][locale],catalog:catalogPaths,episode:locale==='en'?ep1EnPage:catalog[0].slug,game:locale==='pt'?'/jogo':'/en/game'}),req,res);
 }
 if(homeByPath.has(path)||byPath.has(path)||shopByPath.has(path)||dashboardByPath.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end()}
@@ -442,4 +462,4 @@ if((path==='/privacidade'||path==='/en/privacy')&&(req.method==='GET'||req.metho
  res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');
  return req.method==='HEAD'?res.end():aperta(renderPrivacy(path==='/en/privacy'),req,res);
 }
-if(loja.paths.test(path))return loja.handle(req,res,url);if(admin.paths.test(path))return admin.handle(req,res,url);if(rpg.paths.test(path))return rpg.handle(req,res);if(jogo.paths.test(path))return jogo.handle(req,res,url);if(senha.paths.test(path))return senha.handle(req,res,path);if(vila.paths.test(path))return vila.handle(req,res,url);if(grupo.paths.test(path))return grupo.handle(req,res,url);if(pvp.paths.test(path))return pvp.handle(req,res,url);if(raid.paths.test(path))return raid.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end()});if(['/api/conta','/api/cadastro','/api/login','/api/sair','/api/favorito','/api/excluir'].includes(path))return auth(req,res,path);const route=path==='/sitemap.xml'?['application/xml; charset=utf-8',mapa().replace('</urlset>',()=>Array.from(['/fr','/es',...byPath.keys(),...creatorLanding.creatorByPath.keys(),...shopByPath.keys(),...studioCalls.localesByPath.keys(),...skyPage.byPath.keys(),...crystalPage.byPath.keys()],p=>'<url><loc>'+base+p+'</loc></url>').join('')+'</urlset>'),'no-cache']:path==='/robots.txt'?['text/plain; charset=utf-8','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+base+'/sitemap.xml\n']:path==='/api/episodios'?['application/json; charset=utf-8',JSON.stringify(publishedEpisodes()),'no-cache']:routes[path];res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');if(!route){res.writeHead(404);return res.end(res.en?'Not found':'Não encontrado')}res.setHeader('Content-Type',route[0]);if(route[2])res.setHeader('Cache-Control',route[2].includes('86400')&&url.searchParams.has('v')?(/\.(js|css)$/.test(path)?(url.searchParams.get('v')===marca(path)?'public, max-age=2592000, immutable':'no-cache'):'public, max-age=604800'):route[2]);/* modelos 3D ficam gravados em gzip */if(path.endsWith('.bin')){res.setHeader('Vary','Accept-Encoding');if(/\bgzip\b/.test(req.headers['accept-encoding']||''))res.setHeader('Content-Encoding','gzip');else return res.end(require('zlib').gunzipSync(route[1]))}aperta(route[1],req,res);}).listen(process.env.PORT||3000,'0.0.0.0');
+if(loja.paths.test(path))return loja.handle(req,res,url);if(admin.paths.test(path))return admin.handle(req,res,url);if(rpg.paths.test(path))return rpg.handle(req,res);if(jogo.paths.test(path))return jogo.handle(req,res,url);if(senha.paths.test(path))return senha.handle(req,res,path);if(vila.paths.test(path))return vila.handle(req,res,url);if(grupo.paths.test(path))return grupo.handle(req,res,url);if(pvp.paths.test(path))return pvp.handle(req,res,url);if(raid.paths.test(path))return raid.handle(req,res,url).catch(()=>{if(!res.headersSent)res.writeHead(500);res.end()});if(['/api/conta','/api/cadastro','/api/login','/api/sair','/api/favorito','/api/excluir'].includes(path))return auth(req,res,path);const route=path==='/sitemap.xml'?['application/xml; charset=utf-8',discovery.sitemap({base,groups:groupedPaths(),episodes:publishedWatchEntries()}),'no-cache']:path==='/robots.txt'?['text/plain; charset=utf-8',discovery.robots(base),'no-cache']:path==='/api/episodios'?['application/json; charset=utf-8',JSON.stringify(publishedEpisodes()),'no-cache']:routes[path];res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');if(!route){res.writeHead(404);return res.end(res.en?'Not found':'Não encontrado')}res.setHeader('Content-Type',route[0]);if(route[2])res.setHeader('Cache-Control',route[2].includes('86400')&&url.searchParams.has('v')?(/\.(js|css)$/.test(path)?(url.searchParams.get('v')===marca(path)?'public, max-age=2592000, immutable':'no-cache'):'public, max-age=604800'):route[2]);/* modelos 3D ficam gravados em gzip */if(path.endsWith('.bin')){res.setHeader('Vary','Accept-Encoding');if(/\bgzip\b/.test(req.headers['accept-encoding']||''))res.setHeader('Content-Encoding','gzip');else return res.end(require('zlib').gunzipSync(route[1]))}aperta(route[1],req,res);}).listen(process.env.PORT||3000,'0.0.0.0');
