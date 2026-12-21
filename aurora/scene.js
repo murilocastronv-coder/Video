@@ -14,6 +14,21 @@ sun.shadow.bias=-.0006
 const ambient=new T.HemisphereLight(0xfffdff,0xd1bb93,1.65)
 scene.add(sun,ambient)
 const skies=[0x9addff,0x80b6c3,0x8977bf,0x404671,0xffac88,0x8be4f1]
+const weatherLook={
+ clear:[0x9addff,0xd1efff,2.1,19,64],
+ mist:[0xadc4bd,0xadc4bd,1.3,7,31],
+ rain:[0x657a90,0x768ba0,1.05,9,38],
+ golden:[0xf8a879,0xe7b597,1.8,15,51],
+ night:[0x303c69,0x384670,.75,12,43]
+}
+const personalAura=new T.Mesh(new T.RingGeometry(.62,.73,32),new T.MeshBasicMaterial({color:0xaaeecc,transparent:true,opacity:.75,side:T.DoubleSide,depthWrite:false}))
+personalAura.rotation.x=-Math.PI/2;personalAura.visible=false;scene.add(personalAura)
+const rainGeometry=new T.BufferGeometry(),rainArray=new Float32Array(150*6)
+const rainAttribute=new T.BufferAttribute(rainArray,3).setUsage(T.DynamicDrawUsage)
+rainGeometry.setAttribute('position',rainAttribute)
+const rain=new T.LineSegments(rainGeometry,new T.LineBasicMaterial({color:0xafdbff,transparent:true,opacity:.58,depthWrite:false}))
+rain.frustumCulled=false;rain.visible=false;scene.add(rain)
+const rainSeeds=Array.from({length:150},(_,i)=>[((i*37)%151)/151,((i*73)%151)/151,((i*23)%151)/151])
 const light=[0xffedc4,0xffe6b9,0xc0cfff,0x92adff,0xffc583,0xffecd4]
 export function quality(n){
  r.setPixelRatio(Math.min(devicePixelRatio,[.72,1,1.35,2][n]))
@@ -192,6 +207,12 @@ const jewel=m(signal,'gem',0xffd24b,0,1.3,0,.24,.46,.24)
 jewel.material=new T.MeshStandardMaterial({color:0xffd986,emissive:0xd6810a})
 const halo=new T.Mesh(new T.TorusGeometry(.45,.027,6,36),seal.material)
 signal.add(halo)
+const conductor=group(scene)
+m(conductor,'gem',0xc64075,0,1.35,0,1.28,1.45,1.28)
+m(conductor,'gem',0xffd69a,0,1.42,.78,.42,.55,.18)
+for(const side of [-1,1])m(conductor,'rock',0x22284b,side*.95,1.22,0,.62,.68,.6)
+const checkpoint=new T.Mesh(new T.RingGeometry(.87,1.1,24),new T.MeshBasicMaterial({color:0xff7caa,side:T.DoubleSide,transparent:true,opacity:.8}))
+checkpoint.rotation.x=-Math.PI/2;checkpoint.visible=false;scene.add(checkpoint)
 const crown=group(scene)
 for(let i=0;i<7;i++){
  const a=i*Math.PI*2/7
@@ -219,9 +240,22 @@ export function start(world){
   let dt=Math.min(.1,(ms-last)/1000);last=ms
   let {me:p,time,wild,peers}=data,t=ms/1000,b=p.battle,now=time+(ms-lastUpdate)/1000
   const chapter=world.campaign.chapters[p.story.index],act=chapter?.act??5
-  scene.background.setHex(skies[act]);scene.fog.color.copy(scene.background)
-  sun.color.setHex(light[act]);sun.intensity=act===3?1.12:2.1
-  ambient.color.setHex(act===3?0xa9bfff:0xfffdff)
+  const climate=data.weather?.id,look=weatherLook[climate]
+  scene.background.setHex(look?.[0]??skies[act]);scene.fog.color.setHex(look?.[1]??skies[act])
+  scene.fog.near=look?.[3]??19;scene.fog.far=look?.[4]??64
+  sun.color.setHex(climate==='golden'?0xffc583:climate==='night'?0x92adff:light[act])
+  sun.intensity=look?.[2]??(act===3?1.12:2.1)
+  ambient.color.setHex(climate==='night'||climate==='rain'?0xbad1ff:0xfffdff)
+  rain.visible=climate==='rain'
+  if(rain.visible){
+   for(let i=0;i<rainSeeds.length;i++){
+    const [u,v,w]=rainSeeds[i],h=8*((w+10000-t*.76)%1),k=i*6
+    const x=p.x+(u-.5)*24+(.5-h*.04),z=p.z+(v-.5)*24
+    rainArray[k]=x;rainArray[k+1]=h;rainArray[k+2]=z
+    rainArray[k+3]=x+.13;rainArray[k+4]=h-.52;rainArray[k+5]=z+.04
+   }
+   rainAttribute.needsUpdate=true
+  }
   motes.position.y=.35*Math.sin(t*.86);motes.position.x=.5*Math.sin(t*.47)
   signal.visible=chapter?.kind==='visit'&&!p.story.done&&!b
   if(signal.visible){
@@ -230,6 +264,11 @@ export function start(world){
    halo.rotation.y=t; jewel.rotation.y=-t
   }
   crown.visible=!!b?.boss
+  const mission=data.liveEvent, mark=mission?.status==='finished'||mission?.status==='complete'?null:mission?.race||mission?.invasion
+  checkpoint.visible=!!mark
+  if(mark){checkpoint.position.set(mark.x,.04,mark.z);checkpoint.material.opacity=.58+.24*Math.sin(t*5)}
+  conductor.visible=!!mission?.invasion&&mission.status!=='complete'
+  if(conductor.visible){conductor.position.set(mission.invasion.x,.3*Math.sin(t*2),mission.invasion.z);conductor.rotation.y=t*.7}
   if(!initialized){player.position.set(p.x,0,p.z);player.rotation.y=.27;initialized=true}
   function follow(g,x,z){
    let dx=x-g.position.x,dz=z-g.position.z,v=Math.hypot(dx,dz)
@@ -245,11 +284,13 @@ export function start(world){
    }
    let o=others.get(q.id);follow(o,q.x,q.z)
    let pos=o.position.clone();pos.y=2.35;pos.project(camera)
-   o.label.hidden=Math.abs(pos.z)>1;o.label.textContent=q.name
+   o.label.hidden=Math.abs(pos.z)>1;o.label.textContent=(q.badge==='tides'?'♛ ':q.badge?'✦ ':'')+q.name
    o.label.style.left=(pos.x+1)*50+'%';o.label.style.top=(1-pos.y)*50+'%'
   }
   for(let [id,o] of others)if(!peers.some(v=>v.id===id)){o.label.remove();scene.remove(o);others.delete(id)}
   let {x,z}=player.position,aim=new T.Vector3(x,1,z)
+  personalAura.visible=data.welcome?.equipped==='aurora'
+  if(personalAura.visible){personalAura.position.set(x,.055,z);personalAura.material.opacity=.56+.2*Math.sin(t*2.7)}
   let cast=Math.min(1,Math.max(0,(now-p.cast)*2)),jump=Math.sin(cast*Math.PI)
   let buddy=ally[p.active]
   ally.forEach((a,i)=>a.visible=i===p.active)

@@ -73,3 +73,5 @@ dialog p{white-space:pre-line;line-height:1.55}
 .feedback{color:#ffb48c}
 #panel select{margin-top:12px}
 #quest{max-width:275px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#weather{display:block;color:#ffdd91;margin:2px 0 0}.vila-news{border-top:1px solid #ffffff38;margin-top:12px;padding-top:8px}.vila-news h3{margin:8px 0 1px;color:#ffe0a2}.vila-news p{margin:4px 0 12px}.vila-live{border:1px solid #ffffff4f;border-radius:12px;padding:10px;margin-bottom:12px}.vila-live strong{color:#ffe0a2}#panel a{color:#ffdc89}
+#live-hud{display:block;color:#ffdd91;font-size:10px;max-width:128px}

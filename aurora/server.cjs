@@ -3,6 +3,8 @@ const {randomBytes,createHash}=require('node:crypto')
 const fs=require('node:fs')
 const story=require('./progression.cjs')
 const events=require('./events.cjs')
+const village=require('./village.cjs')
+const live=require('./live-events.cjs')
 const world={
  campaign:require('./campaign.cjs'),
  houses:[[-10,-8],[10,-9],[-13,4],[12,6],[-6,-18],[7,-19]],
@@ -20,7 +22,7 @@ function reward(p,xp,gold){
 }
 function guest(t){
  return {name:'Guardião '+randomBytes(2).toString('hex'),x:0,z:6,level:1,xp:0,hp:100,energy:100,gold:25,crystals:8,
-  owned:[0],active:0,wins:0,catches:0,battle:null,auto:false,mission:false,respawn:sites.map(()=>0),
+  welcome:village.welcome(t),owned:[0],active:0,wins:0,catches:0,battle:null,auto:false,mission:false,respawn:sites.map(()=>0),
   last:t,hit:0,roll:0,shield:0,cast:0,chat:0,msg:'Mira • Encontre os Eternais perto da vila.',seq:1}
 }
 function tick(p,d,t,positions,chat){
@@ -34,6 +36,7 @@ function tick(p,d,t,positions,chat){
  }
  story.init(p)
  let a=d.action
+ if(a==='cosmetic')return village.cosmetic(p,d.value,note)
  if(a==='story')return story.action(p,d,t,positions,note,reward)
  const objective=story.current(p)
  if(objective?.kind==='visit'&&!p.story.done&&!p.battle&&Math.hypot(p.x-objective.target[0],p.z-objective.target[1])<1.45)story.complete(p,note)
@@ -111,7 +114,7 @@ function tick(p,d,t,positions,chat){
 }
 const assets=new Map(['style.css','client.js','scene.js','guardian.js','index.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
 function create(pool){
- const active=new Map(),busy=new Set(),chat=[],limits=new Map()
+ const active=new Map(),busy=new Set(),chat=[],limits=new Map(),arena=live.create()
  let schema
  const cleanup=setInterval(()=>{
   limits.clear()
@@ -131,16 +134,19 @@ function create(pool){
     session={p:row?.state||guest(Date.now()/1000),saved:0}
    }
    const t=Date.now()/1000,positions=wild(t),p=structuredClone(session.p)
-   tick(p,d,t,positions,chat)
+   const liveStatus=session.liveEvent?.status
+   const suppress=(liveStatus==='duel'||liveStatus==='invading')&&['attack','magic','capture','dodge','auto'].includes(d.action)
+   tick(p,suppress?{...d,action:undefined}:d,t,positions,chat)
+   const liveEvent=arena.step({id,p,d,t,award:(xp,gold,crystals)=>{reward(p,xp,gold);p.crystals+=crystals;},note:msg=>note(p,msg)})
    if(t-session.saved>5||p.seq!==session.p.seq||['pick','name','auto','story'].includes(d.action)){
     await pool.query('INSERT INTO aurora_guardians(id,state) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET state=excluded.state',[id,JSON.stringify(p)])
     session.saved=t
    }
-   session.p=p;active.set(id,session)
+   session.p=p;session.liveEvent=liveEvent;active.set(id,session)
    const peers=[]
-   for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z})
+   for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z,badge:village.profile(q.p,t).equipped})
    const event=events.current(t)
-   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat,event:{...event,...events.progress(p,event)}}
+   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),event:{...event,...events.progress(p,event)}}
   }finally{busy.delete(id)}
  }
  async function handle(req,res,path){
@@ -152,9 +158,11 @@ function create(pool){
   }
   res.setHeader('Content-Type','application/json')
   if(path==='/aurora/world')return res.end(publicWorld)
-  if(path==='/aurora/events'&&['GET','HEAD'].includes(req.method)){
+  if((path==='/aurora/events'||path==='/aurora/news'||path==='/aurora/live-events')&&['GET','HEAD'].includes(req.method)){
    res.setHeader('Cache-Control','public, max-age=30')
-   return res.end(req.method==='HEAD'?undefined:JSON.stringify(events.current(Date.now()/1000)))
+   const now=Date.now()/1000
+   const payload=path==='/aurora/news'?{weather:village.weather(now),posts:village.bulletin(),boutique:village.boutique,schedule:live.schedule(now)}:path==='/aurora/live-events'?live.schedule(now):events.current(now)
+   return res.end(req.method==='HEAD'?undefined:JSON.stringify(payload))
   }
   if(path!=='/aurora/sync'||req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(404);return res.end()}
   let input=''

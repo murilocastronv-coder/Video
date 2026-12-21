@@ -4,6 +4,8 @@ const {homes,localeOf}=require('./studio_eternal_home');
 const {languages,publisher,webSite}=require('./studio_discovery');
 const play='/eternal-monsters-online';
 const events=require('./aurora/events.cjs');
+const live=require('./aurora/live-events.cjs');
+const village=require('./aurora/village.cjs');
 const cover='/cartas/monsters-aurora.webp';
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const content={
@@ -126,6 +128,13 @@ function render({base,locale,verification='',now=Date.now()/1000}) {
  const f=eventCopy[l],event=events.current(now),next=events.current(event.ends);
  const i=['guardians','bonds','patrol'].indexOf(event.id),j=['guardians','bonds','patrol'].indexOf(next.id);
  const date=new Intl.DateTimeFormat(lang,{timeZone:f.tz,dateStyle:'medium',timeStyle:'short'}).format(event.ends*1000);
+ const schedule=live.schedule(now),climate=village.weather(now);
+ const liveNames={pvp:'Arena PvP',race:'Corrida da Vila',invasion:'Invasão das Marés'};
+ const weatherNames={clear:'Céu limpo',mist:'Neblina',rain:'Chuva',golden:'Fim de tarde',night:'Noite'};
+ const liveTime=n=>new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(n*1000);
+ const pt=l==='pt'? `<section class="emh-section emh-shell" id="mural"><p class="emh-kicker">MURAL DA VILA</p><h2>O que está rolando na Vila Aurora</h2><p class="emh-section-lead">${schedule.active?'Agora: '+liveNames[schedule.active.kind]:'Entre eventos'} · Próximo: ${liveNames[schedule.next.kind]} às ${liveTime(schedule.next.starts)} (Brasília). Clima: ${weatherNames[climate.id]}.</p><div class="emh-grid"><article><h3>Arena PvP</h3><p>Entre na fila e dispute um duelo de habilidade contra outro guardião. Sem apostas.</p></article><article><h3>Corrida da Vila</h3><p>Siga os pontos do circuito na ordem e termine antes do tempo acabar.</p></article><article><h3>Invasão das Marés</h3><p>Enfrente o invasor durante a janela do evento. A luta é individual e o prêmio é virtual.</p></article></div></section>
+ <section class="emh-section emh-shell"><p class="emh-kicker">BOAS-VINDAS</p><h2>Seu primeiro guardião ganha 48 horas de VIP</h2><p class="emh-section-lead">Novos guardiões recebem um selo VIP temporário e 500 pontos para trocar por visuais. Sem cartão, assinatura, cobrança automática ou vantagem em PvP.</p></section>
+ <section class="emh-section emh-shell" data-aurora-share><h2>Chame sua galera</h2><p class="emh-section-lead">Manda o link para quem curte capturar criaturas, explorar e jogar com os amigos.</p><label for="aurora-share-url">Link do jogo</label><div class="emh-share"><input id="aurora-share-url" type="url" readonly data-share-url value="https://muriloarts.art/eternal-monsters-online"><button class="emh-button" type="button" data-share-native hidden>Compartilhar</button><button class="emh-button neutral" type="button" data-share-copy hidden>Copiar link</button></div><p role="status" aria-live="polite" data-share-status></p></section><script src="/cartas/aurora-share.js?v=1" defer></script>`:'';
  const title='Eternal Monsters Online · O Sino das Marés | Murilo Arts';
  const url=base+homes[l];
  const icon='<img width="35" height="35" src="/cartas/monsters-emblem.svg" alt="">';
@@ -144,7 +153,7 @@ function render({base,locale,verification='',now=Date.now()/1000}) {
  <div class="emh-stats emh-shell">${['30','10','02'].map((n,i)=>'<div><strong>'+n+'</strong><span>'+esc(c.stats[i])+'</span></div>').join('')}</div>
  <section id="como-jogar" class="emh-section emh-shell"><h2>${esc(c.how)}</h2><div class="emh-grid">${c.cards.map(([n,h,p])=>'<article><p class="emh-index">'+n+'</p><h3>'+esc(h)+'</h3><p>'+esc(p)+'</p></article>').join('')}</div></section>
  <section id="eventos" class="emh-section emh-shell"><p class="emh-kicker"><span></span>${esc(f.badge)}</p><h2>${esc(f.heading)}</h2><p class="emh-section-lead">${esc(f.auto)}</p><article class="emh-event"><div><h3>${esc(f.names[i])}</h3><p>${esc(f.goals[i].replace('{n}',event.goal))}</p><ul>${[event.gold,event.xp,event.crystals].map((n,k)=>'<li>+'+n+' '+esc(f.units[k])+'</li>').join('')}</ul></div><div class="emh-next"><p>${esc(f.until)} · <time datetime="${new Date(event.ends*1000).toISOString()}">${esc(date+' '+f.zone)}</time></p><strong>${esc(f.names[j])}</strong><p><a href="${play}">${esc(c.play)} →</a></p></div></article></section>
- <section id="roadmap" class="emh-section emh-shell"><p class="emh-kicker">${esc(c.road)}</p><h2>${esc(c.roadmapTitle)}</h2><p class="emh-section-lead">${esc(c.roadLead)}</p><ol class="emh-timeline">${c.stages.map(([s,h,p],i)=>'<li data-step="'+i+'"><span class="emh-step" aria-hidden="true">0'+(i+1)+'</span><article><p class="emh-index">'+esc(s)+'</p><h3>'+esc(h)+'</h3><p>'+esc(p)+'</p></article></li>').join('')}</ol></section>
+ ${pt}<section id="roadmap" class="emh-section emh-shell"><p class="emh-kicker">${esc(c.road)}</p><h2>${esc(c.roadmapTitle)}</h2><p class="emh-section-lead">${esc(c.roadLead)}</p><ol class="emh-timeline">${c.stages.map(([s,h,p],i)=>'<li data-step="'+i+'"><span class="emh-step" aria-hidden="true">0'+(i+1)+'</span><article><p class="emh-index">'+esc(s)+'</p><h3>'+esc(h)+'</h3><p>'+esc(p)+'</p></article></li>').join('')}</ol></section>
  <section class="emh-section emh-shell"><h2>${esc(c.faq)}</h2><div class="emh-questions">${c.questions.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join('')}</div></section>
  <section class="emh-final emh-shell"><h2>${esc(c.end)}</h2>${button}</section></main>
  <footer class="emh-shell"><span>© Murilo Arts · Eternal Monsters Online</span><a href="${l==='pt'?'/privacidade':'/en/privacy'}">${esc(c.privacy)}</a></footer>

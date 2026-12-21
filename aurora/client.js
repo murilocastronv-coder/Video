@@ -16,7 +16,11 @@ function flash(msg){
  $('output').textContent=msg;$('output').style.opacity=1
  clearTimeout(timer);timer=setTimeout(()=>$('output').style.opacity=0,3000)
 }
-function send(action,value){if(queue.length<5)queue.push({action,value})}
+function send(action,value){
+ const status=state?.liveEvent?.status
+ if((status==='duel'||status==='invading')&&['attack','dodge'].includes(action))action=action==='attack'?'liveStrike':'liveGuard'
+ if(queue.length<5)queue.push({action,value})
+}
 for(let id of ['auto','attack','magic','capture','dodge'])btn(id,()=>send(id))
 btn('plus',()=>scale(-1));btn('minus',()=>scale(1))
 onkeydown=e=>{
@@ -50,6 +54,8 @@ function map(d){
  for(let [x,z] of world.houses){ctx.fillStyle='#723a44';ctx.fillRect(110+x*4.4,110+z*4.4,20,20)}
  d.wild.forEach(([x,z],i)=>{if(d.me.respawn[i]<=d.time)dot(x,z,6,colors[i])})
  for(let p of d.peers)dot(p.x,p.z,6,'#abfdff')
+ const marker=d.liveEvent?.race||d.liveEvent?.invasion
+ if(marker&&Number.isFinite(marker.x)&&Number.isFinite(marker.z)){dot(marker.x,marker.z,11,'#e45166');dot(marker.x,marker.z,5,'#fff4c2')}
  let p=d.me
  const chapter=world.campaign.chapters[p.story.index]
  if(chapter?.kind==='visit'&&!p.story.done){
@@ -61,11 +67,13 @@ function map(d){
 function text(id,v){let a=$('#'+id);if(a.textContent!==String(v))a.textContent=v}
 function paint(d,action){
  let p=d.me,b=p.battle
- text('name',(p.story.ending!=null?'♛ ':'')+p.name);text('level','Nv. '+p.level)
+ text('name',(d.welcome?.vip?'VIP · ':d.welcome?.equipped?'✦ ':p.story.ending!=null?'♛ ':'')+p.name);text('level','Nv. '+p.level)
  text('wallet','● '+p.gold+'　◇ '+p.crystals)
  text('buddy',world.names[p.active]+(p.level>=3?' ✦':'')+' · '+Math.ceil(p.hp)+' PV')
  for(let [id,val] of Object.entries({life:p.hp,power:p.energy,xp:100*p.xp/(40*p.level)}))$('#'+id).style.width=Math.min(100,val)+'%'
  text('status',(d.peers.length+1)+' online')
+ text('weather',climateName[d.weather?.id]||'')
+ text('live-hud',liveHud(d.liveEvent))
  // Original first-bond quest stays available in the team panel.
  $('#target').hidden=!b
  if(b){
@@ -75,9 +83,13 @@ function paint(d,action){
  }
  $('#capture small').textContent=b?d.chance+'%':'Vínculo'
  $('#auto').classList.toggle('on',p.auto)
- $('#magic').disabled=p.energy<35
- $('#dodge').disabled=!b||d.time<p.roll
- $('#capture').disabled=!p.crystals||!!b?.boss
+ const activity=d.liveEvent,status=activity?.status,liveBattle=status==='duel'||status==='invading'
+ const combat=status==='duel'?activity.pvp:activity?.invasion
+ $('#magic').disabled=liveBattle||p.energy<35
+ $('#auto').disabled=liveBattle
+ $('#dodge').disabled=liveBattle?!activity.actions.includes('liveGuard')||d.time<combat.guardReadyAt:!b||d.time<p.roll
+ $('#attack').disabled=liveBattle&&(!activity.actions.includes('liveStrike')||d.time<combat.strikeReadyAt)
+ $('#capture').disabled=liveBattle||!p.crystals||!!b?.boss
  if(seq!==p.seq){seq=p.seq;flash(p.msg);sound(840)}
  if(state&&p.cast!==state.me.cast)sound(190+25*p.active)
  if(mode==='chat'&&dialog.open){
@@ -85,7 +97,8 @@ function paint(d,action){
   if(log.textContent!==str){log.textContent=str;log.scrollTop=log.scrollHeight}
  }
  map(d);state=d;update(d);narrative(p,action)
- if(mode==='events'&&dialog.open)paintEvent(d.event,d.time)
+ if(mode==='events'&&dialog.open){paintEvent(d.event,d.time);paintLive(d.liveEvent)}
+ if(mode==='village'&&dialog.open)paintVillage(d)
 }
 function open(id,title,html){
  mode=id;keys.clear();text('title',title);$('#panel').innerHTML=html;dialog.showModal()
@@ -198,6 +211,74 @@ btn('bag',()=>{
  $('#buy').disabled=p.gold<10
  for(let a of ['buy','home'])btn(a,()=>{send(a);dialog.close()})
 })
+const climateName={clear:'☀ Céu limpo',mist:'≋ Neblina',rain:'☂ Chuva',golden:'◒ Fim de tarde',night:'☾ Noite'}
+const liveNames={pvp:'Arena PvP',race:'Corrida da Vila',invasion:'Invasão das Marés'}
+const liveStates={idle:'Disponível',queued:'Procurando adversário',duel:'Duelo em andamento',won:'Vitória',lost:'Derrota',draw:'Empate',racing:'Corrida em andamento',finished:'Corrida concluída',invading:'Invasão em andamento',defeated:'Você foi derrotado',complete:'Invasão concluída'}
+const liveActions={liveJoin:'Participar',liveLeave:'Sair',liveStrike:'Atacar',liveGuard:'Defender'}
+const bestTime=n=>Number.isFinite(n)?Number(n).toFixed(1)+' s':'—'
+const localTime=n=>Number.isFinite(n)?new Date(n*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'
+function liveHud(e){
+ if(!e)return ''
+ if(e.status==='racing')return 'Corrida · siga o ponto rosa'
+ if(e.status==='duel')return 'PvP · '+e.pvp.hp+' PV'
+ if(e.status==='invading')return 'Invasão · siga o ponto rosa'
+ if(e.status==='queued')return 'Arena · na fila'
+ return ''
+}
+let liveButtons=''
+function paintLive(e){
+ if(!e)return
+ text('live-title',e.active?liveNames[e.active.kind]:'Intervalo entre eventos')
+ text('live-next',e.next?'Próximo: '+liveNames[e.next.kind]+' às '+localTime(e.next.starts)+' no seu horário.':'')
+ const m=e.pvp,rr=e.race,h=e.invasion
+ let detail=e.active?liveStates[e.status]||'':''
+ if(m)detail+=' · '+m.opponent+' · seus PV '+m.hp+' / '+m.maxHp+' · oponente '+m.opponentHp+' PV.'
+ if(rr&&e.status==='racing')detail+=' · Siga o marcador rosa no mapa. Próximo ponto: '+Math.min(rr.checkpoint+1,rr.total)+' de '+rr.total+'.'
+ if(rr&&e.status==='idle'&&!rr.nearStart)detail+=' · Vá até o ponto rosa, na entrada da vila, para largar.'
+ if(rr&&e.status==='finished')detail+=' · '+bestTime(rr.result??rr.elapsed)
+ if(h)detail+=' · '+h.name+' ('+h.hp+'/'+h.maxHp+' PV) · resistência '+h.life+'/'+h.maxLife+'. Aproxime-se do marcador.'
+ text('live-detail',detail)
+ const actions=e.actions.filter(a=>a!=='liveJoin'||(!rr||rr.nearStart)&&(!h||h.nearby))
+ const sig=actions.join(',')
+
+ if(sig===liveButtons)return
+ liveButtons=sig
+ const box=$('#live-controls');box.replaceChildren()
+ for(const a of actions){
+  if(!Object.hasOwn(liveActions,a))continue
+  const b=document.createElement('button');b.textContent=liveActions[a]
+  b.onclick=()=>{send(a);if((a==='liveJoin'&&e.active?.kind!=='pvp')||a==='liveLeave')dialog.close()}
+  box.append(b)
+ }
+}
+function paintVillage(d){
+ text('village-weather',climateName[d.weather?.id]||'')
+ const w=d.welcome
+ text('village-vip',w?.vip?'VIP de boas-vindas até '+new Date(w.vipUntil*1000).toLocaleString('pt-BR')+'. Sem cobrança automática.':'VIP de boas-vindas: 48 horas para novos guardiões, sem cobrança.')
+ text('village-points',(w?.points??0)+' pontos cosméticos disponíveis')
+ for(const [id,price,label] of [['aurora',250,'Aura da Aurora'],['tides',500,'Insígnia das Marés']]){
+  const el=$('#cosmetic-'+id)
+  const owned=w?.items.includes(id)
+  el.disabled=!owned&&(w?.points??0)<price
+  el.textContent=label+' · '+(w?.equipped===id?'Remover':owned?'Equipar':price+' pontos')
+ }
+}
+async function villagePanel(){
+ if(dialog.open)dialog.close()
+ open('village','Mural da Vila','<p id="village-weather"></p><p id="village-vip"></p><p id="village-points"></p><button id="cosmetic-aurora"></button> <button id="cosmetic-tides"></button><div id="village-news" class="vila-news"></div>')
+ btn('cosmetic-aurora',()=>send('cosmetic','aurora'));btn('cosmetic-tides',()=>send('cosmetic','tides'))
+ if(state)paintVillage(state)
+ try{
+  const result=await fetch('/aurora/news')
+  if(!result.ok)throw Error('Mural')
+  const news=await result.json(),box=$('#village-news')
+  if(!box||!dialog.open||mode!=='village')return
+  for(const post of news.posts){
+   const h=document.createElement('h3'),p=document.createElement('p')
+   h.textContent=post.title;p.textContent=post.text;box.append(h,p)
+  }
+ }catch{const box=$('#village-news');if(box)box.textContent='Notícias indisponíveis agora. Tente de novo em instantes.'}
+}
 const eventNames={guardians:'Guardiões da Vila',bonds:'Festival dos Vínculos',patrol:'Patrulha das Marés'}
 function paintEvent(e,t){
  if(!e)return
@@ -210,8 +291,10 @@ function paintEvent(e,t){
 }
 btn('events',()=>{
  if(!state?.event)return
- open('events','Eventos da Vila','<h3 id="event-name"></h3><p id="event-goal"></p><p><strong id="event-progress"></strong></p><p id="event-award"></p><p id="event-time"></p><p>O prêmio virtual é creditado automaticamente ao alcançar a meta.</p><a href="/#eventos">Ver calendário no site</a>')
- paintEvent(state.event,state.time)
+ liveButtons=''
+ open('events','Eventos da Vila','<div class="vila-live"><strong id="live-title"></strong><p id="live-detail"></p><p id="live-next"></p><div id="live-controls"></div></div><h3 id="event-name"></h3><p id="event-goal"></p><p><strong id="event-progress"></strong></p><p id="event-award"></p><p id="event-time"></p><p>O prêmio virtual é creditado ao alcançar a meta.</p><button id="open-village">Mural, VIP e visuais</button> <a href="/#eventos">Ver calendário no site</a>')
+ btn('open-village',villagePanel)
+ paintEvent(state.event,state.time);paintLive(state.liveEvent)
 })
 btn('chat',()=>{
  open('chat','Chat da vila','<p id="log"></p><form class="row"><input placeholder="Mensagem" maxlength="100" required><button>Enviar</button></form>')
