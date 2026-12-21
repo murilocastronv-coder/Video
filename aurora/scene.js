@@ -1,0 +1,265 @@
+import * as T from '/darkness/three.js'
+import {makeHero} from './guardian.js'
+export const colors=['#45dbec','#96de48','#ff7749','#52986d','#7479f8','#a7eaff','#ffce3c','#f899d4','#9765d6','#db4665']
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.1,160)
+const r=new T.WebGLRenderer({antialias:true,canvas:document.querySelector('#view')})
+scene.background=new T.Color(0x9addff)
+scene.fog=new T.Fog(0xc3ebf2,19,64)
+const sun=new T.DirectionalLight(0xffedc4,2.1)
+sun.position.set(-15,27,10)
+sun.castShadow=true
+Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,far:80})
+sun.shadow.mapSize.set(1024,1024)
+sun.shadow.bias=-.0006
+scene.add(sun,new T.HemisphereLight(0xfffdff,0xd1bb93,1.65))
+export function quality(n){
+ r.setPixelRatio(Math.min(devicePixelRatio,[.72,1,1.35,2][n]))
+ r.shadowMap.enabled=n>0
+ r.shadowMap.type=T.PCFSoftShadowMap
+ resize()
+}
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}
+window.addEventListener('resize',resize)
+quality(1)
+const geo={orb:new T.SphereGeometry(1,16,12),box:new T.BoxGeometry(),cone:new T.ConeGeometry(1,1,8),rock:new T.DodecahedronGeometry(),rod:new T.CylinderGeometry(1,1,1,12),gem:new T.OctahedronGeometry()}
+const materials=new Map()
+function group(p,x=0,y=0,z=0){
+ let g=new T.Group();p.add(g);g.position.set(x,y,z);return g
+}
+function m(p,shape,col,x,y,z,w,h=w,d=w){
+ if(!materials.has(col))materials.set(col,new T.MeshStandardMaterial({color:col,roughness:.8}))
+ let a=new T.Mesh(geo[shape],materials.get(col))
+ a.position.set(x,y,z);a.scale.set(w,h,d);p.add(a);a.castShadow=a.receiveShadow=true;return a
+}
+const land=group(scene),wood=0x663747,cream=0xffefca,navy=0x22304a,mint=0x22b4b1
+let seed=735
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+function house(x,z,i){
+ let g=group(land,x,0,z),roof=[0xc84a39,0x34659a,0x278892][i%3]
+ g.rotation.y=x<0?.45:-.45
+ m(g,'box',cream,0,1.58,0,4,3.16,3.6)
+ for(let a of [-1,1]){
+  m(g,'box',roof,a*1.21,3.78,0,3.05,.29,4.7).rotation.z=-a*.59
+  m(g,'box',wood,a*1.21,3.66,0,3.1,.18,4.74).rotation.z=-a*.59
+  for(let b of [-1,1])m(g,'box',wood,1.94*a,1.5,1.78*b,.21,3.2,.22)
+  m(g,'box',wood,1.29*a,1.62,1.82,.94,1.25,.12)
+  m(g,'box',0xffc054,1.29*a,1.62,1.91,.73,1,.09)
+  m(g,'box',wood,1.29*a,1.62,2,.08,1,.08)
+  m(g,'box',wood,1.29*a,1.62,2,.75,.08,.08)
+  m(g,'box',wood,1.29*a,.98,2,.99,.25,.49)
+  for(let j=-1;j<=1;j++)m(g,'rock',j?0xe4557c:0xffae33,1.29*a+j*.29,1.17,2.12,.17)
+ }
+ m(g,'cone',cream,0,3.72,0,2.12,1.44,2.08)
+ m(g,'box',wood,0,1,1.84,1.1,2.15,.16)
+ m(g,'orb',0xffc756,.33,1,1.95,.088)
+ m(g,'box',wood,0,2.95,0,4.2,.2,3.8)
+ m(g,'box',0x94545a,1.36,4,-.8,.61,2,.6)
+ m(g,'box',wood,1.36,4.96,-.8,.77,.24,.77)
+}
+function terrain(world){
+ world.houses.forEach(([x,z],i)=>house(x,z,i))
+ m(land,'box',0x85c869,0,-.55,0,38,1,46)
+ m(land,'box',0x34b9d1,0,-1.2,0,120,1,120)
+ for(let j=0;j<175;j++)m(land,'box',0x91f5f4,rand()*90-45,-.69,rand()*90-45,rand()*2,.02,.1)
+ m(land,'box',0xe8c892,0,-.055,0,4,.038,46)
+ for(let z of [5,-9,-18])m(land,'box',0xe8c892,0,-.06,z,30,.04,3)
+ for(let j=0;j<110;j++)m(land,'rod',j%3?0xf9dba7:0xd9b481,rand()*3.7-1.85,-.03,rand()*45-22.5,.12+rand()*.28,.018,.14)
+ for(let j=0;j<76;j++){
+  let a=j*2.4,x=Math.cos(a),z=Math.sin(a),d=35+rand()*22,h=6+rand()*18
+  m(land,'cone',j%2?0x6498a0:0x7297aa,x*d,h*.5-2,z*d,9,h,9)
+  m(land,'cone',0xf3ffff,x*d,h*.84-1.96,z*d,2.95,h*.33,2.95)
+  if(j%3==0)for(let k=0;k<4;k++)m(land,'orb',0xffffff,x*d+k*2,11+rand()*3,z*d,4,2,2)
+  let u=j%2?(j%4==1?18:-18):rand()*35-17.5,v=j%2?rand()*44-22:(j%4?22:-22)
+  let tree=group(land,u,0,v),s=.6+rand()*.85
+  tree.scale.setScalar(s)
+  m(tree,'rod',wood,0,1,0,.24,2.7,.24)
+  for(let k=0;k<3;k++){
+   if(j%3)m(tree,'cone',[0x16786a,0x279b76,0x51be7e][k],0,2+k,0,1.78-k*.27,2.9,1.78-k*.27)
+   else m(tree,'rock',[0xe97991,0xf6a3ac,0xffbbba][k],k*.79-.8,2.8+rand(),0,1.67)
+  }
+ }
+ for(let j=0;j<840;j++){
+  let x=rand()*36-18,z=rand()*44-22
+  if(Math.abs(x)<2.12||[5,-9,-18].some(v=>Math.abs(v-z)<1.6))continue
+  m(land,'cone',j%2?0x55ad57:0xb1de5f,x,.085,z,.095,.35,.1).rotation.z=.34
+  if(j%3==0)m(land,'rock',[0xffcf3c,0xffffff,0xfc7083][j%5%3],x,.24,z,.095)
+ }
+ // Batch scenery into shared geometry draws.
+ land.updateMatrixWorld(true)
+ let batches={}
+ land.traverse(o=>{if(o.isMesh)(batches[o.geometry.id+'-'+o.material.id]??=[]).push(o)})
+ for(let a of Object.values(batches)){
+  let b=new T.InstancedMesh(a[0].geometry,a[0].material,a.length)
+  a.forEach((v,i)=>b.setMatrixAt(i,v.matrixWorld))
+  b.castShadow=b.receiveShadow=true;scene.add(b)
+ }
+ land.clear()
+}
+function guardian(coat){
+ let g=group(scene),body=group(g,0,.83),legs=[],arms=[]
+ const skin=0xffc29b,hair=0x422739
+ m(body,'orb',coat,0,.19,0,.33,.46,.23)
+ m(body,'rod',navy,0,-.045,0,.307,.13,.24)
+ m(body,'orb',skin,0,.8,0,.345,.39,.336)
+ m(body,'orb',hair,0,.99,-.07,.399,.336,.38)
+ m(body,'orb',hair,0,.81,-.19,.385,.386,.24)
+ m(body,'orb',0xf4493b,0,.51,0,.36,.097,.32)
+ m(body,'box',0xffb442,0,.18,-.265,.46,.5,.21)
+ m(body,'box',wood,0,.23,-.38,.49,.11,.06)
+ m(body,'gem',cream,0,.21,-.428,.09)
+ for(let i of [-1,1]){
+  m(body,'orb',navy,i*.129,.785,.309,.043,.071,.032)
+  m(body,'orb',hair,i*.293,.965,.16,.098,.233,.164).rotation.z=i*.36
+  m(body,'orb',hair,i*.118,1.071,.254,.133,.16,.103).rotation.z=i*.48
+  let leg=group(g,i*.155,.76),arm=group(body,i*.32,.4)
+  m(leg,'rod',navy,0,-.29,0,.124,.59,.13)
+  m(leg,'orb',wood,0,-.605,.053,.155,.16,.218)
+  m(arm,'orb',coat,0,-.188,0,.123,.291,.136)
+  m(arm,'orb',skin,0,-.474,0,.103,.125,.11)
+  legs.push(leg);arms.push(arm)
+ }
+ g.walk=(t,v)=>{legs.forEach((l,i)=>{l.rotation.x=(i?1:-1)*Math.sin(t*11)*.69*v;arms[i].rotation.x=-l.rotation.x});body.position.y=.83+Math.sin(t*3)*.016+v*.046*Math.abs(Math.sin(t*11))}
+ return g
+}
+const pupils=new T.MeshStandardMaterial({color:0x101324,roughness:.16})
+const iris=new T.MeshStandardMaterial({color:0x227e90,roughness:.24})
+const sphere=new T.SphereGeometry(1,32,24)
+const highlight=new T.MeshBasicMaterial({color:0xffffff})
+function bead(p,material,x,y,z,w,h,d){
+ const o=new T.Mesh(sphere,material);o.position.set(x,y,z);o.scale.set(w,h,d);p.add(o);return o
+}
+function beast(i){
+ const eyes=[],fins=[]
+ let g=group(scene),a=group(g,0,.61),col=colors[i],accent=[0xff8e80,0xffda49,0xffba39,0xdac26f,0x66dcff,0xe3fcff,0x4c3f56,0xffe6f4,0xa0e7fd,0xffc154][i],feet=[]
+ let width=[.61,.48,.48,.69,.65,.49,.43,.48,.44,.55][i]
+ const shell=m(a,'orb',col,0,0,0,width,.55,.49);shell.geometry=sphere;shell.material.roughness=.38
+ m(a,'orb',cream,0,-.19,.196,width*.8,.339,.33).geometry=sphere
+ for(let k of [-1,1]){
+  const eye=group(a,k*.21,.074,.445);eyes.push(eye);eye.rotation.y=k*.31
+  bead(eye,pupils,0,0,0,.093,.122,.061)
+  bead(eye,iris,0,-.007,.019,.081,.105,.054)
+  bead(eye,pupils,0,.009,.038,.068,.084,.047)
+  bead(eye,highlight,-.022,.052,.079,.019,.021,.012)
+  bead(eye,highlight,.021,-.039,.078,.008,.008,.006)
+  for(let n=0;n<3;n++){
+   const u=.085+.073*n,v=.345-.025*n
+   const depth=.49*Math.sqrt(1-(u/width)**2-(v/.55)**2)
+   m(a,'orb',cream,k*u,v,depth,.024-.004*n)
+  }
+  m(a,'orb',0xf68887,k*.309,-.043,.394,.071,.036,.051)
+  feet.push(m(a,'orb',accent,k*.231,-.461,.12,.169,.145,.213))
+  if([0,4,8,9].includes(i))for(let j=0;j<3;j++)
+  {
+   const fin=m(a,i===9?'gem':'orb',accent,k*(width+.055),.21-j*.145,-.07,.092,.29+j*.03,.09)
+   fins.push([fin,-k*(.72+j*.51)])
+   m(fin,'orb',cream,0,.18,.88,.23,.7,.13)
+  }
+  if([1,3,7].includes(i))m(a,i===7?'gem':'orb',accent,.185*k,.58,0,.156,.39,.144).rotation.z=-k*.67
+  if([2,5,6,9].includes(i))m(a,'cone',accent,k*.296,.57,0,.154,i===5?.78:.49,.162).rotation.z=-k*.31
+  if(i===4||i===8)m(a,'orb',accent,k*.39,-.22,-.41,.2,.11,.43)
+ }
+ if(i===3)m(a,'rock',0x4a7961,0,.15,-.21,.69,.55,.41)
+ if(i===2||i===6||i===9)m(a,'gem',accent,0,.29,.425,.078,.115,.057)
+ const smile=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-.068,-.068,.501],[0,-.087,.511],[.068,-.068,.501]].map(p=>new T.Vector3(...p))),12,.007,6),pupils)
+ a.add(smile)
+ let halo=m(a,'gem',0xffd859,0,1.09,0,.16,.26,.16)
+ g.animate=(t,evolved=false)=>{
+  eyes.forEach(e=>e.scale.y=1-.96*Math.pow(Math.max(0,Math.cos(t*1.65+i-2)),125))
+  fins.forEach(([f,z],n)=>f.rotation.z=z+.085*Math.sin(3*t+n*.53))
+  a.scale.y=1+.026*Math.sin(t*2.5+i)
+  a.position.y=.615+Math.abs(Math.sin(t*3+i))*(i===8?.35:.089)
+  feet.forEach((f,j)=>f.position.z=.12+Math.sin(t*6+j*Math.PI)*.085)
+  a.rotation.z=.049*Math.sin(t*3+i);halo.visible=evolved;halo.rotation.y=t*3
+ }
+ return g
+}
+const player=makeHero(scene),others=new Map(),animals=colors.map((_,i)=>beast(i)),ally=colors.map((_,i)=>beast(i))
+const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffcc37,side:T.DoubleSide}))
+scene.add(ring);ring.rotation.x=-Math.PI/2
+const bolt=m(scene,'gem',0xfffdb0,0,0,0,.26)
+let portrait=false
+document.querySelector('#portrait').onclick=()=>{
+ portrait=!portrait
+ document.body.classList.toggle('portrait',portrait)
+ document.querySelector('#portrait').classList.toggle('on',portrait)
+}
+export let yaw=0
+let zoom=6.4,pitch=.305,drag,frame,last=0,data,lastUpdate,initialized=false
+const canvas=r.domElement
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}
+canvas.onpointermove=e=>{if(drag){yaw-=(e.clientX-drag[0])*.008;pitch=Math.max(.07,Math.min(1.33,pitch+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]}}
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null
+export function scale(v){zoom=Math.max(3,Math.min(15,zoom+v))}
+canvas.onwheel=e=>scale(e.deltaY*.008)
+export function update(d){data=d;lastUpdate=performance.now()}
+export function start(world){
+ terrain(world)
+ function render(ms){
+  frame=requestAnimationFrame(render)
+  if(!data||document.hidden||ms-last<24)return
+  let dt=Math.min(.1,(ms-last)/1000);last=ms
+  let {me:p,time,wild,peers}=data,t=ms/1000,b=p.battle,now=time+(ms-lastUpdate)/1000
+  if(!initialized){player.position.set(p.x,0,p.z);player.rotation.y=.27;initialized=true}
+  function follow(g,x,z){
+   let dx=x-g.position.x,dz=z-g.position.z,v=Math.hypot(dx,dz)
+   if(v>.04)g.rotation.y=Math.atan2(dx,dz)
+   g.position.lerp(new T.Vector3(x,0,z),v>6?1:1-Math.exp(-dt*12))
+   g.walk(t,Math.min(1,v*3))
+  }
+  follow(player,p.x,p.z)
+  for(let q of peers){
+   if(!others.has(q.id)){
+    let o=guardian(0xce4263);o.position.set(q.x,0,q.z)
+    let label=document.createElement('span');label.className='label';document.body.append(label);o.label=label;others.set(q.id,o)
+   }
+   let o=others.get(q.id);follow(o,q.x,q.z)
+   let pos=o.position.clone();pos.y=2.35;pos.project(camera)
+   o.label.hidden=Math.abs(pos.z)>1;o.label.textContent=q.name
+   o.label.style.left=(pos.x+1)*50+'%';o.label.style.top=(1-pos.y)*50+'%'
+  }
+  for(let [id,o] of others)if(!peers.some(v=>v.id===id)){o.label.remove();scene.remove(o);others.delete(id)}
+  let {x,z}=player.position,aim=new T.Vector3(x,1,z)
+  let cast=Math.min(1,Math.max(0,(now-p.cast)*2)),jump=Math.sin(cast*Math.PI)
+  let buddy=ally[p.active]
+  ally.forEach((a,i)=>a.visible=i===p.active)
+  buddy.position.set(x-1.13*Math.cos(yaw),jump*.62,z+1.13*Math.sin(yaw))
+  buddy.scale.setScalar(p.level>=3?1.12:.84)
+  buddy.animate(t,p.level>=3)
+  buddy.rotation.y=player.rotation.y
+  player.rotation.z=now<p.shield?.42:0
+  ring.visible=false;bolt.visible=false
+  animals.forEach((o,i)=>{
+   o.visible=p.respawn[i]<=time
+   let [u,v]=wild[i]
+   o.position.set(u,0,v);o.animate(t)
+   o.rotation.y=Math.atan2(x-u,z-v)
+   o.rotation.x=0
+   if(b?.i===i){
+    aim.lerp(new T.Vector3(u,1,v),.45)
+    player.rotation.y=o.rotation.y+Math.PI
+    buddy.lookAt(u,buddy.position.y,v)
+    let lunge=Math.sin(Math.min(1,(now-b.enemy)*2)*Math.PI)
+    o.position.lerp(player.position,.45*lunge)
+    o.position.y=.42*lunge
+    o.rotation.x=-jump*.45
+    ring.visible=true;ring.position.set(u,.02,v)
+    bolt.visible=cast<1;bolt.position.lerpVectors(buddy.position,o.position,cast);bolt.position.y+=.65
+   }
+  })
+  let dist=zoom*Math.max(1,Math.min(1.95,(b?1.13:.64)/camera.aspect))
+  for(let j=.6;j<dist;j+=.25){
+   let u=aim.x+j*Math.sin(yaw)*Math.cos(pitch),v=aim.z+j*Math.cos(yaw)*Math.cos(pitch)
+   if(aim.y+j*Math.sin(pitch)<5&&world.houses.some(([a,h])=>Math.abs(u-a)<2.62&&Math.abs(v-h)<2.62)){dist=j;break}
+  }
+  camera.position.set(aim.x+dist*Math.sin(yaw)*Math.cos(pitch),aim.y+dist*Math.sin(pitch),aim.z+dist*Math.cos(yaw)*Math.cos(pitch))
+  if(portrait&&b)document.querySelector('#portrait').click()
+  if(portrait){
+   aim.set(x,1.74,z)
+   const range=Math.max(1.25,.84/camera.aspect)*Math.max(.82,zoom/6.4)
+   camera.position.set(x+Math.sin(player.rotation.y+yaw)*range,1.81,z+Math.cos(player.rotation.y+yaw)*range)
+  }
+  camera.lookAt(aim)
+  r.render(scene,camera)
+ }
+ requestAnimationFrame(render)
+}

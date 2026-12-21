@@ -1,0 +1,27 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,"><title>ETERNAL MONSTERS ONLINE • Murilo Arts</title>
+<link rel="stylesheet" href="/aurora/style.css">
+<canvas id="view"></canvas>
+<header class="glass">
+<div class="brand">ETERNAL <em>MONSTERS</em> <small>ONLINE</small></div>
+<div class="row"><strong id="name">Conectando…</strong><span id="level"></span></div>
+<div class="bar"><i id="life"></i></div><div class="bar"><i id="power"></i></div><div class="bar"><i id="xp"></i></div>
+<div class="row"><span id="buddy"></span><span id="wallet"></span></div>
+</header>
+<nav><button id="bag">Equipe e mochila</button><button id="chat">Chat</button><button id="prefs" aria-label="Configurações">⚙</button></nav>
+<section id="map"><canvas width="240" height="240" id="radar"></canvas><b>Vila Aurora</b><small id="status">Entrando…</small></section>
+<div id="target" class="glass" hidden><div class="row"><strong id="foe"></strong><small id="element"></small></div><div class="bar"><i id="enemy"></i></div><span id="count"></span></div>
+<button id="quest"></button>
+<output></output>
+<div id="stick"><div id="nub"></div></div>
+<div id="zoom"><button id="portrait" aria-label="Ver rosto" title="Ver rosto">◎</button><button id="plus">+</button><button id="minus">−</button></div>
+<div id="skills">
+<button id="auto">AUTO</button>
+<button id="capture">◇<small>Vínculo</small></button>
+<button id="magic">✦<small>Magia</small></button>
+<button id="dodge">➤<small>Esquiva</small></button>
+<button id="attack">⚔<small>Atacar</small></button>
+</div>
+<footer>WASD · Mover　 /　 Arraste · Câmera　 /　 Espaço · Atacar</footer>
+<dialog><div class="row"><strong id="title"></strong><button id="close">Fechar</button></div><div id="panel"></div></dialog>
+<script type="module" src="/aurora/client.js"></script></html>

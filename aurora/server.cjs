@@ -1,0 +1,156 @@
+'use strict'
+const {randomBytes,createHash}=require('node:crypto')
+const fs=require('node:fs')
+const world={
+ houses:[[-10,-8],[10,-9],[-13,4],[12,6],[-6,-18],[7,-19]],
+ names:'Lumiri Florim Brasejo Musgote Pluvia Frísio Faísca Miral Vesper Dracora'.split(' '),
+ elements:'Água Natureza Fogo Natureza Água Gelo Elétrico Cristal Espírito Dragão'.split(' ')
+}
+const sites=[[2,1],[-3,0],[5,-4],[-4,-7],[3,-12],[-2,10],[6,13],[-8,14],[0,-20],[13,16]]
+const wild=t=>sites.map(([x,z],i)=>[x+Math.sin(t*.51+i)*.85,z+Math.cos(t*.39+i)*.8])
+const chance=b=>b?Math.round(90-63*b.hp/b.max):0
+function note(p,msg){p.msg=msg;p.seq++}
+function reward(p,xp,gold){
+ p.gold+=gold;p.xp+=xp
+ while(p.level<1000&&p.xp>=40*p.level){p.xp-=40*p.level;p.level++}
+}
+function guest(t){
+ return {name:'Guardião '+randomBytes(2).toString('hex'),x:0,z:6,level:1,xp:0,hp:100,energy:100,gold:25,crystals:8,
+  owned:[0],active:0,wins:0,catches:0,battle:null,auto:false,mission:false,respawn:sites.map(()=>0),
+  last:t,hit:0,roll:0,shield:0,cast:0,chat:0,msg:'Mira • Encontre os Eternais perto da vila.',seq:1}
+}
+function tick(p,d,t,positions,chat){
+ const elapsed=Math.max(0,t-p.last),dt=Math.min(.4,elapsed)
+ p.last=t
+ const mins=Math.min(1440,Math.floor(elapsed/60))
+ if(mins){
+  reward(p,2*mins,mins);p.crystals+=Math.floor(mins/30)
+  Object.assign(p,{battle:null,hp:100,energy:100})
+  note(p,'Retorno • +'+mins*2+' XP, +'+mins+' ouro, +'+Math.floor(mins/30)+' cristais')
+ }
+ let a=d.action
+ if(a==='auto')p.auto=!p.auto
+ if(a==='chat'&&t-p.chat>2&&typeof d.value==='string'){
+  const msg=d.value.replace(/[\p{C}]/gu,'').trim().slice(0,100)
+  if(msg){chat.push(p.name+' · '+msg);if(chat.length>12)chat.shift();p.chat=t}
+ }
+ if(a==='name'&&!p.battle&&typeof d.value==='string')p.name=d.value.replace(/[^\p{L}\p{N} ]/gu,'').trim().slice(0,16)||p.name
+ if(a==='buy'&&p.gold>=10){p.gold-=10;p.crystals+=3;note(p,'+3 cristais de vínculo')}
+ if(a==='pick'&&p.owned.includes(d.value))p.active=d.value
+ if(a==='home'){
+  Object.assign(p,{x:0,z:6,hp:100,energy:100,battle:null,auto:false})
+  return note(p,'Vila Aurora • Vida e energia restauradas')
+ }
+ p.energy=Math.min(100,p.energy+dt*6)
+ let b=p.battle
+ if(!b){
+  p.hp=Math.min(100,p.hp+dt*5)
+  const dist=i=>Math.hypot(p.x-positions[i][0],p.z-positions[i][1])
+  const target=positions.map((_,i)=>i).filter(i=>p.respawn[i]<=t).sort((a,b)=>dist(a)-dist(b))[0]
+  let x=Number.isFinite(d.x)?d.x:0,z=Number.isFinite(d.z)?d.z:0
+  if(x||z)p.auto=false
+  if(p.auto&&target!=null){
+   x=positions[target][0]-p.x;z=positions[target][1]-p.z
+   if(Math.abs(p.x)>7&&Math.abs(z)>4){x=-p.x;z=0}
+  }
+  const len=Math.max(1,Math.hypot(x,z))
+  for(let [axis,v] of [['x',x],['z',z]]){
+   const old=p[axis];p[axis]+=dt*5*v/len
+   if(Math.abs(p.x)>=18||Math.abs(p.z)>=22||world.houses.some(([u,w])=>Math.abs(p.x-u)<=2.85&&Math.abs(p.z-w)<=2.85))p[axis]=old
+  }
+  if(target!=null&&dist(target)<4.2&&(p.auto||['attack','magic','capture'].includes(a))){
+   const hp=46+target*8
+   b=p.battle={i:target,hp,max:hp,next:t+2,enemy:0}
+  }else if(['attack','magic','capture'].includes(a))note(p,'Aproxime-se de uma criatura ou ligue AUTO')
+ }
+ if(!b)return
+ const i=b.i
+ if(a==='dodge'&&t>=p.roll){p.roll=t+3;p.shield=t+1.25}
+ if(p.auto&&!a&&t>=p.hit)a=!p.owned.includes(i)&&chance(b)>=55&&p.crystals?'capture':p.energy>=45&&b.hp>65?'magic':'attack'
+ if(t>=p.hit&&['attack','magic','capture'].includes(a)){
+  let caught=false
+  if(a==='capture'){
+   if(!p.crystals)note(p,'Sem cristais • Compre na mochila')
+   else{
+    p.crystals--;p.hit=t+.8;caught=Math.random()*100<chance(b)
+    if(!caught)note(p,'Escapou! Tente novamente')
+   }
+  }else if(a==='attack'||p.energy>=35){
+   const magic=a==='magic',u=world.elements[p.active],v=world.elements[i]
+   const strong=['ÁguaFogo','FogoNatureza','NaturezaÁgua','ElétricoÁgua','GeloDragão']
+   const factor=strong.includes(u+v)?1.5:strong.includes(v+u)?.8:1
+   p.hit=t+(magic?.95:.62);p.cast=t
+   if(magic)p.energy-=35
+   b.hp-=Math.round((9+Math.min(15,p.level)+(p.level>=3?4:0))*(magic?2.1*factor:1))
+  }
+  if(caught||b.hp<=0){
+   p.wins++;p.respawn[i]=t+14;reward(p,25+i*3,8+i);p.battle=null
+   if(caught){p.catches++;if(!p.owned.includes(i))p.owned.push(i)}else p.crystals++
+   note(p,world.names[i]+(caught?' • Vínculo criado!':' • Vitória! +1 cristal')+' +'+(25+i*3)+' XP')
+   if(!p.mission&&p.wins>=3&&p.catches){p.mission=true;reward(p,60,100);note(p,'Missão concluída • +100 ouro e +60 XP')}
+   return
+  }
+ }
+ if(t>=b.next){
+  b.next=t+2;b.enemy=t
+  if(t>=p.shield)p.hp-=8+i;else note(p,'Esquiva perfeita!')
+  if(p.hp<=0){Object.assign(p,{battle:null,auto:false,hp:100,x:0,z:6});note(p,'Mira trouxe você de volta à vila')}
+ }
+}
+const assets=new Map(['style.css','client.js','scene.js','guardian.js','index.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
+function create(pool){
+ const active=new Map(),busy=new Set(),chat=[],limits=new Map()
+ let schema
+ const cleanup=setInterval(()=>{
+  limits.clear()
+  for(let [id,s] of active)if(Date.now()/1000-s.p.last>90&&!busy.has(id))active.delete(id)
+ },60000);cleanup.unref()
+ async function play(d){
+  let token=typeof d.token==='string'&&/^[a-f0-9]{48}$/.test(d.token)?d.token:randomBytes(24).toString('hex')
+  const id=createHash('sha256').update(token).digest('hex')
+  if(busy.has(id)||active.size>1500&&!active.has(id))throw Error('Busy')
+  busy.add(id)
+  try{
+   schema??=pool.query('CREATE TABLE IF NOT EXISTS aurora_guardians (id text PRIMARY KEY, state jsonb NOT NULL)').catch(e=>{schema=null;throw e})
+   await schema
+   let session=active.get(id)
+   if(!session){
+    const row=(await pool.query('SELECT state FROM aurora_guardians WHERE id=$1',[id])).rows[0]
+    session={p:row?.state||guest(Date.now()/1000),saved:0}
+   }
+   const t=Date.now()/1000,positions=wild(t),p=structuredClone(session.p)
+   tick(p,d,t,positions,chat)
+   if(t-session.saved>5||p.seq!==session.p.seq||['pick','name','auto'].includes(d.action)){
+    await pool.query('INSERT INTO aurora_guardians(id,state) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET state=excluded.state',[id,JSON.stringify(p)])
+    session.saved=t
+   }
+   session.p=p;active.set(id,session)
+   const peers=[]
+   for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z})
+   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat}
+  }finally{busy.delete(id)}
+ }
+ async function handle(req,res,path){
+  res.setHeader('Cache-Control','private, no-store')
+  res.setHeader('X-Content-Type-Options','nosniff')
+  if(assets.has(path)&&['GET','HEAD'].includes(req.method)){
+   res.setHeader('Content-Type',(path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'text/javascript')+'; charset=utf-8')
+   return res.end(req.method==='HEAD'?undefined:assets.get(path))
+  }
+  res.setHeader('Content-Type','application/json')
+  if(path==='/aurora/world')return res.end(JSON.stringify(world))
+  if(path!=='/aurora/sync'||req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(404);return res.end()}
+  let input=''
+  for await(const part of req){input+=part;if(input.length>2048){res.writeHead(413);return res.end()}}
+  let d
+  try{d=JSON.parse(input)}catch{}
+  if(!d||typeof d!=='object'||Array.isArray(d)){res.writeHead(400);return res.end()}
+  const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').pop().trim()
+  const rate=limits.get(ip)||{requests:0,joins:0}
+  limits.set(ip,rate)
+  if(++rate.requests>4000||(!(typeof d.token==='string'&&active.has(createHash('sha256').update(d.token).digest('hex')))&&++rate.joins>50)){res.writeHead(429);return res.end()}
+  res.end(JSON.stringify(await play(d)))
+ }
+ return {handle,play}
+}
+module.exports={create,world,tick,guest,wild}

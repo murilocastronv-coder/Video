@@ -1,0 +1,61 @@
+*{box-sizing:border-box;touch-action:manipulation}
+body{margin:0;overflow:hidden;background:#18384b;color:#fff;font:14px system-ui;user-select:none}
+#view{display:block;touch-action:none}
+body>*:not(script,dialog){position:absolute}
+.glass,button,dialog,#map,output,footer,.label{background:linear-gradient(130deg,#142841f5,#123149d9);border:1px solid #fff6;border-radius:17px;box-shadow:0 4px 16px #13233436;padding:13px 16px}
+header{left:18px;top:18px;width:272px}
+.brand{font:bold 15px Georgia;letter-spacing:.3px;margin-bottom:9px}
+em,#wallet,#level,#element{color:#ffdc89}
+small{font:600 11px system-ui}
+.brand small{font-size:9px;letter-spacing:1px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.bar{margin:5px 0;background:#071e32;height:7px;border-radius:8px;overflow:hidden}
+i{display:block;height:100%;transition:width .18s;background:#7ff2ac}
+#power{background:#5ad8ff}#xp{background:#ffcf67}#enemy{background:#ff8c72}
+#buddy,#wallet,#count,#status{font-size:12px}
+button,input,select{font:bold 14px system-ui;color:inherit;cursor:pointer;padding:10px 14px;border-radius:13px}
+button:active{transform:scale(.94)}button:hover{border-color:white}button:disabled{opacity:.6;cursor:default}
+button.on,#attack{background:linear-gradient(#ffdf85,#f29a41);color:#32243c;border-color:#fff1b1}
+nav{top:173px;left:18px;display:flex;gap:5px}
+#map{right:18px;top:18px;text-align:center;padding:7px;border-radius:86px 86px 20px 20px}
+#radar{width:128px;display:block;border-radius:50%;border:2px solid #ffdc89;margin-bottom:4px}
+#status{display:block;color:#90f2ce}
+#target,output,footer{left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+#target{top:22px;width:260px}
+output{bottom:23%;border-radius:24px;color:#ffebac;opacity:0;transition:opacity .2s}
+footer{bottom:12px;font-size:12px;padding:7px 12px}
+#quest{top:226px;left:18px;text-align:left;font-size:13px;color:#ffe0a2}
+#stick{bottom:42px;left:40px;width:130px;height:130px;border-radius:50%;background:#10274348;border:2px solid #fffb;touch-action:none;display:grid;place-items:center}
+#nub{background:#ffffffbf;width:48%;height:48%;border-radius:50%;pointer-events:none}
+#skills{right:22px;bottom:24px;width:235px;height:198px;pointer-events:none}
+#skills button{pointer-events:auto;position:absolute;border-radius:50%;width:73px;height:73px;padding:0;font:26px Georgia;border-width:2px}
+#skills small{display:block}
+#skills #attack{width:95px;height:95px;bottom:0;right:0;font-size:36px}
+#skills #auto{left:0;top:6px;border-radius:28px;height:42px;font:bold 14px system-ui}
+#magic{right:3px;top:15px;background:#3258afd9}
+#capture{right:83px;top:43px;background:#156e72ed}
+#dodge{right:109px;bottom:0}
+#zoom{right:16px;top:43%;display:grid;gap:4px}
+dialog{background:#122940;width:min(420px,92vw);max-height:85dvh;color:white;padding:20px;user-select:text}
+dialog::backdrop{background:#08162988}
+strong{font-size:16px}
+p{line-height:1.55}
+input,select{background:#263f55;border:1px solid #fff5;width:100%;min-width:0}
+#panel button{margin:4px 0}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.label{padding:4px 8px;transform:translateX(-50%);font-size:11px;pointer-events:none}
+#log{max-height:40vh;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.8}
+@media(max-width:850px),(max-height:570px){
+header,nav,#quest{transform:scale(.79);transform-origin:top left;left:9px}
+header,#map{top:9px}nav{top:132px}#quest{top:173px}
+#map{right:9px;transform-origin:top right;transform:scale(.76)}
+#stick{width:100px;height:100px;left:18px;bottom:28px}
+#skills{right:11px;bottom:16px;transform-origin:bottom right;transform:scale(.83)}
+footer{display:none}output{bottom:26%;width:max-content;max-width:85vw;font-size:12px}
+#zoom{right:9px}
+#target{width:210px;padding:8px}
+}
+@media(max-width:630px){#target{top:220px}#zoom{top:36%}#skills{transform:scale(.75)}#map{transform:scale(.68)}}
+@media(max-height:500px){#map{transform:scale(.54)}#stick{width:84px;height:84px;bottom:8px}#skills{transform:scale(.68);bottom:7px}output{bottom:8px;max-width:43%;padding:5px}#zoom{top:32%}#zoom button{padding:4px 9px}#quest{top:140px}nav{top:108px}header,nav,#quest{transform:scale(.62)}}
+.portrait :is(header,nav,#stick,#map,#quest,#skills,output,footer,.label){display:none}
+.portrait #portrait{background:#ffcf67;color:#182943}

@@ -1,6 +1,7 @@
 const http=require('node:http');
 const darkness=require('./darkness/server.cjs');
 const auth=require('./auth');
+const aurora=require('./aurora/server.cjs').create(auth.pool);
 const loja=require('./loja');
 const admin=require('./admin');
 const rpg=require('./rpg');
@@ -315,6 +316,14 @@ if(path==='/cartas/crystal-offline.js'&&(req.method==='GET'||req.method==='HEAD'
  res.setHeader('Cache-Control','no-cache');
  res.setHeader('X-Content-Type-Options','nosniff');
  return req.method==='HEAD'?res.end():aperta(routes[path][1],req,res);
+}
+if(process.env.ETERNAL_PREVIEW!=='off'&&(path.startsWith('/aurora/')||
+   (path===eternalPage.paths.pt&&url.searchParams.get('classico')!=='1'))){
+ const resource=path===eternalPage.paths.pt?'/aurora/index.html':path;
+ return aurora.handle(req,res,resource).catch(()=>{
+   if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});
+   if(!res.writableEnded)res.end();
+ });
 }
 if(path.startsWith('/cartas/eternal-')){
  if(process.env.ETERNAL_PREVIEW==='off'){res.writeHead(404,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex,nofollow'});return res.end();}
