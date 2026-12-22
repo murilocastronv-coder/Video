@@ -17,18 +17,22 @@ const html=`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="
 <section id="painel" hidden><nav><button id="atualizar" type="button">Atualizar agora</button><button id="sair" type="button">Sair</button></nav><section id="radar"><small>DIVULGAÇÃO • BRASIL</small><h2>Buscar jogadores</h2>
 <p id="radState" role="status">Consultando…</p>
 <button type="button" id="radStart">Ligar divulgação</button> <button type="button" id="radStop">Pausar tudo</button>
-<p id="radInfo"></p><small>Busca pública a cada 30 minutos. No Reddit e Bluesky, revise as sugestões antes de responder. A tarefa do Facebook consulta a permissão a cada rodada de 2h30 e depende da sessão e das regras dos grupos.</small>
-<details><summary>Conectar Discord ou Telegram</summary>
-<p>Uma publicação por canal por dia, entre 19h e 20h de Brasília, com a divulgação ligada. Salvar substitui a conexão da mesma plataforma. A autorização fica no servidor.</p>
-<form id="radForm"><label>Plataforma <select id="radKind"><option value="discord">Discord</option><option value="telegram">Telegram</option></select></label>
+<p id="radInfo"></p><small>Busca no Bluesky a cada 30 minutos. Revise as sugestões antes de responder. A busca automática do Reddit exige aprovação da plataforma. A tarefa do Facebook consulta a permissão a cada rodada de 2h30 e depende da sessão e das regras dos grupos.</small>
+<details><summary>Conectar contas e canais</summary>
+<p>Envios entre 19h e 20h de Brasília, com a divulgação ligada. Até uma publicação diária por destino (Reddit: uma por semana em comunidade autorizada). Credenciais de aplicativos salvas de forma criptografada. Salvar substitui a conexão da mesma plataforma. Nenhum campo aceita sua senha pessoal do Facebook ou Reddit.</p>
+<form id="radForm"><label>Plataforma <select id="radKind"><option value="discord">Discord</option><option value="telegram">Telegram</option><option value="facebook">Facebook • Página</option><option value="bluesky">Bluesky</option><option value="reddit">Reddit • API aprovada</option></select></label>
 <label id="radD">URL do webhook do canal<input type="password" id="radHook" autocomplete="off" placeholder="https://discord.com/api/webhooks/…"></label>
 <div id="radT" hidden><label>Token do bot<input type="password" autocomplete="off" id="radToken"></label><label>Canal do bot com permissão de publicar<input id="radChat" placeholder="@meucanal ou -100…"></label></div>
-<label><input required type="checkbox" id="radAuth"> Administro este canal ou tenho permissão para a publicação diária do jogo.</label>
+<div id="radF" hidden><p><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Abrir Facebook e entrar</a><a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener noreferrer">Obter token de Página (Graph API)</a> A Página deve permitir criação de conteúdo. O token precisa de pages_manage_posts e pages_read_engagement.</p><label>ID da Página<input id="radPage" inputmode="numeric" autocomplete="off"></label><label>Token de acesso da Página<input id="radAccess" type="password" autocomplete="off"></label><small>O acesso por token serve para Páginas. A divulgação em grupos continua pela tarefa existente e respeita a sessão do Facebook.</small></div>
+<div id="radB" hidden><p><a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener noreferrer">Entrar no Bluesky e criar senha de aplicativo</a></p><label>Usuário Bluesky (ex.: murilo.bsky.social)<input id="radHandle" autocomplete="off"></label><label>Senha exclusiva de aplicativo<input id="radAppPassword" type="password" autocomplete="off"></label></div>
+<div id="radR" hidden><p><a href="https://www.reddit.com/login/" target="_blank" rel="noopener noreferrer">Entrar no Reddit</a><a href="https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy" target="_blank" rel="noopener noreferrer">Como obter aprovação para integração externa</a> Só configure após obter permissão explícita do Reddit para publicar por API externa e da moderação da comunidade. Use as credenciais OAuth do aplicativo autorizado (escopo submit). Uma comunidade por conexão.</p><label>Nome da comunidade sem r/<input id="radSub" autocomplete="off"></label><label>Client ID<input id="radClientId" autocomplete="off"></label><label>Client secret<input id="radSecret" type="password" autocomplete="off"></label><label>Refresh token OAuth<input id="radRefresh" type="password" autocomplete="off"></label><label><input type="checkbox" id="radApproved"> O Reddit aprovou explicitamente esta integração externa e o aplicativo está registrado.</label></div>
+<label><input required type="checkbox" id="radAuth"> Administro este destino ou tenho permissão para os envios na frequência indicada.</label>
 <button>Salvar canal</button></form></details>
+<p><a href="https://www.facebook.com/groups/feed/" target="_blank" rel="noopener noreferrer">Abrir meus grupos no Facebook</a> <a href="https://www.reddit.com/search/?q=mmorpg%20recomenda%C3%A7%C3%A3o&amp;sort=new" target="_blank" rel="noopener noreferrer">Buscar pedidos de MMORPG no Reddit</a></p>
 <div id="radChannels"></div><p id="radMsg" role="status"></p>
 <h3>Pedidos dos últimos 7 dias</h3><div id="radPosts"></div>
 <h3>Resultados por origem</h3><small>Visitas de hoje por navegador e novos perfis acumulados desde o início da medição. O primeiro acesso do dia define a origem.</small><div id="radStats"></div>
-<details><summary>Últimos envios do Discord e Telegram</summary><div id="radLog"></div></details></section>
+<details><summary>Últimos envios das plataformas</summary><div id="radLog"></div></details></section>
 <dl>
 <div><dt>Jogadores reais online</dt><dd id="online">—</dd><small>Sessões de jogadores nos últimos 30 segundos; não incluem NPCs.</small></div>
 <div><dt>NPCs ativos</dt><dd id="npcs">—</dd><small>Guardiões controlados pelo servidor.</small></div>
@@ -62,7 +66,7 @@ function prospectUI(){
  const add=(box,tag,text)=>{const n=document.createElement(tag);n.textContent=text;box.append(n);return n}
  const btn=(box,label,cb)=>{const b=add(box,'button',label);b.type='button';b.onclick=cb}
  function show(r){
-  q('radState').textContent=(r.on?'Ligado':'Busca pausada')+' · Facebook '+(r.facebook?'permitido':'pausado')+' · '+r.channels.length+' canal(is) salvo(s)'
+  q('radState').textContent=(r.on?'Ligado':'Busca pausada')+' · Facebook '+(r.facebook?'permitido':'pausado')+' · '+r.channels.length+' conexão(ões) salva(s)'
   q('radStart').disabled=r.on;q('radStop').disabled=!r.facebook&&!r.on
   q('radInfo').textContent=(r.running?'Buscando…':r.scan?'Última busca às '+local.format(r.scan)+' de Brasília':'Sem busca ainda')+' · '+r.sources.join(' / ')
   const list=q('radChannels');list.replaceChildren()
@@ -95,16 +99,19 @@ function prospectUI(){
    const r=await call(root+'/radar',body)
    if(session!==generation||v!==version)return
    show(r)
-   if(body)q('radMsg').textContent=body.action==='connect'?'Canal salvo. A confirmação de entrega aparece após o envio.':'Alteração salva.'
+   if(body)q('radMsg').textContent=body.action==='connect'?'Conexão salva. O acesso será validado no primeiro envio; confira o histórico.':'Alteração salva.'
   }catch(e){if(e.status===401)lock('Entre novamente.');else q('radMsg').textContent=e.message}
   finally{if(body)busy=false}
  }
  q('radStart').onclick=()=>refresh({action:'start'})
  q('radStop').onclick=()=>refresh({action:'stop'})
- q('radKind').onchange=()=>{q('radD').hidden=q('radKind').value!=='discord';q('radT').hidden=!q('radD').hidden}
+ q('radKind').onchange=()=>{for(const [id,kind] of [['radD','discord'],['radT','telegram'],['radF','facebook'],['radB','bluesky'],['radR','reddit']])q(id).hidden=q('radKind').value!==kind}
  q('radForm').onsubmit=e=>{
   e.preventDefault()
   const x={action:'connect',kind:q('radKind').value,authorized:q('radAuth').checked,webhook:q('radHook').value.trim(),token:q('radToken').value.trim(),chat:q('radChat').value.trim()}
+  const fields={facebook:{page:'radPage',access:'radAccess'},bluesky:{handle:'radHandle',appPassword:'radAppPassword'},reddit:{subreddit:'radSub',clientId:'radClientId',clientSecret:'radSecret',refreshToken:'radRefresh'}}
+  for(const [key,id] of Object.entries(fields[x.kind]||{}))x[key]=q(id).value.trim()
+  if(x.kind==='reddit')x.approved=q('radApproved').checked
   q('radForm').reset();q('radKind').onchange();refresh(x)
  }
  return refresh
@@ -195,7 +202,7 @@ function create({pool,isAdmin,online,presence}){
     if(req.headers.origin!=='https://muriloarts.art'||req.headers['content-type']?.split(';')[0]!=='application/json')return json(403,{erro:'Use o painel em muriloarts.art.'})
     try{
      let raw=''
-     for await(const part of req){raw+=part;if(raw.length>4096)return json(413,{erro:'Dados grandes demais.'})}
+     for await(const part of req){raw+=part;if(raw.length>8192)return json(413,{erro:'Dados grandes demais.'})}
      api.change(JSON.parse(raw))
     }catch{return json(400,{erro:'Não foi possível salvar. Confira os dados e a autorização do canal.'})}
    }else if(req.method!=='GET')return json(405,{erro:'Método inválido.'})
@@ -220,3 +227,4 @@ function create({pool,isAdmin,online,presence}){
  }
 }
 module.exports={paths,path,create}
+
