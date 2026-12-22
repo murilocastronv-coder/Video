@@ -50,6 +50,7 @@ function create(file,env=process.env,send=fetch){
  db.exec("CREATE TABLE IF NOT EXISTS prospect_settings(k TEXT PRIMARY KEY,v TEXT);CREATE TABLE IF NOT EXISTS prospect_posts(id TEXT PRIMARY KEY,url TEXT,src TEXT,title TEXT,ts INTEGER,topic TEXT,hidden INTEGER DEFAULT 0)")
  const read=k=>get('select v from prospect_settings where k=?',k)?.v
  const save=(k,v)=>run('insert or replace into prospect_settings values(?,?)',k,String(v))
+ const platforms=['discord','telegram','facebook','bluesky','reddit']
  const enabled=()=>read('mode')==='on'
  const facebook=()=>read('mode')!=='off'
  const crypto=require('node:crypto')
@@ -83,9 +84,10 @@ function create(file,env=process.env,send=fetch){
   scanning=true
   try{
    save('scan',Date.now())
+   save('Reddit','use busca oficial; API requer aprovação')
    run('delete from prospect_posts where ts<?',Date.now()-604800000)
    for(const [name,url] of [
-    ['Reddit','https://www.reddit.com/r/gamesEcultura+GamesBR+jogatina+JogosIndiesBR+BrasilGames/new.json?limit=100&raw_json=1'],
+
     ['Bluesky','https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?lang=pt&sort=latest&limit=100&q='+encodeURIComponent(['mmorpg','jogo de navegador','rpg pra jogar','jogo de pokemon'][Math.floor(Date.now()/1800000)%4])]
    ]){
     if(!enabled())break
@@ -110,7 +112,7 @@ function create(file,env=process.env,send=fetch){
  function status(){
   return {on:enabled(),facebook:facebook(),running:scanning,scan:+read('scan')||null,
    sources:['Reddit','Bluesky'].map(n=>n+' • '+(read(n)||'aguardando')),
-   channels:['discord','telegram'].filter(k=>read(k)),stats:report({}).stats,
+   channels:platforms.filter(k=>read(k)),stats:report({}).stats,
    deliveries:all("select substr(channel,1,instr(channel,'-')-1) platform,day,status from delivery order by day desc,rowid desc limit 8"),
    posts:all('select * from prospect_posts where hidden=0 and ts>=? order by ts desc limit 30',Date.now()-604800000).map(p=>({...p,draft:'Sou o criador do Eternal Monsters Online. '+({captura:'Você pode capturar 10 criaturas originais e escolher seu companheiro na Vila Aurora.',navegador:'Dá para jogar grátis no navegador, sem instalar. Comece pela Vila Aurora.',aventura:'É um RPG brasileiro com 30 capítulos e dois finais. A primeira missão começa na Vila Aurora.'})[p.topic]+' Se quiser testar, aqui está o link https://muriloarts.art/?utm_source='+p.src+'&utm_campaign=convite_'+p.id.slice(0,10)}))}
  }
@@ -119,14 +121,57 @@ function create(file,env=process.env,send=fetch){
    save('mode',x.action==='start'?'on':'off')
    if(enabled())schedule().catch(()=>console.warn('Agenda BR indisponível'))
   }else if(x.action==='hide'&&/^[a-f0-9]{64}$/.test(x.id))run('update prospect_posts set hidden=1 where id=?',x.id)
-  else if(x.action==='remove'&&['discord','telegram'].includes(x.kind))save(x.kind,'')
+  else if(x.action==='remove'&&platforms.includes(x.kind))save(x.kind,'')
   else if(x.action==='connect'&&x.authorized===true){
    if(x.kind==='discord'&&/^https:\/\/discord\.com\/api\/webhooks\/\d{10,25}\/[\w-]{25,200}$/.test(x.webhook))save('discord',seal({authorized:true,webhook:x.webhook}))
    else if(x.kind==='telegram'&&/^\d{5,16}:[\w-]{25,100}$/.test(x.token)&&/^(@\w{5,32}|-100\d{6,18})$/.test(x.chat))save('telegram',seal({authorized:true,token:x.token,chat:x.chat}))
+   else if(x.kind==='facebook'&&/^\d{5,30}$/.test(x.page)&&/^[A-Za-z0-9._|-]{30,2048}$/.test(x.access))save('facebook',seal({page:x.page,access:x.access}))
+   else if(x.kind==='bluesky'&&/^[a-zA-Z0-9.-]{3,253}\.bsky\.social$/.test(x.handle)&&/^[a-z0-9]{4}(?:-[a-z0-9]{4}){3}$/.test(x.appPassword))save('bluesky',seal({handle:x.handle,appPassword:x.appPassword}))
+   else if(x.kind==='reddit'&&x.approved===true&&/^[A-Za-z0-9_]{3,21}$/.test(x.subreddit)&&/^[A-Za-z0-9_-]{8,100}$/.test(x.clientId)&&/^[A-Za-z0-9_-]{10,150}$/.test(x.clientSecret)&&/^[A-Za-z0-9_.-]{15,2048}$/.test(x.refreshToken))save('reddit',seal({subreddit:x.subreddit,clientId:x.clientId,clientSecret:x.clientSecret,refreshToken:x.refreshToken}))
    else throw Error()
   }else throw Error()
  }
  module.exports.radar={status,change,facebook}
+ async function jsonRequest(url,body,headers={},form=false){
+  const res=await send(url,{method:'POST',redirect:'error',headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json',...headers},body:form?new URLSearchParams(body).toString():JSON.stringify(body),signal:AbortSignal.timeout(10000)})
+  if(!res.ok)throw Error('HTTP '+res.status)
+  return res.json()
+ }
+ async function publishSocial(platform,cfg,text,credential){
+  const link='https://muriloarts.art/?utm_source='+platform+'&utm_campaign=perfil_diario'
+  const msg=text.slice(0,text.indexOf('https://muriloarts.art/')) 
+  if(platform==='facebook'){
+   const data=await jsonRequest('https://graph.facebook.com/v27.0/'+cfg.page+'/feed',{message:msg,link},{Authorization:'Bearer '+cfg.access})
+   return typeof data.id==='string'&&!data.error
+  }
+  if(platform==='bluesky'){
+   const session=await jsonRequest('https://bsky.social/xrpc/com.atproto.server.createSession',{identifier:cfg.handle,password:cfg.appPassword})
+   if(!session.accessJwt||!/^did:plc:[a-z0-9]+$/.test(session.did)||!enabled()||read(platform)!==credential)return false
+   const prefix=msg.trim()+' '
+   const data=await jsonRequest('https://bsky.social/xrpc/com.atproto.repo.createRecord',{repo:session.did,collection:'app.bsky.feed.post',record:{$type:'app.bsky.feed.post',text:prefix+link,createdAt:new Date().toISOString(),langs:['pt'],facets:[{index:{byteStart:Buffer.byteLength(prefix),byteEnd:Buffer.byteLength(prefix+link)},features:[{$type:'app.bsky.richtext.facet#link',uri:link}]}]}},{Authorization:'Bearer '+session.accessJwt})
+   return typeof data.uri==='string'&&typeof data.cid==='string'
+  }
+  const userAgent='web:muriloarts-aurora:1.0 (contact: https://muriloarts.art/)'
+  const session=await jsonRequest('https://www.reddit.com/api/v1/access_token',{grant_type:'refresh_token',refresh_token:cfg.refreshToken},{Authorization:'Basic '+Buffer.from(cfg.clientId+':'+cfg.clientSecret).toString('base64'),'User-Agent':userAgent},true)
+  if(!session.access_token||!enabled()||read(platform)!==credential)return false
+  const data=await jsonRequest('https://oauth.reddit.com/api/submit',{api_type:'json',sr:cfg.subreddit,kind:'self',title:'Eternal Monsters Online — '+msg.trim().slice('Eternal Monsters Online • '.length,140),text:'Sou o criador do Eternal Monsters Online. '+msg+' '+link},{Authorization:'Bearer '+session.access_token,'User-Agent':userAgent},true)
+  return Array.isArray(data.json?.errors)&&data.json.errors.length===0&&!!(data.json.data?.id||data.json.data?.name||data.json.data?.url)
+ }
+ async function socialSchedule(date,text){
+  for(const platform of ['facebook','bluesky','reddit']){
+   if(!enabled())break
+   let cfg
+   try{cfg=channel(platform)}catch{save(platform+'Error','reconectar');continue}
+   if(!cfg)continue
+   const ch=platform+'-'+hash(platform+':'+(cfg.page||cfg.handle||cfg.subreddit)).slice(0,12)
+   if(platform==='reddit'&&get("select 1 from delivery where channel=? and day>=date(?,'-6 days') limit 1",ch,date))continue
+   if(!run('insert or ignore into delivery values(?,?,?)',ch,date,'pending').changes)continue
+   let status='failed'
+   try{if(await publishSocial(platform,cfg,text,read(platform)))status='sent'}catch{}
+   run('update delivery set status=? where channel=? and day=?',status,ch,date)
+   console.info('Campanha BR',ch,date,status)
+  }
+ }
  let last=''
  async function schedule(now=new Date()){
   const br=new Date(+now-10800000),date=br.toISOString().slice(0,10)
@@ -136,6 +181,7 @@ function create(file,env=process.env,send=fetch){
   delivering=true
   try{
   const text='Eternal Monsters Online • '+ads[Math.floor(+br/86400000)%ads.length]+' Jogue no navegador: https://muriloarts.art/?utm_source='
+  if(enabled())await socialSchedule(date,text)
   const jobs=[],seen=new Set()
   let channels=[]
   try{channels=JSON.parse(env.BR_CANAIS_AUTORIZADOS||'[]')}catch{console.warn('Configuração BR inválida');return}
