@@ -181,7 +181,7 @@ const activityPage=(html,req)=>{
 const carimba=h=>String(h).replace(/(\/(?:cartas|game-reminders)\/[\w.-]+\.(?:js|css))\?v=\w+/g,(m,p)=>p+'?v='+marca(p));
 /* textos saem comprimidos: o jogo chega cerca de três vezes menor no celular */
 const zl=require('zlib'),prensa=new Map;function aperta(b,req,res){const t=String(res.getHeader('Content-Type')||'');if(b.length<900||!/text|javascript|json|svg|xml/.test(t))return res.end(b);if(/html/.test(t)){b=carimba(activityPage(visitorNotice(b,req),req))}const ac=String(req.headers['accept-encoding']||''),m=/\bbr\b/.test(ac)?'br':/\bgzip\b/.test(ac)?'gzip':'';const vary=res.getHeader('Vary');res.setHeader('Vary',vary?vary+', Accept-Encoding':'Accept-Encoding');if(!m)return res.end(b);if(/\bprivate\b/i.test(String(res.getHeader('Cache-Control')||''))){res.setHeader('Content-Encoding',m);return res.end(m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:5}}):zl.gzipSync(b));}let c=prensa.get(b);if(!c){if(prensa.size>80)prensa.clear();prensa.set(b,c={})}if(!c[m])c[m]=m==='br'?zl.brotliCompressSync(b,{params:{[zl.constants.BROTLI_PARAM_QUALITY]:7}}):zl.gzipSync(b);res.setHeader('Content-Encoding',m);res.end(c[m])}
-const handleAuroraAdmin=auroraAdmin.create({pool:auth.pool,isAdmin:admin.dono,online:aurora.online});
+const handleAuroraAdmin=auroraAdmin.create({pool:auth.pool,isAdmin:admin.dono,online:aurora.online,presence:aurora.presence});
 http.createServer((req,res)=>{let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}const path=url.pathname.length>1?url.pathname.replace(/\/$/,''):'/';if(gameCatalog.routesToSandbox(req.headers.host,path))return gameCatalog.sandboxRequest(req,res,url);
 if(path==='/aurora/checkout' || path==='/aurora/checkout/confirmar')return auroraCheckout.handle(req,res,path);
 if(auroraAdmin.paths.has(path))return handleAuroraAdmin(req,res,path);
@@ -280,7 +280,7 @@ if(useEternalHome()&&(homeByPath.has(path)||eternalHome.appEntries.has(path))){
   ...(alternate?{'X-Robots-Tag':'noindex, follow'}:{}),'Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'"});
  if(req.method==='HEAD')return res.end();
  // Deliberately omit the catalog's notification/promotional widgets on the game-only landing.
- return res.end(carimba(auroraLanding.render({base,locale,verification:verif})));
+ return res.end(carimba(auroraLanding.render({base,locale,verification:verif,presence:aurora.presence()})));
 }
 if(path==='/android'||explorePaths.has(path)){
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});return res.end();}

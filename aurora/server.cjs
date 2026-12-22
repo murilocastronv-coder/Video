@@ -6,6 +6,7 @@ const events=require('./events.cjs')
 const village=require('./village.cjs')
 const shop=require('./shop.cjs')
 const live=require('./live-events.cjs')
+const npcModule=require('./npcs.cjs')
 const world={
  shop:shop.catalog,
  campaign:require('./campaign.cjs'),
@@ -122,7 +123,7 @@ function tick(p,d,t,positions,chat,paid=[]){
   if(p.hp<=0){Object.assign(p,{battle:null,auto:false,hp:100,x:0,z:6});note(p,'Mira trouxe você de volta à vila')}
  }
 }
-const assets=new Map(['style.css','client.js','scene.js','guardian.js','motion.mjs','performance.mjs','index.html','br.js','convites.html'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
+const assets=new Map(['style.css','client.js','scene.js','guardian.js','motion.mjs','performance.mjs','index.html','br.js','convites.html','presence.js'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
 function create(pool,premium){
  const promo=require('./br.cjs')
  let br
@@ -133,6 +134,20 @@ function create(pool,premium){
   console.info('Aurora BR ativa',process.env.BR_CANAIS_AUTORIZADOS?'configurada':'somente mural')
  }catch(e){console.warn('Aurora BR indisponível',e.code)}
  const active=new Map(),busy=new Set(),chat=[],limits=new Map(),arena=live.create()
+ const npcs=npcModule.create({guest,tick,wild,houses:world.houses})
+ const npcEpoch=randomBytes(6).toString('hex');let npcFrame=0,lastNpcFrame=Date.now()/1000
+ function advanceBots(t=Date.now()/1000){
+  if(t-lastNpcFrame<.3)return
+  lastNpcFrame=t
+  try{npcs.step(t);npcFrame++}catch(e){console.warn('Falha em NPCs da Aurora',e.name)}
+ }
+ const botLoop=setInterval(()=>advanceBots(),350);botLoop.unref()
+ function presence(t=Date.now()/1000,details=false){
+  if(Math.abs(t-Date.now()/1000)<2)advanceBots(t)
+  const real=Array.from(active.values()).map(s=>s.p).filter(p=>p.last<=t&&t-p.last<=30)
+  const bots=npcs.snapshot(t)
+  return {real:real.length,npcs:bots.length,total:real.length+bots.length,...(details?{players:real.map(p=>({name:p.name,level:p.level,role:p.battle?'battle':p.auto?'hunt':'online'})),bots:bots.map(({name,level,role,wins,captures})=>({name,level,role,wins,captures}))}:{})}
+ }
  let schema
  const cleanup=setInterval(()=>{
   limits.clear()
@@ -168,8 +183,9 @@ function create(pool,premium){
    session.p=p;session.paid=paid;session.liveEvent=liveEvent;active.set(id,session)
    const peers=[]
    for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z,badge:shop.profile(q.p,q.paid).equipped})
-   const event=events.current(t)
-   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),shop:{...shop.profile(p,paid),checkout:premium?.ready()===true},event:{...event,...events.progress(p,event)}}
+   const event=events.current(t),publicPresence=presence(),npcVersion=npcEpoch+':'+npcFrame
+   const crowd=d.npcVersion===npcVersion?{}:{npcs:npcs.snapshot().map(({id,name,x,z,color,cast,battle})=>({id,name,x,z,color,cast,battle,npc:true}))}
+   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,npcVersion,...crowd,presence:publicPresence,chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),shop:{...shop.profile(p,paid),checkout:premium?.ready()===true},event:{...event,...events.progress(p,event)}}
   }finally{busy.delete(id)}
  }
  async function handle(req,res,path){
@@ -181,6 +197,7 @@ function create(pool,premium){
   }
   res.setHeader('Content-Type','application/json')
   if(path==='/aurora/world')return res.end(publicWorld)
+  if(path==='/aurora/presence'&&['GET','HEAD'].includes(req.method))return res.end(req.method==='HEAD'?undefined:JSON.stringify(presence()))
   if((path==='/aurora/events'||path==='/aurora/news'||path==='/aurora/live-events')&&['GET','HEAD'].includes(req.method)){
    res.setHeader('Cache-Control','public, max-age=30')
    const now=Date.now()/1000
@@ -206,10 +223,6 @@ function create(pool,premium){
   if(++rate.requests>4000||(!(typeof d.token==='string'&&active.has(createHash('sha256').update(d.token).digest('hex')))&&++rate.joins>50)){res.writeHead(429);return res.end()}
   res.end(JSON.stringify(await play(d)))
  }
- return {handle,play,online(t=Date.now()/1000){
-  let total=0
-  for(const {p} of active.values())if(p.last<=t&&t-p.last<=30)total++
-  return total
- }}
+ return {handle,play,presence,online(t=Date.now()/1000){return presence(t).real}}
 }
 module.exports={create,world,tick,guest,wild}

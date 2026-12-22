@@ -250,7 +250,47 @@ let viewDx=0,viewDz=0,lastPressure=0,pressure=0,control=()=>null
 export function movementInput(get){control=get}
 let playerMotion=null
 const aim=new T.Vector3(),foeAim=new T.Vector3(),projection=new T.Vector3()
-const peerMotion=new Map()
+const peerMotion=new Map(),npcMotion=new Map(),npcLabels=new Map()
+// Three shared draws for the crowd, rather than a full guardian model per NPC.
+const crowdSkin=new T.MeshStandardMaterial({color:0xffffff,roughness:.8})
+const crowdBody=new T.InstancedMesh(geo.orb,crowdSkin,25*3),crowdLimbs=new T.InstancedMesh(geo.box,crowdSkin,25*4)
+for(const batch of [crowdBody,crowdLimbs]){batch.count=0;batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=false;batch.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(batch)}
+const poseRoot=new T.Object3D(),posePart=new T.Object3D(),poseMatrix=new T.Matrix4(),npcColor=new T.Color()
+const npcCoats=[0x4abf98,0x927cdd,0xd18c45,0x4c9fbc,0xc45c7a]
+function crowdPart(batch,idx,col,x,y,z,sx,sy,sz,rot=0){
+ posePart.position.set(x,y,z);posePart.scale.set(sx,sy,sz);posePart.rotation.set(rot,0,0);posePart.updateMatrix()
+ poseMatrix.multiplyMatrices(poseRoot.matrix,posePart.matrix);batch.setMatrixAt(idx,poseMatrix);batch.setColorAt(idx,npcColor.setHex(col))
+}
+function renderCrowd(npcs,wild,ms,dt,now){
+ let nb=0,nl=0
+ const crowd=npcs.map(q=>({q,d:Math.hypot(q.x-player.position.x,q.z-player.position.z)})).filter(a=>a.d<profile.distance).sort((a,b)=>a.d-b.d)
+ const labels=new Set()
+ for(const [index,{q}] of crowd.entries()){
+  const o=npcMotion.get(q.id);if(!o)continue
+  const target=q.battle===null?null:wild[q.battle]
+  advance(o,ms,dt,target?Math.atan2(target[0]-o.x,target[1]-o.z):null)
+  poseRoot.position.set(o.x,0,o.z);poseRoot.rotation.set(0,o.heading,0);poseRoot.updateMatrix()
+  const coat=npcCoats[q.color]||npcCoats[0],swing=now-q.cast<.45&&now>=q.cast?Math.sin((now-q.cast)/.45*Math.PI):0
+  crowdPart(crowdBody,nb++,coat,0,1.04,0,.32,.43,.22)
+  crowdPart(crowdBody,nb++,0xffc29b,0,1.62,0,.29,.32,.285)
+  crowdPart(crowdBody,nb++,0x493543,0,1.82,-.045,.32,.21,.3)
+  for(const [i,sign] of [-1,1].entries()){
+   const step=stepPose(o.phase,o.speed,i)
+   crowdPart(crowdLimbs,nl++,0x26374a,sign*.15,.38+step.lift,step.stride,.2,.72,.21,-step.stride*.8)
+   crowdPart(crowdLimbs,nl++,coat,sign*.40,.94,.06+(sign===1?swing*.27:0),.18,.54,.2,step.arm+(sign===1?-swing*1.35:0))
+  }
+  if(index<10){
+   let label=npcLabels.get(q.id)
+   if(!label){label=document.createElement('span');label.className='label npc-label';document.body.append(label);npcLabels.set(q.id,label)}
+   labels.add(q.id);projection.set(o.x,2.1,o.z).project(camera);label.hidden=Math.abs(projection.z)>1
+   label.style.left=(projection.x+1)*50+'%';label.style.top=(1-projection.y)*50+'%'
+   const str='NPC · '+q.name+(q.battle!==null?' ⚔':'');if(label.textContent!==str)label.textContent=str
+  }
+ }
+ for(const [id,label] of npcLabels)if(!labels.has(id)){label.remove();npcLabels.delete(id)}
+ crowdBody.count=nb;crowdLimbs.count=nl
+ for(const batch of [crowdBody,crowdLimbs]){batch.instanceMatrix.needsUpdate=true;if(batch.instanceColor)batch.instanceColor.needsUpdate=true}
+}
 const canvas=r.domElement
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}
 canvas.onpointermove=e=>{if(drag){yaw-=(e.clientX-drag[0])*.008;pitch=Math.max(.07,Math.min(1.33,pitch+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]}}
@@ -266,6 +306,13 @@ export function update(d){
   if(motion)receive(motion,q.x,q.z,stamp)
   else peerMotion.set(q.id,track(q.x,q.z,stamp))
  }
+ const seen=new Set()
+ for(const q of d.npcs||[]){
+  seen.add(q.id);const o=npcMotion.get(q.id)
+  if(!o)npcMotion.set(q.id,track(q.x,q.z,stamp))
+  else if(q.x!==o.tx||q.z!==o.tz){receive(o,q.x,q.z,stamp);o.duration=350}
+ }
+ for(const id of npcMotion.keys())if(!seen.has(id))npcMotion.delete(id)
  data=d;lastUpdate=stamp
 }
 export function start(world){
@@ -352,6 +399,7 @@ export function start(world){
   for(const [id,motion] of peerMotion)if(!peers.some(v=>v.id===id)){
    const o=others.get(id);if(o){o.label.remove();scene.remove(o);others.delete(id)}peerMotion.delete(id)
   }
+  renderCrowd(data.npcs||[],wild,ms,dt,now)
   const {x,z}=player.position;aim.set(x,1,z)
   const equipped=data.shop?.equipped??data.welcome?.equipped
   personalAura.visible=['aurora','tideRing','sunRing','moonRing','emberRing'].includes(equipped)

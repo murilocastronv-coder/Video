@@ -72,6 +72,7 @@ function map(d){
  for(let [x,z] of world.houses){ctx.fillStyle='#723a44';ctx.fillRect(110+x*4.4,110+z*4.4,20,20)}
  d.wild.forEach(([x,z],i)=>{if(d.me.respawn[i]<=d.time)dot(x,z,6,colors[i])})
  for(let p of d.peers)dot(p.x,p.z,6,'#abfdff')
+ for(let q of d.npcs||[])dot(q.x,q.z,3,'#ffcb71')
  const marker=d.liveEvent?.race||d.liveEvent?.invasion
  if(marker&&Number.isFinite(marker.x)&&Number.isFinite(marker.z)){dot(marker.x,marker.z,11,'#e45166');dot(marker.x,marker.z,5,'#fff4c2')}
  let p=d.me
@@ -89,7 +90,7 @@ function paint(d,action){
  text('wallet','● '+p.gold+'　◇ '+p.crystals)
  text('buddy',world.names[p.active]+(p.level>=3?' ✦':'')+' · '+Math.ceil(p.hp)+' PV')
  for(let [id,val] of Object.entries({life:p.hp,power:p.energy,xp:100*p.xp/(40*p.level)}))$('#'+id).style.width=Math.min(100,val)+'%'
- text('status',(d.peers.length+1)+' online')
+ text('status',d.presence?d.presence.real+' jogadores · '+d.presence.npcs+' NPCs':(d.peers.length+1)+' jogadores próximos')
  text('weather',climateName[d.weather?.id]||'')
  text('live-hud',liveHud(d.liveEvent))
  // Original first-bond quest stays available in the team panel.
@@ -407,9 +408,10 @@ async function sync(){
  try{
   const cmd=queue.shift()
   let res=await fetch('/aurora/sync',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
-   body:JSON.stringify({token,...window.maBr,x,z,...cmd})})
+   body:JSON.stringify({token,npcVersion:state?.npcVersion,...window.maBr,x,z,...cmd})})
   if(!res.ok)throw Error(res.status)
   let d=await res.json();syncFailed=false
+  if(!Array.isArray(d.npcs))d.npcs=d.npcVersion===state?.npcVersion?state?.npcs||[]:[]
   if(token!==d.token)localStorage.auroraToken=token=d.token
   paint(d,cmd?.action)
   if(openShopOnSync){openShopOnSync=false;openShop();if(checkoutSession)stripeShop(true)}

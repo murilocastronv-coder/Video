@@ -30,7 +30,9 @@ const html=`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="
 <h3>Resultados por origem</h3><small>Visitas de hoje por navegador e novos perfis acumulados desde o início da medição. O primeiro acesso do dia define a origem.</small><div id="radStats"></div>
 <details><summary>Últimos envios do Discord e Telegram</summary><div id="radLog"></div></details></section>
 <dl>
-<div><dt>Online agora</dt><dd id="online">—</dd><small>Conectados nos últimos 30 segundos.</small></div>
+<div><dt>Jogadores reais online</dt><dd id="online">—</dd><small>Sessões de jogadores nos últimos 30 segundos; não incluem NPCs.</small></div>
+<div><dt>NPCs ativos</dt><dd id="npcs">—</dd><small>Guardiões controlados pelo servidor.</small></div>
+<div><dt>Total de personagens online</dt><dd id="total">—</dd><small>Jogadores conectados + NPCs ativos.</small></div>
 <div><dt>Guardiões salvos</dt><dd id="guardians">—</dd><small>Perfis de convidado do jogo, não pessoas únicas.</small></div>
 <div><dt>Jogaram nas últimas 24 h</dt><dd id="day">—</dd></div>
 <div><dt>Jogaram nos últimos 7 dias</dt><dd id="week">—</dd></div>
@@ -38,11 +40,11 @@ const html=`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="
 <div><dt>Capturas registradas</dt><dd id="captures">—</dd></div>
 <div><dt>Campanhas concluídas</dt><dd id="stories">—</dd></div>
 <div><dt>Contas cadastradas no site</dt><dd id="accounts">—</dd><small>Contas do Murilo Arts, separadas dos guardiões da vila.</small></div>
-</dl><h2>Atividade da vila</h2><p id="agenda"></p><p id="clima"></p><p id="semanal"></p><small id="hora"></small><details id="br"><summary>Divulgação • 100 comunidades</summary><p>Lista de pesquisa. Cada link abre uma comunidade ou diretório. Verifique as regras e a sala permitida antes de divulgar. Nenhum envio é feito por esta lista.</p><input type="search" id="buscar" placeholder="Buscar comunidade" aria-label="Buscar comunidade"><select id="filtro" aria-label="Tema"><option value="">Todos os temas</option><option>Divulgação</option><option>Indie e criação</option><option>RPG e aventura</option><option>Variedades</option><option>Outros jogos</option></select><p id="brstatus" role="status"></p><div id="brlist"></div></details></section></main></body></html>`
+</dl><details open><summary>Jogadores reais conectados</summary><ul id="online-list"></ul></details><details><summary>NPCs ativos e atividades</summary><ul id="npc-list"></ul></details><h2>Atividade da vila</h2><p id="agenda"></p><p id="clima"></p><p id="semanal"></p><small id="hora"></small><details id="br"><summary>Divulgação • 100 comunidades</summary><p>Lista de pesquisa. Cada link abre uma comunidade ou diretório. Verifique as regras e a sala permitida antes de divulgar. Nenhum envio é feito por esta lista.</p><input type="search" id="buscar" placeholder="Buscar comunidade" aria-label="Buscar comunidade"><select id="filtro" aria-label="Tema"><option value="">Todos os temas</option><option>Divulgação</option><option>Indie e criação</option><option>RPG e aventura</option><option>Variedades</option><option>Outros jogos</option></select><p id="brstatus" role="status"></p><div id="brlist"></div></details></section></main></body></html>`
 const css=`#radar{background:#152821;border:1px solid #456856;padding:clamp(12px,3vw,24px);margin:18px 0;border-radius:20px;overflow-wrap:anywhere}#radar article{padding:16px;margin:12px 0;border-radius:14px;background:#223c32}#radar a{color:#c1f3ce;display:block;margin:10px 0}#radar textarea{width:100%;min-height:145px;font:inherit;border-radius:10px;padding:10px}#radar label{display:block;margin:14px 0}#radar input:not([type=checkbox]){width:100%}#radar input[type=checkbox]{width:auto}#radar button{margin:5px 6px 5px 0}#radar #radStop{color:#ffe7c0;background:#59392a}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#101c18;color:#f4f3e8;font:1rem system-ui;line-height:1.55}main{max-width:980px;margin:auto;padding:clamp(20px,5vw,60px)}header>p:first-child{color:#ddcf9f;letter-spacing:.13em;font-weight:700}h1{font-size:clamp(1.9rem,6vw,3rem);margin:.1em 0;line-height:1.12}header>p,small{color:#c6d3c9}form,nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:24px 0}form label{width:100%;font-weight:600}input,button{font:inherit;border:1px solid #536e59;border-radius:12px;padding:10px 14px}input{background:#263a30;color:white;max-width:100%}button{background:#e8d5a5;color:#18241d;font-weight:700;cursor:pointer}button:disabled{opacity:.55}button:focus-visible,input:focus-visible{outline:2px solid #fff2c2;outline-offset:3px}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px}dl>div{background:#1b2c24;border:1px solid #3c574a;border-radius:15px;padding:15px}dd{font-size:2rem;margin:0;font-weight:750;color:#b8e3cc}p[role=status]{color:#ffdc9e}h2{margin-bottom:4px}details{margin-top:24px}summary{cursor:pointer;font-size:1.2rem;font-weight:bold;color:#ffdc9e}#brlist article{margin:10px 0;padding:16px;background:#1b2c24;border-radius:16px;overflow-wrap:anywhere}#brlist a{color:#b8e3cc;display:block;font-weight:bold}#brlist small{display:block;margin:6px 0}#brlist button,select{font:inherit;border:0;border-radius:9px;padding:9px;margin:6px 6px 0 0}#brlist button{font-size:.9rem}#brlist textarea{width:100%;min-height:130px;font:inherit}`
 const js=`'use strict';
 const q=id=>document.getElementById(id),root=${JSON.stringify(path)};
-const numbers=['online','guardians','day','week','battles','captures','stories','accounts'];
+const numbers=['online','npcs','total','guardians','day','week','battles','captures','stories','accounts'];
 const counts=new Intl.NumberFormat('pt-BR'),local=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
 const names={pvp:'Arena PvP',race:'Corrida da Vila',invasion:'Invasão das Marés'};
 const climates={clear:'Céu limpo',mist:'Neblina',rain:'Chuva',golden:'Fim de tarde',night:'Noite'};
@@ -138,6 +140,12 @@ async function load(){
  try{
   const d=await call(root+'/dados');if(version!==generation)return;
   for(const key of numbers)q(key).textContent=Number.isFinite(d[key])?counts.format(d[key]):'—';
+  const roles={online:'Explorando',hunt:'Treinando',patrol:'Patrulhando',rest:'Descansando',battle:'Batalhando'};
+  for(const [id,rows] of [['online-list',d.players],['npc-list',d.bots]]){
+   const list=q(id);list.replaceChildren();
+   if(!rows?.length){const li=document.createElement('li');li.textContent='Nenhum no momento.';list.append(li)}
+   for(const person of rows||[]){const li=document.createElement('li');li.textContent=person.name+' · Nv. '+person.level+' · '+(roles[person.role]||'Ativo')+(id==='npc-list'?' · '+person.wins+' vitórias · '+person.captures+' capturas':'');list.append(li)}
+  }
   const {active,next}=d.schedule;
   q('agenda').textContent=(active?'Agora: '+names[active.kind]+'. ':'Entre eventos. ')+
    'Próximo: '+names[next.kind]+' às '+local.format(next.starts*1000)+' (Brasília).';
@@ -171,7 +179,7 @@ const metrics=`
 async function count(pool,sql,args,fallback){
  try{return (await pool.query(sql,args)).rows[0]}catch(e){if(e.code==='42P01')return fallback;throw e}
 }
-function create({pool,isAdmin,online}){
+function create({pool,isAdmin,online,presence}){
  return async function handle(req,res,pathname){
   function send(status,type,body,more={}){res.writeHead(status,{...headers,'Content-Type':type+'; charset=utf-8',...more});return res.end(req.method==='HEAD'?undefined:body)}
   if(pathname===path+'/publicacao'&&req.method==='GET'){
@@ -206,7 +214,8 @@ function create({pool,isAdmin,online}){
     count(pool,metrics,[now],{guardians:0,day:0,week:0,battles:0,captures:0,stories:0}),
     count(pool,'SELECT count(*)::int AS accounts FROM sol_users',[],{accounts:0})
    ])
-   return send(200,'application/json',JSON.stringify({...m,...site,battles:Number(m.battles),captures:Number(m.captures),online:online(now),now,schedule:live.schedule(now),weather:village.weather(now),weekly:current(now)}))
+   const livePresence=presence?presence(Date.now()/1000,true):{real:online(now),npcs:0,total:online(now),players:[],bots:[]};
+   return send(200,'application/json',JSON.stringify({...m,...site,...livePresence,battles:Number(m.battles),captures:Number(m.captures),online:livePresence.real,now,schedule:live.schedule(now),weather:village.weather(now),weekly:current(now)}))
   }catch{return send(503,'application/json','{"erro":"Números temporariamente indisponíveis. Nenhum dado foi alterado."}')}
  }
 }
