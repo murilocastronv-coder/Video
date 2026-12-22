@@ -14,7 +14,7 @@ function valid(s,live=true){
   s.payment_status==='paid'&&s.currency===currency&&s.amount_total===price&&s.metadata?.aurora_sku===sku&&
   present(s.metadata?.aurora_guardian)&&pi.test(pid(s)??'')
 }
-function create({pool,key=()=>String(process.env.STRIPE_SECRET_KEY||'').trim(),configured=()=>process.env.STRIPE_LIVE_READY==='true'&&String(process.env.STRIPE_WEBHOOK_SECRET||'').startsWith('whsec_'),origin='https://muriloarts.art',live=true,request=fetch}){
+function create({pool,key=()=>String(process.env.STRIPE_SECRET_KEY||'').trim(),configured=()=>process.env.STRIPE_LIVE_READY==='true'&&String(process.env.STRIPE_WEBHOOK_SECRET||'').startsWith('whsec_'),origin='https://muriloarts.art',live=true,request=fetch,identify}){
  let initial
  const cache=new Map(),locks=new Set()
  const ready=()=>!!pool&&configured()&&(live?/^(sk|rk)_live_/:/^(sk|rk)_test_/).test(key())
@@ -90,7 +90,7 @@ function create({pool,key=()=>String(process.env.STRIPE_SECRET_KEY||'').trim(),c
    const unit='line_items[0][price_data]',window=Math.floor(Date.now()/86400000)
    const params={mode:'payment',locale:'auto','payment_method_types[0]':'card','line_items[0][quantity]':'1',
     [unit+'[currency]']:currency,[unit+'[unit_amount]']:String(price),[unit+'[product_data][name]']:cname,
-    [unit+'[product_data][description]']:'Duas auras cosméticas. Entrega no guardião deste navegador. Sem assinatura.',
+    [unit+'[product_data][description]']:'Duas auras cosméticas. Entrega no guardião da sua conta. Sem assinatura.',
     'metadata[aurora_sku]':sku,'metadata[aurora_guardian]':id,
     'payment_intent_data[metadata][aurora_sku]':sku,'payment_intent_data[metadata][aurora_guardian]':id,
     success_url:origin+'/eternal-monsters-online?stripe_session={CHECKOUT_SESSION_ID}',cancel_url:origin+'/eternal-monsters-online?loja=1'}
@@ -103,7 +103,7 @@ function create({pool,key=()=>String(process.env.STRIPE_SECRET_KEY||'').trim(),c
  async function confirm(id,sidValue){
   if(typeof sidValue!=='string'||!sid.test(sidValue))return {error:'Sessão inválida.'}
   const s=await stripe('checkout/sessions/'+encodeURIComponent(sidValue)+'?expand[]=payment_intent.latest_charge')
-  if(s.metadata?.aurora_guardian!==id||s.metadata?.aurora_sku!==sku)return {error:'Use o guardião e o navegador em que você iniciou a compra.'}
+  if(s.metadata?.aurora_guardian!==id||s.metadata?.aurora_sku!==sku)return {error:'Entre na mesma conta em que você iniciou a compra.'}
   if(!await grant(s)||!(await owned(id,{fresh:true})).length)return {error:'O pagamento ainda não foi confirmado. Não pague novamente.'}
   return {ok:true}
  }
@@ -115,7 +115,7 @@ function create({pool,key=()=>String(process.env.STRIPE_SECRET_KEY||'').trim(),c
   try{
    for await(const part of req){raw+=part;if(raw.length>1024)return send(413,{error:'Pedido inválido.'})}
    let d;try{d=JSON.parse(raw)}catch{return send(400,{error:'Pedido inválido.'})}
-   const id=guardian(d?.token);if(!id)return send(401,{error:'Guardião não encontrado.'})
+   const id=identify?await identify(req,d):guardian(d?.token);if(!id)return send(401,{error:'Entre na sua conta para comprar.'})
    const result=path.endsWith('/confirmar')?await confirm(id,d.session):await start(id)
    return send(result.error?409:200,result)
   }catch{return send(503,{error:'Não foi possível verificar o pagamento agora. Se já pagou, não pague novamente.'})}

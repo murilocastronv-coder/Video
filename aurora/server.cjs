@@ -127,7 +127,7 @@ function tick(p,d,t,positions,chat,paid=[]){
  }
 }
 const assets=new Map(['style.css','client.js','scene.js','guardian.js','motion.mjs','performance.mjs','index.html','br.js','convites.html','presence.js','build3d.js','scenery.js','creatures.js'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
-function create(pool,premium){
+function create(pool,premium,accounts){
  const promo=require('./br.cjs')
  let br
  try{
@@ -156,9 +156,10 @@ function create(pool,premium){
   limits.clear()
   for(let [id,s] of active)if(Date.now()/1000-s.p.last>90&&!busy.has(id))active.delete(id)
  },60000);cleanup.unref()
- async function play(d){
-  let token=typeof d.token==='string'&&/^[a-f0-9]{48}$/.test(d.token)?d.token:randomBytes(24).toString('hex')
-  const id=createHash('sha256').update(token).digest('hex')
+ // With an account the guardian id comes from the signed-in user, never from the page.
+ async function play(d,account){
+  let token=account?undefined:typeof d.token==='string'&&/^[a-f0-9]{48}$/.test(d.token)?d.token:randomBytes(24).toString('hex')
+  const id=account||createHash('sha256').update(token).digest('hex')
   if(busy.has(id)||active.size>1500&&!active.has(id))throw Error('Busy')
   busy.add(id)
   try{
@@ -221,11 +222,15 @@ function create(pool,premium){
    rate.br=(rate.br||0)+1
    if(!br||rate.br>120){res.writeHead(br?429:503);return res.end()}
    if(path==='/aurora/visita'){br.visit(d);return res.end('{}')}
-   return res.end(JSON.stringify(br.report(d)))
+   return res.end(JSON.stringify(br.report({...d,id:accounts?await accounts.identify(req,d):undefined})))
   }
-  if(++rate.requests>4000||(!(typeof d.token==='string'&&active.has(createHash('sha256').update(d.token).digest('hex')))&&++rate.joins>50)){res.writeHead(429);return res.end()}
-  res.end(JSON.stringify(await play(d)))
+  if(++rate.requests>4000){res.writeHead(429);return res.end()}
+  const account=accounts?await accounts.identify(req,d):null
+  if(accounts&&!account){res.writeHead(401);return res.end('{"login":true}')}
+  const id=account||(typeof d.token==='string'?createHash('sha256').update(d.token).digest('hex'):'')
+  if(!active.has(id)&&++rate.joins>50){res.writeHead(429);return res.end()}
+  res.end(JSON.stringify(await play(d,account)))
  }
- return {handle,play,presence,online(t=Date.now()/1000){return presence(t).real}}
+ return {handle,play,presence,forget:id=>active.delete(id),online(t=Date.now()/1000){return presence(t).real}}
 }
 module.exports={create,world,tick,guest,wild}

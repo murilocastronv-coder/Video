@@ -41,7 +41,8 @@ function create(file,env=process.env,send=fetch){
   if(delta>0&&p.welcome){p.welcome.points+=delta;p.brPaid=earned;p.msg='Convites • +'+delta+' pontos na vila';p.seq++}
  }
  function report(x){
-  const me=valid(x.token)?get('select code,id from team where id=?',hash(x.token)):null
+  const mine=typeof x.id==='string'?x.id:valid(x.token)?hash(x.token):null
+  const me=mine?get('select code,id from team where id=?',mine):null
   return {ad:ad(),code:me?.code,invites:me?get('select count(*) n,coalesce(sum(won),0) wins from team where owner=?',me.id):null,
    top:all('select t.code,count(*) n from team r join team t on t.id=r.owner where r.won=1 group by t.code order by n desc,t.code limit 10'),
    stats:all('with v as (select src,count(*) visits from visitors where day=? group by src),p as (select src,count(*) players from team where fresh=1 group by src) select src,coalesce(visits,0) visits,coalesce(players,0) players from v full join p using(src) order by players desc',day())}

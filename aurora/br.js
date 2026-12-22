@@ -40,7 +40,7 @@
      await navigator.clipboard.writeText(text);by('send').textContent='Convite copiado'
     }catch(e){if(e.name!=='AbortError'){by('link').select();by('send').textContent='Copie o link selecionado'}}
    }
-  }else by('status').textContent='Entre no jogo e volte aqui pelo mesmo navegador para gerar seu convite.'
+  }else by('status').textContent='Entre no jogo com a sua conta e volte aqui para gerar seu convite.'
   if(!d.top.length)row('ranking-br','Ainda sem vitórias por indicação','')
   d.top.forEach((v,i)=>row('ranking-br',(i+1)+'º  •  '+v.code.slice(0,6).toUpperCase(),v.n+' ★'))
   let n=0,v=0

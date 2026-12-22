@@ -14,7 +14,7 @@ const content={
   desc:'Jogue Eternal Monsters Online no navegador. Explore a Vila Aurora com Lumiri em O Sino das Marés, uma campanha de 30 capítulos com batalhas, captura e escolhas.',
   lead:'O sino toca debaixo d’água. Cada vez que ele toca, a vila esquece alguém.',
   intro:'Entre na Vila Aurora com Lumiri, crie vínculos com criaturas originais e descubra por que ninguém se lembra da sua irmã.',
-  gameLang:'Grátis no navegador · Em português',
+  gameLang:'Grátis no navegador · Conta gratuita · Em português',
   artwork:'Cena do jogo na Vila Aurora, com o guardião e Lumiri.',
   visual:'01 / VILA AURORA',stats:['CAPÍTULOS JOGÁVEIS','CRIATURAS ORIGINAIS','FINAIS POSSÍVEIS'],
   how:'Seu primeiro vínculo',cards:[
@@ -29,7 +29,7 @@ const content={
    ['PLANEJADO','Além da Vila Aurora','Novas regiões e histórias, melhorias na evolução das criaturas e testes de cooperação antes de uma abertura maior.']
   ],
   faq:'Antes de jogar',questions:[
-   ['Preciso criar uma conta?','Não. O jogo começa com um guardião convidado. Use o mesmo navegador ou app para continuar; limpar os dados pode tirar o acesso a esse progresso.'],
+   ['Preciso criar uma conta?','Sim, e é grátis: nome no jogo, e-mail e senha. Seu progresso fica salvo na conta e abre em qualquer aparelho. Se você já jogava como convidado, crie a conta no mesmo navegador para levar tudo com você.'],
    ['Como deixo o jogo mais leve?','Abra a engrenagem dentro do jogo. Em Qualidade gráfica, experimente Baixa se a câmera ou as batalhas estiverem engasgando.'],
    ['A loja cobra dinheiro real?','Quase tudo usa ouro e pontos ganhos no jogo. Há um único pacote opcional de R$ 30 com duas auras visuais, sem assinatura e sem vantagem em combate.'],
    ['Como funciona o modo idle?','O botão AUTO luta enquanto o jogo está aberto. Ao voltar, você coleta ouro, XP e cristais pelas ausências, até o limite de 24 horas.'],
@@ -42,7 +42,7 @@ const content={
   desc:'Play Eternal Monsters Online in your browser. Explore Vila Aurora with Lumiri in O Sino das Marés, a 30-chapter campaign with battles, capture and choices.',
   lead:'A bell rings underwater. Every time it rings, the town forgets someone.',
   intro:'Enter Vila Aurora with Lumiri, bond with original creatures and find out why no one remembers your sister.',
-  gameLang:'Free in your browser · Gameplay in Portuguese',
+  gameLang:'Free in your browser · Free account · Gameplay in Portuguese',
   artwork:'In-game scene of the guardian and Lumiri in Vila Aurora.',
   visual:'01 / VILA AURORA',stats:['PLAYABLE CHAPTERS','ORIGINAL CREATURES','POSSIBLE ENDINGS'],
   how:'Your first bond',cards:[
@@ -57,7 +57,7 @@ const content={
    ['PLANNED','Beyond Vila Aurora','New regions and stories, more creature evolution, and co-op tests before a wider release.']
   ],
   faq:'Before you play',questions:[
-   ['Do I need an account?','No. Start as a guest guardian. Use the same browser or app to continue; clearing its data may remove access to your progress.'],
+   ['Do I need an account?','Yes, and it is free: a player name, email and password. Your progress is saved to the account and opens on any device. If you played as a guest, sign up in the same browser to keep everything.'],
    ['How can I make the game run better?','Open the gear menu in the game and choose Baixa under Qualidade gráfica if the camera or battles stutter.'],
    ['Does the shop use real money?','Almost everything uses gold and points earned in-game. One optional R$30 pack has two visual auras, with no subscription and no combat advantage.']
   ],
@@ -68,7 +68,7 @@ const content={
   desc:'Jouez à Eternal Monsters Online dans votre navigateur. Explorez Vila Aurora avec Lumiri dans O Sino das Marés, une campagne de 30 chapitres.',
   lead:'Une cloche sonne sous l’eau. À chaque sonnerie, le village oublie quelqu’un.',
   intro:'Entrez à Vila Aurora avec Lumiri, liez-vous d’amitié avec des créatures originales et découvrez pourquoi personne ne se souvient de votre sœur.',
-  gameLang:'Gratuit dans votre navigateur · Jeu en portugais',
+  gameLang:'Gratuit dans votre navigateur · Compte gratuit · Jeu en portugais',
   artwork:'Scène du jeu : le gardien et Lumiri à Vila Aurora.',
   visual:'01 / VILA AURORA',stats:['CHAPITRES JOUABLES','CRÉATURES ORIGINALES','FINS POSSIBLES'],
   how:'Votre premier lien',cards:[
@@ -83,7 +83,7 @@ const content={
    ['PRÉVU','Au-delà de Vila Aurora','Nouvelles régions et histoires, évolution des créatures et tests en coopération avant une ouverture plus large.']
   ],
   faq:'Avant de jouer',questions:[
-   ['Faut-il un compte ?','Non. Vous débutez en tant que gardien invité. Pour reprendre votre partie, gardez le même navigateur ou la même application. Effacer ses données peut vous faire perdre l’accès à votre progression.'],
+   ['Faut-il un compte ?','Oui, et c’est gratuit : un pseudo, un e-mail et un mot de passe. Votre progression est enregistrée sur le compte et s’ouvre sur tous vos appareils. Si vous jouiez en invité, créez le compte dans le même navigateur pour tout conserver.'],
    ['Comment rendre le jeu plus fluide ?','Dans le jeu, ouvrez le menu avec la roue dentée. Sélectionnez Baixa dans Qualidade gráfica si la caméra ou les combats saccadent.'],
    ['La boutique utilise-t-elle de l’argent réel ?','Presque tout s’achète avec l’or et les points gagnés en jeu. Un seul pack facultatif à 30 R$ contient deux auras visuelles, sans abonnement ni avantage en combat.']
   ],
@@ -94,7 +94,7 @@ const content={
   desc:'Juega Eternal Monsters Online en tu navegador. Explora Vila Aurora con Lumiri en O Sino das Marés, una campaña de 30 capítulos.',
   lead:'Una campana suena bajo el agua. Cada vez que suena, el pueblo olvida a alguien.',
   intro:'Entra en Vila Aurora con Lumiri, crea vínculos con criaturas originales y descubre por qué nadie recuerda a tu hermana.',
-  gameLang:'Gratis en el navegador · Juego en portugués',
+  gameLang:'Gratis en el navegador · Cuenta gratuita · Juego en portugués',
   artwork:'Escena del juego con el guardián y Lumiri en Vila Aurora.',
   visual:'01 / VILA AURORA',stats:['CAPÍTULOS JUGABLES','CRIATURAS ORIGINALES','FINALES POSIBLES'],
   how:'Tu primer vínculo',cards:[
@@ -109,7 +109,7 @@ const content={
    ['PREVISTO','Más allá de Vila Aurora','Nuevas regiones e historias, más evolución de criaturas y pruebas cooperativas antes de una apertura más amplia.']
   ],
   faq:'Antes de jugar',questions:[
-   ['¿Necesito una cuenta?','No. Empiezas como guardián invitado. Usa el mismo navegador o aplicación para continuar. Si borras sus datos, podrías perder el acceso a tu progreso.'],
+   ['¿Necesito una cuenta?','Sí, y es gratis: un nombre de jugador, correo y contraseña. Tu progreso se guarda en la cuenta y se abre en cualquier dispositivo. Si jugabas como invitado, crea la cuenta en el mismo navegador para conservarlo todo.'],
    ['¿Cómo hago que el juego vaya más fluido?','Abre el menú del engranaje en el juego. Selecciona Baixa bajo Qualidade gráfica si la cámara o los combates dan tirones.'],
    ['¿La tienda usa dinero real?','Casi todo usa el oro y los puntos que ganas en el juego. Hay un único paquete opcional de R$ 30 con dos auras visuales, sin suscripción ni ventaja en combate.']
   ],

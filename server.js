@@ -1,8 +1,10 @@
 const http=require('node:http');
 const darkness=require('./darkness/server.cjs');
 const auth=require('./auth');
-const auroraCheckout=require('./aurora/checkout.cjs').create({pool:auth.pool,origin:(process.env.CHECKOUT_ORIGIN||'https://muriloarts.art').replace(/\/$/,'')});
-const aurora=require('./aurora/server.cjs').create(auth.pool,auroraCheckout);
+const auroraAccounts=require('./aurora/accounts.cjs').create({pool:auth.pool,currentUser:auth.quem,ensureUsers:auth.schema});
+const auroraCheckout=require('./aurora/checkout.cjs').create({pool:auth.pool,identify:auroraAccounts.identify,origin:(process.env.CHECKOUT_ORIGIN||'https://muriloarts.art').replace(/\/$/,'')});
+const aurora=require('./aurora/server.cjs').create(auth.pool,auroraCheckout,auroraAccounts);
+auth.aoExcluir=async id=>{const guardian=await auroraAccounts.remove(id);if(guardian)aurora.forget(guardian)};
 const auroraAdmin=require('./aurora/admin.cjs');
 const rewardsPlatform=require('./studio_rewards_platform/mount.cjs');
 const loja=require('./loja');loja.auroraStripe(auroraCheckout.event);

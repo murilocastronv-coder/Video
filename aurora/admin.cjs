@@ -37,7 +37,7 @@ const html=`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="
 <div><dt>Jogadores reais online</dt><dd id="online">—</dd><small>Sessões de jogadores nos últimos 30 segundos; não incluem NPCs.</small></div>
 <div><dt>NPCs ativos</dt><dd id="npcs">—</dd><small>Guardiões controlados pelo servidor.</small></div>
 <div><dt>Total de personagens online</dt><dd id="total">—</dd><small>Jogadores conectados + NPCs ativos.</small></div>
-<div><dt>Guardiões salvos</dt><dd id="guardians">—</dd><small>Perfis de convidado do jogo, não pessoas únicas.</small></div>
+<div><dt>Guardiões salvos</dt><dd id="guardians">—</dd><small>Guardiões salvos, incluindo os de convidado antigos.</small></div>
 <div><dt>Jogaram nas últimas 24 h</dt><dd id="day">—</dd></div>
 <div><dt>Jogaram nos últimos 7 dias</dt><dd id="week">—</dd></div>
 <div><dt>Batalhas registradas</dt><dd id="battles">—</dd><small>Inclui capturas que encerraram batalhas.</small></div>

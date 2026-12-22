@@ -23,5 +23,19 @@
 <button id="attack">⚔<small>Atacar</small></button>
 </div>
 <footer>WASD · Mover　 /　 Arraste · Câmera　 /　 Espaço · Atacar</footer>
+<section id="gate" hidden><form id="gate-form">
+<b class="gate-brand">ETERNAL <em>MONSTERS</em></b>
+<h1 id="gate-title">Crie sua conta para jogar</h1>
+<p id="gate-lead">É grátis. Seu progresso fica salvo e abre em qualquer aparelho.</p>
+<div class="gate-tabs"><button type="button" id="gate-new">Criar conta</button><button type="button" id="gate-old">Já tenho conta</button></div>
+<label id="gate-name-box">Nome no jogo<input id="gate-name" maxlength="16" autocomplete="nickname" placeholder="Todos vão ver este nome"></label>
+<label>E-mail<input id="gate-email" type="email" maxlength="254" autocomplete="email" inputmode="email" required></label>
+<label>Senha<input id="gate-pass" type="password" maxlength="128" autocomplete="new-password" required></label>
+<label class="gate-show"><input id="gate-show" type="checkbox">Mostrar senha</label>
+<p id="gate-error" role="alert"></p>
+<button id="gate-go">Criar conta e jogar</button>
+<button type="button" id="gate-forgot" hidden>Esqueci minha senha</button>
+<small>Ao continuar, você concorda com a <a href="/privacidade">Política de Privacidade</a>. <a href="/">Voltar ao site</a></small>
+</form></section>
 <dialog><div class="row"><strong id="title"></strong><button id="close">Fechar</button></div><div id="panel"></div></dialog>
 <script src="/aurora/br.js"></script><script type="module" src="/aurora/client.js"></script></html>

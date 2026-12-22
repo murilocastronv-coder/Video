@@ -1,11 +1,64 @@
 import {start,update,colors,yaw,scale,quality,movementInput} from './scene.js'
 import {delay} from './performance.mjs'
 const $=q=>document.querySelector(q),btn=(id,fn)=>$('#'+id).onclick=fn
+// ---------- sign-up gate: the server refuses to play without an account ----------
+let gateNew=true,gateReset=null
+function gateMode(create){
+ gateNew=create
+ $('#gate-title').textContent=create?'Crie sua conta para jogar':'Entre na sua conta'
+ $('#gate-lead').textContent=(create?'É grátis. Seu progresso fica salvo e abre em qualquer aparelho.':'Use o mesmo e-mail e senha do Murilo Arts.')+(token?' O que você já jogou neste aparelho vai para a sua conta'+(create?'.':', se ela ainda não tiver um guardião.'):'')
+ $('#gate-name-box').hidden=!create;$('#gate-name').required=create
+ $('#gate-pass').autocomplete=create?'new-password':'current-password'
+ $('#gate-go').textContent=create?'Criar conta e jogar':'Entrar e jogar'
+ $('#gate-new').classList.toggle('on',create);$('#gate-old').classList.toggle('on',!create)
+ $('#gate-forgot').hidden=create||!gateReset;$('#gate-error').textContent=''
+}
+async function gatePost(path,data){
+ let res
+ try{res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)})}
+ catch{throw Error('Sem conexão. Confira sua internet e tente de novo.')}
+ const j=await res.json().catch(()=>({}))
+ if(!res.ok)throw Object.assign(Error(j.error||'Não deu agora. Tente de novo.'),{code:j.code})
+ return j
+}
+function openGate(){
+ if(locked)return
+ locked=true;clearTimeout(syncTimer);keys.clear();stick=[0,0]
+ if(dialog.open)dialog.close()
+ $('#gate').hidden=false;gateMode(!state)
+ if(gateReset===null)fetch('/api/conta').then(r=>r.json()).then(j=>{gateReset=!!j.recupera;$('#gate-forgot').hidden=gateNew||!gateReset}).catch(()=>{})
+}
+btn('gate-new',()=>gateMode(true));btn('gate-old',()=>gateMode(false))
+$('#gate-show').onchange=e=>$('#gate-pass').type=e.target.checked?'text':'password'
+btn('gate-forgot',async()=>{
+ const email=$('#gate-email').value.trim()
+ if(!email){$('#gate-error').textContent='Digite seu e-mail acima e toque de novo.';return}
+ try{$('#gate-error').textContent=(await gatePost('/api/senha/pedir',{email})).msg}catch(e){$('#gate-error').textContent=e.message}
+})
+$('#gate-form').onsubmit=async e=>{
+ e.preventDefault()
+ const email=$('#gate-email').value.trim(),password=$('#gate-pass').value,name=$('#gate-name').value.trim()
+ if(gateNew&&password.length<8){$('#gate-error').textContent='A senha precisa ter 8 caracteres ou mais.';return}
+ $('#gate-go').disabled=true;$('#gate-error').textContent=''
+ try{
+  await gatePost(gateNew?'/api/cadastro':'/api/login',gateNew?{email,password,name}:{email,password})
+  if(gateNew&&name)queue.unshift({action:'name',value:name})
+  $('#gate-pass').value='';$('#gate').hidden=true;locked=false;syncFailed=false;sync()
+ }catch(err){
+  if(err.code==='existe')gateMode(false)
+  $('#gate-error').textContent=err.message
+ }finally{$('#gate-go').disabled=false}
+}
+async function signOut(){
+ try{await gatePost('/api/sair',{})}catch(e){return flash(e.message)}
+ try{localStorage.removeItem('auroraWelcome')}catch{}
+ location.reload()
+}
 const world=await (await fetch('/aurora/world')).json()
 start(world)
 const keys=new Set(),queue=[],dialog=$('dialog'),radar=$('#radar').getContext('2d')
 let state,token=localStorage.auroraToken,stick=[0,0],seq=-1,timer,mode='',audio,volume=Number(localStorage.emAudio??.15)
-let syncTimer=0,syncBusy=false,syncFailed=false,radarAt=0
+let locked=false,syncTimer=0,syncBusy=false,syncFailed=false,radarAt=0
 function movement(){
  if(dialog.open||document.hidden)return {x:0,z:0,active:false}
  const x=stick[0]+keys.has('KeyD')-keys.has('KeyA'),z=stick[1]+keys.has('KeyS')-keys.has('KeyW'),n=Math.max(1,Math.hypot(x,z))
@@ -13,7 +66,7 @@ function movement(){
 }
 movementInput(movement)
 function wake(){
- if(syncBusy||document.hidden)return
+ if(locked||syncBusy||document.hidden)return
  clearTimeout(syncTimer)
  syncTimer=setTimeout(sync,0)
 }
@@ -41,7 +94,7 @@ function send(action,value){
 for(let id of ['auto','attack','magic','capture','dodge'])btn(id,()=>send(id))
 btn('plus',()=>scale(-1));btn('minus',()=>scale(1))
 onkeydown=e=>{
- if(dialog.open)return
+ if(dialog.open||locked)return
  keys.add(e.code)
  if(!e.repeat&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code))wake()
  let action={Space:'attack',KeyQ:'magic',KeyE:'capture',ShiftLeft:'dodge',KeyF:'auto'}[e.code]
@@ -282,7 +335,7 @@ function paintShop(d){
 function openShop(){
  if(!state)return
  if(dialog.open)dialog.close()
- open('shop','Loja da Vila','<p id="shop-balance"></p><p class="shop-note">Use ouro e pontos nos itens do jogo. O pacote opcional abaixo custa dinheiro real.</p><div id="shop-items" class="shop-items"></div><p id="shop-receipt" role="status" aria-live="polite"></p><section class="shop-premium"><h3>Pacote de Auras · R$ 30,00</h3><p>Aura Lunar + Aura Brasa. Compra única, sem assinatura nem vantagem em combate.</p><p>O pacote fica vinculado ao guardião deste navegador. Não limpe os dados do site nem troque de navegador para acessar os itens. Guarde o recibo da Stripe.</p><button id="shop-stripe" type="button">Comprar pela Stripe · R$ 30,00</button> <button id="shop-confirm" type="button" hidden>Verificar pagamento</button><p id="shop-stripe-status" role="status"></p></section>')
+ open('shop','Loja da Vila','<p id="shop-balance"></p><p class="shop-note">Use ouro e pontos nos itens do jogo. O pacote opcional abaixo custa dinheiro real.</p><div id="shop-items" class="shop-items"></div><p id="shop-receipt" role="status" aria-live="polite"></p><section class="shop-premium"><h3>Pacote de Auras · R$ 30,00</h3><p>Aura Lunar + Aura Brasa. Compra única, sem assinatura nem vantagem em combate.</p><p>O pacote fica na sua conta e aparece em qualquer aparelho em que você entrar. Guarde o recibo da Stripe.</p><button id="shop-stripe" type="button">Comprar pela Stripe · R$ 30,00</button> <button id="shop-confirm" type="button" hidden>Verificar pagamento</button><p id="shop-stripe-status" role="status"></p></section>')
  shopRows.clear()
  btn('shop-stripe',()=>stripeShop());btn('shop-confirm',()=>stripeShop(true));$('#shop-confirm').hidden=!checkoutSession||!new URL(location.href).searchParams.has('stripe_session')
  for(const [title,kind] of [['Cristais de vínculo','supply'],['Visuais do guardião','cosmetic']]){
@@ -408,7 +461,8 @@ btn('chat',()=>{
 })
 const q=localStorage.emQualityV2??'auto';quality(q)
 btn('prefs',()=>{
- open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option value="auto">Automática (recomendada)</option><option value="0">Leve</option><option value="1">Média</option><option value="2">Alta</option><option value="3">Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Conta de convidado vinculada a este navegador. Até 24 h de coleta offline.</p><p>WASD · Mover<br>Espaço · Atacar<br>Q · Magia　 E · Vínculo<br>Shift · Esquiva　 F · AUTO</p><a style="color:#ffdb91" href="/privacidade">Privacidade</a>')
+ open('prefs','Murilo Arts · Vila Aurora','<p>Nome do guardião (fora de combate)</p><form class="row"><input maxlength="16" required><button>Salvar</button></form><p>Qualidade gráfica</p><select><option value="auto">Automática (recomendada)</option><option value="0">Leve</option><option value="1">Média</option><option value="2">Alta</option><option value="3">Ultra</option></select><p>Volume dos efeitos</p><input id="vol" type="range" min="0" max=".4" step=".01"><p>Progresso salvo na sua conta. Até 24 h de coleta offline.</p><p>WASD · Mover<br>Espaço · Atacar<br>Q · Magia　 E · Vínculo<br>Shift · Esquiva　 F · AUTO</p><a style="color:#ffdb91" href="/privacidade">Privacidade</a><p><button id="sign-out" type="button">Sair da conta</button></p>')
+ btn('sign-out',signOut)
  $('input').value=state?.me.name||''
  $('form').onsubmit=e=>{e.preventDefault();send('name',$('input').value);dialog.close()}
  $('select').value=localStorage.emQualityV2??'auto'
@@ -423,15 +477,18 @@ async function sync(){
   const cmd=queue.shift()
   let res=await fetch('/aurora/sync',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
    body:JSON.stringify({token,npcVersion:state?.npcVersion,...window.maBr,x,z,...cmd})})
+  if(res.status===401){if(cmd)queue.unshift(cmd);openGate();return}
   if(!res.ok)throw Error(res.status)
   let d=await res.json();syncFailed=false
   if(!Array.isArray(d.npcs))d.npcs=d.npcVersion===state?.npcVersion?state?.npcs||[]:[]
-  if(token!==d.token)localStorage.auroraToken=token=d.token
+  // The guest save now belongs to the account, so this browser no longer needs its key.
+  if(token){token=undefined;localStorage.removeItem('auroraToken')}
   paint(d,cmd?.action)
   if(openShopOnSync){openShopOnSync=false;openShop();if(checkoutSession)stripeShop(true)}
  }catch(e){if(!syncFailed)console.error(e);text('status','Reconectando…');syncFailed=true}
  finally{
   syncBusy=false
+  if(locked)return
   const p=state?.me,live=state?.liveEvent?.status
   syncTimer=setTimeout(sync,delay({hidden:document.hidden,failed:syncFailed,commands:queue.length>0,moving:movement().active,combat:!!p?.battle,auto:p?.auto,duel:live==='queued'||live==='duel'||live==='invading'}))
  }
