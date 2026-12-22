@@ -185,7 +185,7 @@ function create(pool,premium){
    for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z,badge:shop.profile(q.p,q.paid).equipped})
    const event=events.current(t),publicPresence=presence(),npcVersion=npcEpoch+':'+npcFrame
    const crowd=d.npcVersion===npcVersion?{}:{npcs:npcs.snapshot().map(({id,name,x,z,color,cast,battle})=>({id,name,x,z,color,cast,battle,npc:true}))}
-   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,npcVersion,...crowd,presence:publicPresence,chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),shop:{...shop.profile(p,paid),checkout:premium?.ready()===true},event:{...event,...events.progress(p,event)}}
+   return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,npcVersion,...crowd,presence:{total:publicPresence.total},chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),shop:{...shop.profile(p,paid),checkout:premium?.ready()===true},event:{...event,...events.progress(p,event)}}
   }finally{busy.delete(id)}
  }
  async function handle(req,res,path){
@@ -197,7 +197,7 @@ function create(pool,premium){
   }
   res.setHeader('Content-Type','application/json')
   if(path==='/aurora/world')return res.end(publicWorld)
-  if(path==='/aurora/presence'&&['GET','HEAD'].includes(req.method))return res.end(req.method==='HEAD'?undefined:JSON.stringify(presence()))
+  if(path==='/aurora/presence'&&['GET','HEAD'].includes(req.method))return res.end(req.method==='HEAD'?undefined:JSON.stringify({total:presence().total}))
   if((path==='/aurora/events'||path==='/aurora/news'||path==='/aurora/live-events')&&['GET','HEAD'].includes(req.method)){
    res.setHeader('Cache-Control','public, max-age=30')
    const now=Date.now()/1000

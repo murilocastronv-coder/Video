@@ -90,7 +90,7 @@ function paint(d,action){
  text('wallet','● '+p.gold+'　◇ '+p.crystals)
  text('buddy',world.names[p.active]+(p.level>=3?' ✦':'')+' · '+Math.ceil(p.hp)+' PV')
  for(let [id,val] of Object.entries({life:p.hp,power:p.energy,xp:100*p.xp/(40*p.level)}))$('#'+id).style.width=Math.min(100,val)+'%'
- text('status',d.presence?d.presence.real+' jogadores · '+d.presence.npcs+' NPCs':(d.peers.length+1)+' jogadores próximos')
+ text('status',d.presence?d.presence.total+' personagens (incl. NPCs)':(d.peers.length+1)+' jogadores próximos')
  text('weather',climateName[d.weather?.id]||'')
  text('live-hud',liveHud(d.liveEvent))
  // Original first-bond quest stays available in the team panel.

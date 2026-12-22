@@ -253,7 +253,7 @@ const aim=new T.Vector3(),foeAim=new T.Vector3(),projection=new T.Vector3()
 const peerMotion=new Map(),npcMotion=new Map(),npcLabels=new Map()
 // Three shared draws for the crowd, rather than a full guardian model per NPC.
 const crowdSkin=new T.MeshStandardMaterial({color:0xffffff,roughness:.8})
-const crowdBody=new T.InstancedMesh(geo.orb,crowdSkin,25*3),crowdLimbs=new T.InstancedMesh(geo.box,crowdSkin,25*4)
+const crowdBody=new T.InstancedMesh(geo.orb,crowdSkin,35*3),crowdLimbs=new T.InstancedMesh(geo.box,crowdSkin,35*4)
 for(const batch of [crowdBody,crowdLimbs]){batch.count=0;batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=false;batch.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(batch)}
 const poseRoot=new T.Object3D(),posePart=new T.Object3D(),poseMatrix=new T.Matrix4(),npcColor=new T.Color()
 const npcCoats=[0x4abf98,0x927cdd,0xd18c45,0x4c9fbc,0xc45c7a]
