@@ -7,9 +7,9 @@ if(pool&&pool.on)pool.on('error',e=>console.error('Conta banco:',e.code||e.name)
 let init;
 const schema=()=>init||(init=pool.query("CREATE TABLE IF NOT EXISTS sol_users (id bigserial PRIMARY KEY, email text UNIQUE NOT NULL, name text NOT NULL, salt text NOT NULL, password_hash text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()); CREATE TABLE IF NOT EXISTS sol_sessions (token_hash text PRIMARY KEY, user_id bigint NOT NULL REFERENCES sol_users(id) ON DELETE CASCADE, expires_at timestamptz NOT NULL); CREATE TABLE IF NOT EXISTS sol_favorites (user_id bigint REFERENCES sol_users(id) ON DELETE CASCADE, episode int NOT NULL, PRIMARY KEY(user_id,episode));").catch(e=>{init=null;throw e}));
 const digest=s=>createHash('sha256').update(s).digest('hex');
-const cookie=(token,age)=>'sol_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+age;
+const cookie=(token,age)=>'sol_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+age;
 const {t}=require('./i18n');
-const reply=(res,status,data)=>{if(res.en&&data.error)data={...data,error:t(data.error)};res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
+const reply=(res,status,data)=>{if(data.error)data={...data,error:t(data.error,res.en)};res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 async function body(req){let s='';for await(const chunk of req){s+=chunk;if(Buffer.byteLength(s)>8192)throw new Error('size')}return JSON.parse(s||'{}')}
 const getToken=req=>((req.headers.cookie||'').match(/(?:^|; )sol_session=([a-f0-9]{64})(?:;|$)/)||[])[1];
 async function user(req){let token=getToken(req);if(!token)return null;return (await pool.query('SELECT u.id,u.name,u.email FROM sol_users u JOIN sol_sessions s ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()',[digest(token)])).rows[0]||null}
