@@ -95,7 +95,8 @@ let viewDx=0,viewDz=0,lastPressure=0,pressure=0,control=()=>null
 export function movementInput(get){control=get}
 let playerMotion=null
 const aim=new T.Vector3(),foeAim=new T.Vector3(),projection=new T.Vector3()
-const peerMotion=new Map(),npcMotion=new Map(),npcLabels=new Map()
+const peerMotion=new Map(),npcMotion=new Map()
+// Villagers carry no name tag: a name above the head always means a real player.
 // Characters right in front of the lens are skipped so they never hide the player.
 const blocking=(x,z)=>!portrait&&Math.hypot(x-camera.position.x,z-camera.position.z)<clearAt.value*.92
 // Drawn beside the player rather than through them; the server position is unchanged.
@@ -107,7 +108,6 @@ function aside(o){
 }
 function renderCrowd(npcs,wild,ms,dt,now){
  const crowd=npcs.map(q=>({q,d:Math.hypot(q.x-player.position.x,q.z-player.position.z)})).filter(a=>a.d<profile.distance).sort((a,b)=>a.d-b.d)
- const labels=new Set()
  for(const [index,{q}] of crowd.entries()){
   const real=npcMotion.get(q.id);if(!real)continue
   const target=q.battle===null?null:wild[q.battle]
@@ -117,15 +117,7 @@ function renderCrowd(npcs,wild,ms,dt,now){
   const seed=Number(q.id.slice(4))||index
   crowdMesh.add(o,seed,q.color%5||0,[stepPose(o.phase,o.speed,0),stepPose(o.phase,o.speed,1)],swing,ms/1000)
   shade.add(o.x,o.z,1.25)
-  if(index<10){
-   let label=npcLabels.get(q.id)
-   if(!label){label=document.createElement('span');label.className='label npc-label';document.body.append(label);npcLabels.set(q.id,label)}
-   labels.add(q.id);projection.set(o.x,2.1,o.z).project(camera);label.hidden=Math.abs(projection.z)>1||Math.abs(projection.x)>1.2||Math.abs(projection.y)>1.2
-   label.style.left=(projection.x+1)*50+'%';label.style.top=(1-projection.y)*50+'%'
-   const str='NPC · '+q.name+(q.battle!==null?' ⚔':'');if(label.textContent!==str)label.textContent=str
-  }
  }
- for(const [id,label] of npcLabels)if(!labels.has(id)){label.remove();npcLabels.delete(id)}
 }
 const canvas=r.domElement
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}
