@@ -126,7 +126,7 @@ function tick(p,d,t,positions,chat,paid=[]){
   if(p.hp<=0){Object.assign(p,{battle:null,auto:false,hp:100,x:0,z:6});note(p,'Mira trouxe você de volta à vila')}
  }
 }
-const assets=new Map(['style.css','client.js','scene.js','guardian.js','motion.mjs','performance.mjs','index.html','br.js','convites.html','presence.js'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
+const assets=new Map(['style.css','client.js','scene.js','guardian.js','motion.mjs','performance.mjs','index.html','br.js','convites.html','presence.js','build3d.js','scenery.js','creatures.js'].map(n=>['/aurora/'+n,fs.readFileSync(__dirname+'/'+n)]))
 function create(pool,premium){
  const promo=require('./br.cjs')
  let br

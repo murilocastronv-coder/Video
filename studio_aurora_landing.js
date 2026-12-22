@@ -6,7 +6,7 @@ const play='/eternal-monsters-online';
 const events=require('./aurora/events.cjs');
 const live=require('./aurora/live-events.cjs');
 const village=require('./aurora/village.cjs');
-const cover='/cartas/monsters-aurora.webp';
+const cover='/cartas/monsters-aurora-v2.webp';
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const content={
  pt:{

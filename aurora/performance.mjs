@@ -2,7 +2,9 @@ export function renderProfile(choice,{touch=false,ratio=1,width=390,height=844,l
  const automatic=choice==='auto'
  let preset=automatic?(touch||lowPower?0:1):Number(choice)
  if(!Number.isInteger(preset)||preset<0||preset>3)preset=touch?0:1
- const cap=[.78,1,1.35,1.7][preset],pixels=[590000,1050000,1740000,2400000][preset]
+ // Automatic mode starts sharp on phones; the scene lowers it if frames get slow.
+ const crisp=automatic&&touch
+ const cap=crisp?1.3:[.78,1,1.35,1.7][preset],pixels=crisp?640000:[590000,1050000,1740000,2400000][preset]
  return {preset,ratio:Math.max(.4,Math.min(ratio,cap,Math.sqrt(pixels/Math.max(1,width*height)))),
   shadows:preset>=2||preset===1&&!touch&&!lowPower,detail:preset>=1,
   rain:[50,95,120,150][preset],distance:[16,24,32,45][preset]}

@@ -4,20 +4,20 @@ html{height:100%;overflow:hidden}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:#18384b;color:#fff;font:14px system-ui;user-select:none}
 #view{display:block;touch-action:none}
 body>*:not(script,dialog){position:absolute}
-.glass,button,dialog,#map,output,footer,.label{background:linear-gradient(130deg,#142841f5,#123149d9);border:1px solid #fff6;border-radius:17px;box-shadow:0 4px 16px #13233436;padding:13px 16px}
+.glass,button,dialog,#map,output,footer,.label{background:linear-gradient(160deg,#1d3a5ee8,#0f2440e0);border:1px solid #bfe3ff55;border-radius:17px;box-shadow:0 6px 18px #0a182a55,inset 0 1px 0 #ffffff38;padding:13px 16px}
 header{left:18px;top:18px;width:272px}
 .brand{font:bold 15px Georgia;letter-spacing:.3px;margin-bottom:9px}
 em,#wallet,#level,#element{color:#ffdc89}
 small{font:600 11px system-ui}
 .brand small{font-size:9px;letter-spacing:1px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:7px}
-.bar{margin:5px 0;background:#071e32;height:7px;border-radius:8px;overflow:hidden}
-i{display:block;height:100%;transition:width .18s;background:#7ff2ac}
-#power{background:#5ad8ff}#xp{background:#ffcf67}#enemy{background:#ff8c72}
+.bar{margin:5px 0;background:#061527;box-shadow:inset 0 1px 3px #000a;height:9px;border-radius:8px;overflow:hidden}
+i{display:block;height:100%;transition:width .18s;border-radius:8px;background:linear-gradient(#b9ffc9,#35c878)}
+#power{background:linear-gradient(#a8ecff,#2b9be8)}#xp{background:linear-gradient(#ffeaa3,#f0a52e)}#enemy{background:linear-gradient(#ffb59d,#e5472f)}
 #buddy,#wallet,#count,#status{font-size:12px}
 button,input,select{font:bold 14px system-ui;color:inherit;cursor:pointer;padding:10px 14px;border-radius:13px}
 button:active{transform:scale(.94)}button:hover{border-color:white}button:disabled{opacity:.6;cursor:default}
-button.on,#attack{background:linear-gradient(#ffdf85,#f29a41);color:#32243c;border-color:#fff1b1}
+button.on,#attack{background:radial-gradient(circle at 35% 25%,#fff0b4,#ffbe4d 45%,#e8782a);color:#32243c;border-color:#fff1b1}
 nav{top:173px;left:18px;display:flex;gap:5px}
 #map{right:18px;top:18px;text-align:center;padding:7px;border-radius:86px 86px 20px 20px}
 #radar{width:128px;display:block;border-radius:50%;border:2px solid #ffdc89;margin-bottom:4px}
@@ -27,18 +27,18 @@ nav{top:173px;left:18px;display:flex;gap:5px}
 output{bottom:23%;border-radius:24px;color:#ffebac;opacity:0;transition:opacity .2s}
 footer{bottom:12px;font-size:12px;padding:7px 12px}
 #quest{top:226px;left:18px;text-align:left;font-size:13px;color:#ffe0a2}
-#stick{bottom:42px;left:40px;width:130px;height:130px;border-radius:50%;background:#10274348;border:2px solid #fffb;touch-action:none;display:grid;place-items:center}
-#nub{background:#ffffffbf;width:48%;height:48%;border-radius:50%;pointer-events:none}
+#stick{bottom:42px;left:40px;width:130px;height:130px;border-radius:50%;background:radial-gradient(#ffffff12 40%,#0d213a80);border:2px solid #ffffff8c;box-shadow:0 0 0 6px #ffffff1c;touch-action:none;display:grid;place-items:center}
+#nub{background:radial-gradient(circle at 35% 28%,#fff,#a9c4dc);box-shadow:0 4px 12px #0007;width:48%;height:48%;border-radius:50%;pointer-events:none}
 #skills{right:22px;bottom:24px;width:235px;height:198px;pointer-events:none}
 #skills button{pointer-events:auto;position:absolute;border-radius:50%;width:73px;height:73px;padding:0;font:26px Georgia;border-width:2px}
 #skills small{display:block}
 #skills #attack{width:95px;height:95px;bottom:0;right:0;font-size:36px}
 #skills #auto{left:0;top:6px;border-radius:28px;height:42px;font:bold 14px system-ui}
-#magic{right:3px;top:15px;background:#3258afd9}
-#capture{right:83px;top:43px;background:#156e72ed}
-#dodge{right:109px;bottom:0}
+#magic{right:3px;top:15px;background:radial-gradient(circle at 35% 25%,#a3b4ff,#4b5fe0 48%,#2a2f94)}
+#capture{right:83px;top:43px;background:radial-gradient(circle at 35% 25%,#9ff5e2,#1fa99a 48%,#0c5e66)}
+#dodge{right:109px;bottom:0;background:radial-gradient(circle at 35% 25%,#c9d9ea,#5a7898 48%,#2c4560)}
 #zoom{right:16px;top:43%;display:grid;gap:4px}
-dialog{background:#122940;width:min(420px,92vw);max-height:85dvh;color:white;padding:20px;user-select:text}
+dialog{background:linear-gradient(170deg,#1c3b5f,#0e2138);width:min(420px,92vw);max-height:85dvh;color:white;padding:20px;user-select:text}
 dialog::backdrop{background:#08162988}
 strong{font-size:16px}
 p{line-height:1.55}
@@ -49,7 +49,7 @@ input,select{background:#263f55;border:1px solid #fff5;width:100%;min-width:0}
 #log{max-height:40vh;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.8}
 @media(max-width:850px),(max-height:570px){
 header,nav,#quest{transform:scale(.79);transform-origin:top left;left:9px}
-header,#map{top:9px}nav{top:132px}#quest{top:173px}
+header,#map{top:9px}nav{top:149px}#quest{top:190px}
 #map{right:9px;transform-origin:top right;transform:scale(.76)}
 #stick{width:100px;height:100px;left:18px;bottom:28px}
 #skills{right:11px;bottom:16px;transform-origin:bottom right;transform:scale(.83)}
@@ -84,3 +84,7 @@ dialog p{white-space:pre-line;line-height:1.55}
 
 .group-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}#panel .group-links a{display:grid;place-items:center;min-height:46px;padding:8px;border-radius:13px;font-weight:bold;text-align:center;text-decoration:none}#panel .group-links .wa{background:#25d366;color:#06210f}#panel .group-links .dc{background:#4752c4;color:#fff}
 .gift{margin:8px 0;padding:10px 14px 10px 30px;background:#082334;border-radius:10px;color:#ffe0a2;line-height:1.8}#live-prime{color:#ffdc89}
+
+.hit{position:absolute;transform:translate(-50%,-50%);font:800 22px system-ui;color:#fff;-webkit-text-stroke:4px #16263acc;paint-order:stroke fill;pointer-events:none;animation:hit .95s ease-out forwards;z-index:1}
+.hit.hurt{color:#ff8d7d}.hit.win,.hit.bond{font-size:28px;color:#ffe07a}.hit.bond{color:#9ff5ff}
+@keyframes hit{0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}18%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-230%) scale(1)}}

@@ -2,11 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {renderProfile,delay,blocked} from '../aurora/performance.mjs'
 import aurora from '../aurora/server.cjs'
-test('the automatic Android preset reduces pixel area and skips real-time shadows',()=>{
+test('the automatic Android preset caps pixel area and skips real-time shadows',()=>{
  const mobile=renderProfile('auto',{touch:true,ratio:3,width:420,height:900})
  assert.equal(mobile.shadows,false)
  assert.equal(mobile.detail,false)
- assert(mobile.ratio<.8)
+ assert(mobile.ratio<=1.3)
+ assert(mobile.ratio**2*420*900<=640001)
+ assert(renderProfile('0',{touch:true,ratio:3,width:420,height:900}).ratio<.8)
  assert(mobile.rain<=50)
  const ultra=renderProfile('3',{touch:true,ratio:3,width:420,height:900})
  assert(ultra.ratio>mobile.ratio&&ultra.shadows)
