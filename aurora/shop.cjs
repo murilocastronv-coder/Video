@@ -6,6 +6,8 @@ const catalog=Object.freeze({
  crystals10:Object.freeze({name:'Baú de vínculo',detail:'10 cristais com desconto em relação à bolsa.',type:'supply',currency:'gold',price:30,quantity:10}),
  tideRing:Object.freeze({name:'Aura das Marés',detail:'Círculo azul aos pés do guardião. Sem bônus de combate.',type:'cosmetic',currency:'gold',price:150}),
  sunRing:Object.freeze({name:'Aura Solar',detail:'Círculo dourado aos pés do guardião. Sem bônus de combate.',type:'cosmetic',currency:'gold',price:250}),
+ auroraWings:Object.freeze({name:'Asas da Aurora',detail:'Asas douradas nas costas do guardião. Sem bônus de combate.',type:'cosmetic',currency:'gold',price:900}),
+ tideWings:Object.freeze({name:'Asas das Marés',detail:'Asas azuis nas costas do guardião. Sem bônus de combate.',type:'cosmetic',currency:'gold',price:1200}),
  aurora:Object.freeze({name:village.boutique.aurora.label,detail:'Círculo verde aos pés do guardião.',type:'cosmetic',currency:'points',price:village.boutique.aurora.price}),
  tides:Object.freeze({name:village.boutique.tides.label,detail:'Insígnia no nome do guardião.',type:'cosmetic',currency:'points',price:village.boutique.tides.price}),
  moonRing:Object.freeze({name:'Aura Lunar',detail:'Círculo violeta ao redor do guardião.',type:'cosmetic',currency:'stripe'}),

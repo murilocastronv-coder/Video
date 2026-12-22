@@ -12,9 +12,20 @@ function weather(t){
  return {id:climates[index],until:seasonStart+(window+1)*weatherWindow}
 }
 function welcome(t){return {until:t+172800,points:500,items:[],equipped:null}}
+// Temporary starter set: PvE only. Duels and invasions use fixed server values.
+const starter=Object.freeze({name:'Conjunto da Aurora',attack:6,bonus:.25})
+const kit=(p,t)=>!!p.welcome&&p.welcome.until>t
+function starterTick(p,t,note){
+ const w=p.welcome
+ if(!w)return
+ if(kit(p,t)){w.kit=true;return}
+ if(!w.kit||w.ended)return
+ w.ended=true
+ note(p,'Seu Conjunto da Aurora terminou · Seus itens e pontos continuam. As asas estão na Loja por ouro.')
+}
 function profile(p,t){
  const w=p.welcome
- return {vip:!!w&&w.until>t,vipUntil:w?.until??null,points:w?.points??0,items:w?.items??[],equipped:w?.equipped??null}
+ return {vip:!!w&&w.until>t,vipUntil:w?.until??null,points:w?.points??0,items:w?.items??[],equipped:w?.equipped??null,kit:kit(p,t)?{...starter,until:w.until}:null}
 }
 function cosmetic(p,id,note){
  if(typeof id!=='string'||!Object.hasOwn(boutique,id)||!p.welcome)return
@@ -32,4 +43,4 @@ const releases=[
  {title:'Desafio semanal',text:'Batalhas e capturas contam conforme a missão da semana. O prêmio é virtual.'}
 ]
 function bulletin(){return releases}
-module.exports={weather,welcome,profile,cosmetic,boutique,bulletin}
+module.exports={starter,kit,starterTick,weather,welcome,profile,cosmetic,boutique,bulletin}

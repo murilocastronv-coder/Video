@@ -1,5 +1,7 @@
 *{box-sizing:border-box;touch-action:manipulation}
-body{margin:0;overflow:hidden;background:#18384b;color:#fff;font:14px system-ui;user-select:none}
+html{height:100%;overflow:hidden}
+/* Fixed and clipped: off-screen name labels must not widen the mobile viewport. */
+body{margin:0;position:fixed;inset:0;overflow:hidden;background:#18384b;color:#fff;font:14px system-ui;user-select:none}
 #view{display:block;touch-action:none}
 body>*:not(script,dialog){position:absolute}
 .glass,button,dialog,#map,output,footer,.label{background:linear-gradient(130deg,#142841f5,#123149d9);border:1px solid #fff6;border-radius:17px;box-shadow:0 4px 16px #13233436;padding:13px 16px}
@@ -79,3 +81,6 @@ dialog p{white-space:pre-line;line-height:1.55}
 .shop-premium{padding:9px 10px 12px;border-top:1px solid #ffffff3d}.shop-premium h3{margin:8px 0;color:#ffdb91}.shop-premium p{margin:6px 0;color:#d9e8ef;font-size:12px}
 
 .npc-label{background:#4a3926e9;color:#ffe4a3;border-color:#efbb6c;white-space:nowrap;box-shadow:none;padding:3px 6px;font-size:10px}
+
+.group-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}#panel .group-links a{display:grid;place-items:center;min-height:46px;padding:8px;border-radius:13px;font-weight:bold;text-align:center;text-decoration:none}#panel .group-links .wa{background:#25d366;color:#06210f}#panel .group-links .dc{background:#4752c4;color:#fff}
+.gift{margin:8px 0;padding:10px 14px 10px 30px;background:#082334;border-radius:10px;color:#ffe0a2;line-height:1.8}#live-prime{color:#ffdc89}

@@ -15,6 +15,7 @@ test('weekly rotation changes exactly on Monday UTC and wraps',()=>{
 })
 test('real wins only; grant once, survive JSON save and reset next week',()=>{
  let p=guest(monday)
+ p.welcome.until=0 // weekly prize alone, without the starter bonus
  p.auto=true
  tick(p,{action:'weekly',value:999},monday,wild(monday),[])
  assert.equal(p.weeklyEvent,undefined)

@@ -35,6 +35,26 @@ const weatherLook={
  night:[0x303c69,0x384670,.75,12,43]
 }
 const personalAura=new T.Mesh(new T.RingGeometry(.62,.73,32),new T.MeshBasicMaterial({color:0xaaeecc,transparent:true,opacity:.75,side:T.DoubleSide,depthWrite:false}))
+const wingGold=new T.MeshBasicMaterial({color:0xffdf8a,transparent:true,opacity:.86,side:T.DoubleSide,depthWrite:false})
+const wingTide=new T.MeshBasicMaterial({color:0x7fdcff,transparent:true,opacity:.86,side:T.DoubleSide,depthWrite:false})
+const feather=new T.CircleGeometry(1,14)
+function wings(parent){
+ const g=new T.Group(),sides=[];parent.add(g);g.position.set(0,1.32,-.3);g.visible=false
+ for(const k of [-1,1]){
+  const side=new T.Group();g.add(side);sides.push([side,k])
+  for(const [angle,len] of [[.62,.62],[.12,.54],[-.4,.42]]){
+   const f=new T.Mesh(feather,wingGold);f.scale.set(len*.62,.13,1)
+   f.position.set(k*Math.cos(angle)*len*.66,Math.sin(angle)*len*.66,-.02);f.rotation.z=k*angle;side.add(f)
+  }
+ }
+ g.show=(kind,t)=>{
+  g.visible=!!kind;if(!kind)return
+  const paint=kind==='tideWings'?wingTide:wingGold
+  for(const [side,k] of sides){side.rotation.y=k*(.32+.2*Math.sin(t*3.2));for(const f of side.children)f.material=paint}
+ }
+ return g
+}
+const wingKind=(badge,kit)=>['auroraWings','tideWings'].includes(badge)?badge:kit?'auroraWings':null
 personalAura.rotation.x=-Math.PI/2;personalAura.visible=false;scene.add(personalAura)
 const rainGeometry=new T.BufferGeometry(),rainArray=new Float32Array(150*6)
 const rainAttribute=new T.BufferAttribute(rainArray,3).setUsage(T.DynamicDrawUsage)
@@ -212,7 +232,7 @@ function beast(i){
  }
  return g
 }
-const player=makeHero(scene),others=new Map(),animals=colors.map((_,i)=>beast(i)),ally=colors.map((_,i)=>beast(i))
+const player=makeHero(scene),playerWings=wings(player),others=new Map(),animals=colors.map((_,i)=>beast(i)),ally=colors.map((_,i)=>beast(i))
 const ring=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffcc37,side:T.DoubleSide}))
 scene.add(ring);ring.rotation.x=-Math.PI/2
 const bolt=m(scene,'gem',0xfffdb0,0,0,0,.26)
@@ -282,7 +302,7 @@ function renderCrowd(npcs,wild,ms,dt,now){
   if(index<10){
    let label=npcLabels.get(q.id)
    if(!label){label=document.createElement('span');label.className='label npc-label';document.body.append(label);npcLabels.set(q.id,label)}
-   labels.add(q.id);projection.set(o.x,2.1,o.z).project(camera);label.hidden=Math.abs(projection.z)>1
+   labels.add(q.id);projection.set(o.x,2.1,o.z).project(camera);label.hidden=Math.abs(projection.z)>1||Math.abs(projection.x)>1.2||Math.abs(projection.y)>1.2
    label.style.left=(projection.x+1)*50+'%';label.style.top=(1-projection.y)*50+'%'
    const str='NPC · '+q.name+(q.battle!==null?' ⚔':'');if(label.textContent!==str)label.textContent=str
   }
@@ -386,14 +406,14 @@ export function start(world){
   }
   for(const q of peers){
    if(!others.has(q.id)){
-    let o=guardian(0xce4263)
+    let o=guardian(0xce4263);o.wings=wings(o)
     let label=document.createElement('span');label.className='label';document.body.append(label);o.label=label;others.set(q.id,o)
    }
    const o=others.get(q.id),nearby=Math.hypot(q.x-player.position.x,q.z-player.position.z)<profile.distance
    o.visible=nearby;if(!nearby){o.label.hidden=true;continue}
-   follow(o,peerMotion.get(q.id))
+   follow(o,peerMotion.get(q.id));o.wings.show(wingKind(q.badge,q.kit),t)
    const pos=projection.copy(o.position);pos.y=2.35;pos.project(camera)
-   o.label.hidden=Math.abs(pos.z)>1;o.label.textContent=(q.badge==='tides'?'♛ ':q.badge?'✦ ':'')+q.name
+   o.label.hidden=Math.abs(pos.z)>1||Math.abs(pos.x)>1.2||Math.abs(pos.y)>1.2;o.label.textContent=(q.badge==='tides'?'♛ ':q.badge?'✦ ':'')+q.name
    o.label.style.left=(pos.x+1)*50+'%';o.label.style.top=(1-pos.y)*50+'%'
   }
   for(const [id,motion] of peerMotion)if(!peers.some(v=>v.id===id)){
@@ -402,6 +422,7 @@ export function start(world){
   renderCrowd(data.npcs||[],wild,ms,dt,now)
   const {x,z}=player.position;aim.set(x,1,z)
   const equipped=data.shop?.equipped??data.welcome?.equipped
+  playerWings.show(wingKind(equipped,data.welcome?.kit),t)
   personalAura.visible=['aurora','tideRing','sunRing','moonRing','emberRing'].includes(equipped)
   personalAura.material.color.setHex(equipped==='tideRing'?0x67d9ff:equipped==='sunRing'?0xffd26b:equipped==='moonRing'?0xb78dff:equipped==='emberRing'?0xff6a49:0xaaeecc)
   if(personalAura.visible){personalAura.position.set(x,.055,z);personalAura.material.opacity=.56+.2*Math.sin(t*2.7)}

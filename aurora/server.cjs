@@ -38,6 +38,8 @@ function tick(p,d,t,positions,chat,paid=[]){
   note(p,'Retorno • +'+mins*2+' XP, +'+mins+' ouro, +'+Math.floor(mins/30)+' cristais')
  }
  story.init(p)
+ if(!mins)village.starterTick(p,t,note)
+ const starter=village.kit(p,t)?village.starter:null
  let a=d.action
  if(a==='shop')return shop.action(p,d.value,note,paid)
  if(a==='cosmetic'){
@@ -104,12 +106,13 @@ function tick(p,d,t,positions,chat,paid=[]){
    const factor=strong.includes(u+v)?1.5:strong.includes(v+u)?.8:1
    p.hit=t+(magic?.95:.62);p.cast=t
    if(magic)p.energy-=35
-   b.hp-=Math.round((9+Math.min(15,p.level)+(p.level>=3?4:0))*(magic?2.1*factor:1))
+   b.hp-=Math.round((9+Math.min(15,p.level)+(p.level>=3?4:0)+(starter?.attack??0))*(magic?2.1*factor:1))
   }
   if(caught||b.hp<=0){
-   p.wins++;p.respawn[i]=t+14;reward(p,25+i*3,8+i);p.battle=null
+   const gain=1+(starter?.bonus??0),wonXp=Math.round((25+i*3)*gain),wonGold=Math.round((8+i)*gain)
+   p.wins++;p.respawn[i]=t+14;reward(p,wonXp,wonGold);p.battle=null
    if(caught){p.catches++;if(!p.owned.includes(i))p.owned.push(i)}else p.crystals++
-   note(p,world.names[i]+(caught?' • Vínculo criado!':' • Vitória! +1 cristal')+' +'+(25+i*3)+' XP')
+   note(p,world.names[i]+(caught?' • Vínculo criado!':' • Vitória! +1 cristal')+' +'+wonXp+' XP')
    if(!p.mission&&p.wins>=3&&p.catches){p.mission=true;reward(p,60,100);note(p,'Missão concluída • +100 ouro e +60 XP')}
    story.victory(p,b,caught,note)
    const prize=events.record(p,t,caught?'capture':'win',reward)
@@ -182,7 +185,7 @@ function create(pool,premium){
    }
    session.p=p;session.paid=paid;session.liveEvent=liveEvent;active.set(id,session)
    const peers=[]
-   for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z,badge:shop.profile(q.p,q.paid).equipped})
+   for(const [k,q] of active)if(k!==id&&t-q.p.last<3&&peers.length<12)peers.push({id:k.slice(0,12),name:q.p.name,x:q.p.x,z:q.p.z,badge:shop.profile(q.p,q.paid).equipped,kit:village.kit(q.p,t)})
    const event=events.current(t),publicPresence=presence(),npcVersion=npcEpoch+':'+npcFrame
    const crowd=d.npcVersion===npcVersion?{}:{npcs:npcs.snapshot().map(({id,name,x,z,color,cast,battle})=>({id,name,x,z,color,cast,battle,npc:true}))}
    return {me:p,token,time:t,wild:positions,chance:chance(p.battle),peers,npcVersion,...crowd,presence:{total:publicPresence.total},chat,liveEvent,weather:village.weather(t),welcome:village.profile(p,t),shop:{...shop.profile(p,paid),checkout:premium?.ready()===true},event:{...event,...events.progress(p,event)}}

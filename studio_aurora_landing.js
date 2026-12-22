@@ -31,7 +31,7 @@ const content={
   faq:'Antes de jogar',questions:[
    ['Preciso criar uma conta?','Não. O jogo começa com um guardião convidado. Use o mesmo navegador ou app para continuar; limpar os dados pode tirar o acesso a esse progresso.'],
    ['Como deixo o jogo mais leve?','Abra a engrenagem dentro do jogo. Em Qualidade gráfica, experimente Baixa se a câmera ou as batalhas estiverem engasgando.'],
-   ['A loja cobra dinheiro real?','Não para a troca de cristais da Vila Aurora: ela usa o ouro ganho no jogo.'],
+   ['A loja cobra dinheiro real?','Quase tudo usa ouro e pontos ganhos no jogo. Há um único pacote opcional de R$ 30 com duas auras visuais, sem assinatura e sem vantagem em combate.'],
    ['Como funciona o modo idle?','O botão AUTO luta enquanto o jogo está aberto. Ao voltar, você coleta ouro, XP e cristais pelas ausências, até o limite de 24 horas.'],
    ['Onde vejo meu progresso no evento?','Abra Eventos dentro da vila. Batalhas vencidas ou capturas, conforme a meta, contam automaticamente. A coleta offline não conta para o desafio.']
   ],
@@ -59,7 +59,7 @@ const content={
   faq:'Before you play',questions:[
    ['Do I need an account?','No. Start as a guest guardian. Use the same browser or app to continue; clearing its data may remove access to your progress.'],
    ['How can I make the game run better?','Open the gear menu in the game and choose Baixa under Qualidade gráfica if the camera or battles stutter.'],
-   ['Does the shop use real money?','The crystal exchange in Vila Aurora uses gold earned in-game, not real money.']
+   ['Does the shop use real money?','Almost everything uses gold and points earned in-game. One optional R$30 pack has two visual auras, with no subscription and no combat advantage.']
   ],
   end:'The first bell has already rung.',privacy:'Privacy'
  },
@@ -85,7 +85,7 @@ const content={
   faq:'Avant de jouer',questions:[
    ['Faut-il un compte ?','Non. Vous débutez en tant que gardien invité. Pour reprendre votre partie, gardez le même navigateur ou la même application. Effacer ses données peut vous faire perdre l’accès à votre progression.'],
    ['Comment rendre le jeu plus fluide ?','Dans le jeu, ouvrez le menu avec la roue dentée. Sélectionnez Baixa dans Qualidade gráfica si la caméra ou les combats saccadent.'],
-   ['La boutique utilise-t-elle de l’argent réel ?','À Vila Aurora, les cristaux s’échangent contre l’or gagné en jeu, pas contre de l’argent réel.']
+   ['La boutique utilise-t-elle de l’argent réel ?','Presque tout s’achète avec l’or et les points gagnés en jeu. Un seul pack facultatif à 30 R$ contient deux auras visuelles, sans abonnement ni avantage en combat.']
   ],
   end:'La cloche a déjà sonné.',privacy:'Confidentialité'
  },
@@ -111,7 +111,7 @@ const content={
   faq:'Antes de jugar',questions:[
    ['¿Necesito una cuenta?','No. Empiezas como guardián invitado. Usa el mismo navegador o aplicación para continuar. Si borras sus datos, podrías perder el acceso a tu progreso.'],
    ['¿Cómo hago que el juego vaya más fluido?','Abre el menú del engranaje en el juego. Selecciona Baixa bajo Qualidade gráfica si la cámara o los combates dan tirones.'],
-   ['¿La tienda usa dinero real?','El intercambio de cristales en Vila Aurora solo usa el oro que consigues en el juego.']
+   ['¿La tienda usa dinero real?','Casi todo usa el oro y los puntos que ganas en el juego. Hay un único paquete opcional de R$ 30 con dos auras visuales, sin suscripción ni ventaja en combate.']
   ],
   end:'La primera campanada ya ha sonado.',privacy:'Privacidad'
  }
@@ -132,9 +132,12 @@ function render({base,locale,verification='',now=Date.now()/1000,presence}) {
  const liveNames={pvp:'Arena PvP',race:'Corrida da Vila',invasion:'Invasão das Marés'};
  const weatherNames={clear:'Céu limpo',mist:'Neblina',rain:'Chuva',golden:'Fim de tarde',night:'Noite'};
  const liveTime=n=>new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}).format(n*1000);
- const pt=l==='pt'? `<section class="emh-section emh-shell" id="mural"><p class="emh-kicker">MURAL DA VILA</p><h2>O que está rolando na Vila Aurora</h2><p class="emh-section-lead">${schedule.active?'Agora: '+liveNames[schedule.active.kind]:'Entre eventos'} · Próximo: ${liveNames[schedule.next.kind]} às ${liveTime(schedule.next.starts)} (Brasília). Clima: ${weatherNames[climate.id]}.</p><div class="emh-grid"><article><h3>Arena PvP</h3><p>Entre na fila e dispute um duelo de habilidade contra outro guardião. Sem apostas.</p></article><article><h3>Corrida da Vila</h3><p>Siga os pontos do circuito na ordem e termine antes do tempo acabar.</p></article><article><h3>Invasão das Marés</h3><p>Enfrente o invasor durante a janela do evento. A luta é individual e o prêmio é virtual.</p></article></div></section>
- <section class="emh-section emh-shell"><p class="emh-kicker">BOAS-VINDAS</p><h2>Seu primeiro guardião ganha 48 horas de VIP</h2><p class="emh-section-lead">Novos guardiões recebem um selo VIP temporário e 500 pontos para trocar por visuais. Sem cartão, assinatura, cobrança automática ou vantagem em PvP.</p></section>
+ const prime=live.prime(now);
+ const pt=l==='pt'? `<section class="emh-section emh-shell" id="hora-nobre"><p class="emh-kicker">${prime.active?'ACONTECENDO AGORA':'TODA NOITE'}</p><h2>Hora Nobre: das 19h às 22h</h2><p class="emh-section-lead">No horário de Brasília, a Corrida da Vila e a Invasão das Marés pagam ${prime.rate}× mais ouro, XP e cristais. É a melhor hora para encontrar gente e chamar os amigos.</p></section>
+ <section class="emh-section emh-shell" id="mural"><p class="emh-kicker">MURAL DA VILA</p><h2>O que está rolando na Vila Aurora</h2><p class="emh-section-lead">${schedule.active?'Agora: '+liveNames[schedule.active.kind]:'Entre eventos'} · Próximo: ${liveNames[schedule.next.kind]} às ${liveTime(schedule.next.starts)} (Brasília). Clima: ${weatherNames[climate.id]}.</p><div class="emh-grid"><article><h3>Arena PvP</h3><p>Entre na fila e dispute um duelo de habilidade contra outro guardião. Sem apostas.</p></article><article><h3>Corrida da Vila</h3><p>Siga os pontos do circuito na ordem e termine antes do tempo acabar.</p></article><article><h3>Invasão das Marés</h3><p>Enfrente o invasor durante a janela do evento. A luta é individual e o prêmio é virtual.</p></article></div></section>
+ <section class="emh-section emh-shell"><p class="emh-kicker">BOAS-VINDAS</p><h2>Seu primeiro guardião ganha 48 horas de VIP</h2><p class="emh-section-lead">Você já começa com o Conjunto da Aurora: asas douradas, +${village.starter.attack} de ataque e +${village.starter.bonus*100}% de XP e ouro contra criaturas. Também ganha 500 pontos para trocar por visuais. Sem cartão, assinatura, cobrança automática ou vantagem em PvP.</p></section>
  <section class="emh-section emh-shell" data-aurora-share><h2>Chame sua galera</h2><p class="emh-section-lead">Manda o link para quem curte capturar criaturas, explorar e jogar com os amigos.</p><label for="aurora-share-url">Link do jogo</label><div class="emh-share"><input id="aurora-share-url" type="url" readonly data-share-url value="https://muriloarts.art/eternal-monsters-online"><button class="emh-button" type="button" data-share-native hidden>Compartilhar</button><button class="emh-button neutral" type="button" data-share-copy hidden>Copiar link</button></div><p role="status" aria-live="polite" data-share-status></p></section><script src="/cartas/aurora-share.js?v=1" defer></script>`:'';
+ const community={wa:{pt:'Grupo do WhatsApp',en:'WhatsApp group',fr:'Groupe WhatsApp',es:'Grupo de WhatsApp'}[l]};
  const presenceCopy={pt:'Personagens ativos na vila · inclui NPCs',en:'Active characters in the village · includes NPCs',fr:'Personnages actifs au village · PNJ inclus',es:'Personajes activos en la aldea · incluye PNJ'}[l];
  const title='Eternal Monsters Online · O Sino das Marés | Murilo Arts';
  const url=base+homes[l];
@@ -149,7 +152,7 @@ function render({base,locale,verification='',now=Date.now()/1000,presence}) {
  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111a16"><title>${title}</title><meta name="description" content="${esc(c.desc)}"><meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="${esc(url)}">${alternates}<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${esc(c.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(base+cover)}"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/cartas/monsters-emblem.svg"><link rel="stylesheet" href="/cartas/monsters-landing.css?v=2"><link rel="manifest" href="/murilo-arts.webmanifest?lang=${l}">${verification}<script type="application/ld+json">${JSON.stringify(schema).replace(/</g,'\\u003c')}</script></head><body data-aurora-landing>
  <a class="emh-skip" href="#main">${esc(c.skip)}</a>
  <header><nav class="emh-shell emh-top" aria-label="Murilo Arts"><a class="emh-brand" href="${homes[l]}">${icon}<span>ETERNAL <b>MONSTERS</b><small>MURILO ARTS</small></span></a><div class="emh-nav"><a class="emh-road-link" href="#eventos">${esc(f.tab)}</a><a class="emh-road-link" href="#roadmap">${esc(c.road)}</a><details><summary aria-label="${esc(c.locale)}: ${l.toUpperCase()}"><span class="emh-lang-label">${esc(c.locale)} ·&nbsp;</span>${l.toUpperCase()}</summary><div>${langs}</div></details></div></nav></header>
- <main id="main"><section class="emh-hero emh-shell"><div class="emh-intro"><p class="emh-kicker"><span></span>${esc(c.tag)}</p><h1>Eternal Monsters <i>Online</i></h1><p class="emh-season">O SINO DAS MARÉS</p><p class="emh-tagline">${esc(c.lead)}</p><p class="emh-pitch">${esc(c.intro)}</p><div class="emh-actions">${button}<a class="emh-button neutral" href="#como-jogar">${esc(c.more)}</a></div>${l==='pt'?'<p><a class="emh-button neutral" href="/aurora/convites.html">Convide amigos • Ranking BR</a></p>':''}<p class="emh-game-lang">${esc(c.gameLang)}</p></div>
+ <main id="main"><section class="emh-hero emh-shell"><div class="emh-intro"><p class="emh-kicker"><span></span>${esc(c.tag)}</p><h1>Eternal Monsters <i>Online</i></h1><p class="emh-season">O SINO DAS MARÉS</p><p class="emh-tagline">${esc(c.lead)}</p><p class="emh-pitch">${esc(c.intro)}</p><div class="emh-actions">${button}<a class="emh-button neutral" href="#como-jogar">${esc(c.more)}</a></div>${l==='pt'?'<p><a class="emh-button neutral" href="/aurora/convites.html">Convide amigos • Ranking BR</a></p>':''}<div class="emh-actions emh-group"><a class="emh-button" style="background:#25d366;color:#06210f" href="https://chat.whatsapp.com/Ego5uIL4Fs4GRNb3DORRd3" target="_blank" rel="noopener noreferrer">${esc(community.wa)}</a><a class="emh-button" style="background:#4752c4;color:#fff" href="https://discord.gg/hJyCmtwdHt" target="_blank" rel="noopener noreferrer">Discord</a></div><p class="emh-game-lang">${esc(c.gameLang)}</p></div>
  <figure class="emh-visual"><img src="${cover}" alt="${esc(c.artwork)}" width="1080" height="675" fetchpriority="high"><figcaption>${esc(c.visual)}</figcaption></figure></section>
  <div class="emh-stats emh-shell" id="aurora-presence" style="grid-template-columns:1fr" aria-label="${esc(presenceCopy)}"><div style="display:flex;align-items:center;justify-content:center;gap:14px"><strong data-presence="total">${Number.isFinite(presence?.total)?presence.total:'—'}</strong><span>${esc(presenceCopy)}</span></div></div><script src="/aurora/presence.js" defer></script>
  <div class="emh-stats emh-shell">${['30','10','02'].map((n,i)=>'<div><strong>'+n+'</strong><span>'+esc(c.stats[i])+'</span></div>').join('')}</div>

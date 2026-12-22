@@ -92,7 +92,8 @@ function paint(d,action){
  for(let [id,val] of Object.entries({life:p.hp,power:p.energy,xp:100*p.xp/(40*p.level)}))$('#'+id).style.width=Math.min(100,val)+'%'
  text('status',d.presence?d.presence.total+' personagens (incl. NPCs)':(d.peers.length+1)+' jogadores próximos')
  text('weather',climateName[d.weather?.id]||'')
- text('live-hud',liveHud(d.liveEvent))
+ text('live-hud',liveHud(d.liveEvent)||(d.liveEvent?.prime?.active?'★ Hora Nobre · prêmios 2×':''))
+ if(!welcomed&&!openShopOnSync&&!dialog.open)greet(d)
  // Original first-bond quest stays available in the team panel.
  $('#target').hidden=!b
  if(b){
@@ -120,6 +121,18 @@ function paint(d,action){
  if(mode==='events'&&dialog.open){paintEvent(d.event,d.time);paintLive(d.liveEvent)}
  if(mode==='village'&&dialog.open)paintVillage(d)
  if(mode==='shop'&&dialog.open)paintShop(d)
+}
+const groupLinks='<div class="group-links"><a class="wa" href="https://chat.whatsapp.com/Ego5uIL4Fs4GRNb3DORRd3" target="_blank" rel="noopener noreferrer">Grupo do WhatsApp</a><a class="dc" href="https://discord.gg/hJyCmtwdHt" target="_blank" rel="noopener noreferrer">Discord</a></div>'
+let welcomed=false
+try{welcomed=localStorage.auroraWelcome==='1'}catch{}
+function greet(d){
+ welcomed=true
+ try{localStorage.auroraWelcome='1'}catch{}
+ const k=d.welcome?.kit
+ if(!k||d.me.wins)return
+ open('welcome','Presente de boas-vindas','<p>Seu guardião começa com o <b>Conjunto da Aurora</b> por 48 horas:</p><ul class="gift"><li>Asas douradas</li><li id="gift-atk"></li><li id="gift-bonus"></li><li id="gift-points"></li></ul><p class="shop-note">Vale contra criaturas. Nos duelos todos têm a mesma força. Termina sozinho, sem cobrança.</p><button id="gift-go" class="primary">Começar a jogar</button><p>Entre no grupo para achar parceiros e saber dos eventos:</p>'+groupLinks)
+ text('gift-atk','+'+k.attack+' de ataque');text('gift-bonus','+'+Math.round(k.bonus*100)+'% de XP e ouro por vitória');text('gift-points',d.welcome.points+' pontos para trocar por visuais')
+ btn('gift-go',()=>dialog.close())
 }
 function open(id,title,html){
  mode=id;keys.clear();text('title',title);$('#panel').innerHTML=html;dialog.showModal()
@@ -321,6 +334,7 @@ let liveButtons=''
 function paintLive(e){
  if(!e)return
  text('live-title',e.active?liveNames[e.active.kind]:'Intervalo entre eventos')
+ text('live-prime',e.prime?(e.prime.active?'★ Hora Nobre agora · corrida e invasão pagam '+e.prime.rate+'× até '+localTime(e.prime.ends)+'.':'★ Hora Nobre · prêmios '+e.prime.rate+'× das '+localTime(e.prime.starts)+' às '+localTime(e.prime.ends)+' no seu horário.'):'')
  text('live-next',e.next?'Próximo: '+liveNames[e.next.kind]+' às '+localTime(e.next.starts)+' no seu horário.':'')
  const m=e.pvp,rr=e.race,h=e.invasion
  let detail=e.active?liveStates[e.status]||'':''
@@ -346,7 +360,7 @@ function paintLive(e){
 function paintVillage(d){
  text('village-weather',climateName[d.weather?.id]||'')
  const w=d.welcome
- text('village-vip',w?.vip?'VIP de boas-vindas até '+new Date(w.vipUntil*1000).toLocaleString('pt-BR')+'. Sem cobrança automática.':'VIP de boas-vindas: 48 horas para novos guardiões, sem cobrança.')
+ text('village-vip',w?.vip?(w.kit?'Conjunto da Aurora ativo: +'+w.kit.attack+' de ataque e +'+Math.round(w.kit.bonus*100)+'% de XP e ouro contra criaturas. ':'')+'VIP de boas-vindas até '+new Date(w.vipUntil*1000).toLocaleString('pt-BR')+'. Sem cobrança automática.':'VIP de boas-vindas: 48 horas para novos guardiões, sem cobrança.')
  text('village-points',(w?.points??0)+' pontos cosméticos disponíveis')
  for(const [id,price,label] of [['aurora',250,'Aura da Aurora'],['tides',500,'Insígnia das Marés']]){
   const el=$('#cosmetic-'+id)
@@ -384,12 +398,12 @@ function paintEvent(e,t){
 btn('events',()=>{
  if(!state?.event)return
  liveButtons=''
- open('events','Eventos da Vila','<div class="vila-live"><strong id="live-title"></strong><p id="live-detail"></p><p id="live-next"></p><div id="live-controls"></div></div><h3 id="event-name"></h3><p id="event-goal"></p><p><strong id="event-progress"></strong></p><p id="event-award"></p><p id="event-time"></p><p>O prêmio virtual é creditado ao alcançar a meta.</p><button id="open-village">Mural, VIP e visuais</button> <a href="/#eventos">Ver calendário no site</a>')
+ open('events','Eventos da Vila','<div class="vila-live"><strong id="live-title"></strong><p id="live-detail"></p><p id="live-next"></p><p id="live-prime"></p><div id="live-controls"></div></div><h3 id="event-name"></h3><p id="event-goal"></p><p><strong id="event-progress"></strong></p><p id="event-award"></p><p id="event-time"></p><p>O prêmio virtual é creditado ao alcançar a meta.</p><button id="open-village">Mural, VIP e visuais</button> <a href="/#eventos">Ver calendário no site</a>'+groupLinks)
  btn('open-village',villagePanel)
  paintEvent(state.event,state.time);paintLive(state.liveEvent)
 })
 btn('chat',()=>{
- open('chat','Chat da vila','<p id="log"></p><form class="row"><input placeholder="Mensagem" maxlength="100" required><button>Enviar</button></form>')
+ open('chat','Chat da vila','<p id="log"></p><form class="row"><input placeholder="Mensagem" maxlength="100" required><button>Enviar</button></form>'+groupLinks)
  $('form').onsubmit=e=>{e.preventDefault();send('chat',$('input').value);$('input').value=''}
 })
 const q=localStorage.emQualityV2??'auto';quality(q)

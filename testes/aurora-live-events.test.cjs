@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {schedule,windowAt,create}=require('../aurora/live-events.cjs')
-const epoch=Date.parse('2026-01-05T00:00:00Z')/1000
+const epoch=Date.parse('2026-01-05T12:00:00Z')/1000
 const add=(m,s=0)=>epoch+m*60+s
 const player=(name,x=0,z=6)=>({name,x,z,auto:true,battle:null,xp:0,gold:0,crystals:0})
 function session(arena,id,p,t,action,data={}){

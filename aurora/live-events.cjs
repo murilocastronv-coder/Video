@@ -17,6 +17,16 @@ function schedule(t){
  const event=(start,index)=>({id:kinds[index]+':'+start,kind:kinds[index],starts:start,ends:start+opening})
  return {active:t<starts+opening?event(starts,slot):null,next:event(starts+20*minute,(slot+1)%3)}
 }
+// Hora Nobre: every day 19:00-22:00 in Brasília (UTC-3, no daylight saving).
+// An event keeps the rate of the moment it opened.
+const day=24*hour,primeStart=22*hour,primeLength=3*hour,primeRate=2
+function prime(t){
+ if(!safe(t))throw new RangeError('Invalid event time')
+ const last=Math.floor((t-primeStart)/day)*day+primeStart
+ const active=t<last+primeLength,starts=active?last:last+day
+ return {active,starts,ends:starts+primeLength,rate:primeRate}
+}
+const rateOf=ev=>prime(ev.starts).active?primeRate:1
 function windowAt(t){return schedule(t).active}
 const near=(p,x,z,r)=>Math.hypot(p.x-x,p.z-z)<=r
 const has=(d,k)=>d?.action===k
@@ -96,8 +106,9 @@ function create(){
      if(r.index+1===raceRoute.length){
       if(t-r.started>=raceMin){
        r.index++;r.phase='done';r.finished=t
-       award(50,35,2)
-       note('Corrida concluída · +35 ouro, +50 XP e +2 cristais')
+       const k=rateOf(active)
+       award(50*k,35*k,2*k)
+       note((k>1?'Hora Nobre · ':'')+'Corrida concluída · +'+35*k+' ouro, +'+50*k+' XP e +'+2*k+' cristais')
       }
      }else{
       r.index++
@@ -138,8 +149,9 @@ function create(){
      s.strikeAt=t+1.4
      s.hp=Math.max(0,s.hp-14)
      if(!s.hp){
-      s.phase='done';award(85,60,3)
-      note('Invasor vencido · +60 ouro, +85 XP e +3 cristais')
+      const k=rateOf(active)
+      s.phase='done';award(85*k,60*k,3*k)
+      note((k>1?'Hora Nobre · ':'')+'Invasor vencido · +'+60*k+' ouro, +'+85*k+' XP e +'+3*k+' cristais')
      }else if(t>=s.shield){
       s.life=Math.max(0,s.life-18)
       if(!s.life){s.phase='defeated';s.retryAt=t+8;note('O invasor venceu. Tente defender antes de golpear.')}
@@ -162,7 +174,7 @@ function create(){
  }
  function step({id,p,d={},t,note=()=>{},award}){
   const {active,next}=schedule(t)
-  const view={active,next,status:'idle',actions:[],pvp:null,race:null,invasion:null}
+  const view={prime:prime(t),active,next,status:'idle',actions:[],pvp:null,race:null,invasion:null}
   rotate(active,t)
   if(!active)return view
   const ctx={id,p,d,t,active,view,note,award}
@@ -173,4 +185,4 @@ function create(){
  }
  return {step}
 }
-module.exports={schedule,windowAt,create}
+module.exports={schedule,prime,windowAt,create}
